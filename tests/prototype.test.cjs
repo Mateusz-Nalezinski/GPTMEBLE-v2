@@ -30,6 +30,7 @@ test('Start: oryginalny HTML, model demo 18/3 i kafelki korpusu',()=>{
   assert.equal(b.run('project.board'),18);assert.equal(b.run('project.gap'),3);
   assert.equal(b.run('level'),'cabinet');assert.match(b.node('#tools').innerHTML,/Półka/);
   assert.equal(b.node('#advancedContent').hidden,true);
+  assert.doesNotMatch(b.node('#views').innerHTML,/Rozkrój|data-view="cut"/);
 });
 test('Półka i przegroda: nowe pola, wspólny model formatek, undo/redo',()=>{
   const b=boot();const count=()=>b.run('hits.length');
@@ -68,7 +69,7 @@ test('Nawigacja poziomów, obrót i przeciąganie mebla, ściana i okno',()=>{
 test('Wymiary, widoki i dokumentacja z jednego projektu',()=>{
   const b=boot();b.listeners.get('change')({target:{dataset:{field:'cab.w'},type:'number',value:'800',min:'200',max:'3000'}});
   assert.equal(b.run('C().w'),800);
-  for(const view of ['iso','plan','parts','hardware','cut','assembly','cost']){
+  for(const view of ['iso','plan','parts','hardware','assembly','cost']){
     b.click({view});assert.equal(b.run('view'),view);
     if(!['iso','plan'].includes(view))assert.match(b.node('#doc').innerHTML,/Dane demonstracyjne/);
   }
