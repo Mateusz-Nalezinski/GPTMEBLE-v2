@@ -166,3 +166,42 @@ test('GTV Metalbox: cztery wysokości, domyk jako opcja, rysunek i zapis',()=>{
   assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/METALBOX/);
   b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.rows.every(r=>!r.metalSoft)'),true);
 });
+
+test('Blum TANDEM: pełny/częściowy wysuw, boki 18/16, BLUMOTION i TIP-ON',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
+  for(const id of ['full18','partial18','full16','partial16'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
+  assert.match(b.node('#drawerTechNote').textContent,/BLUMOTION.*560F.*30 kg.*18 mm/);
+  b.drawerClick({variant:'partial18'});assert.match(b.node('#drawerTechNote').textContent,/550F.*częściowy/);
+  b.drawerChange('drawerWood','130');b.drawerClick({method:'push'});
+  assert.match(b.node('#drawerTechNote').textContent,/TIP-ON bez BLUMOTION.*550F/);assert.equal(b.node('#drawerMotionWrap').hidden,true);
+  b.drawerClick({variant:'full16'});b.drawerClick({drawerApply:''});
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[0].variant'),'full16');
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[0].boxHeight'),130);
+  assert.equal(b.run('project.board'),18);
+  b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/TANDEM.*płyta boku 16 mm.*TIP-ON bez BLUMOTION/);
+  assert.equal(b.run('DrawerUI.config({drawerConfig:{fit:"overlay",rows:[{brand:"Blum",system:"wood",variant:"custom"}]}}).rows[0].variant'),'full18');
+});
+test('Blum MOVENTO: 40/60/70 kg, długości, 16 mm i dwa mechanizmy na nacisk',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','movento');
+  for(const id of ['load40','load60','load70'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
+  assert.match(b.node('#drawerTechNote').textContent,/760H.*40 kg.*250–600.*16 mm/);
+  b.drawerClick({method:'push'});assert.equal(b.node('#drawerMotionWrap').hidden,false);
+  assert.match(b.node('#drawerTechNote').textContent,/TIP-ON BLUMOTION.*270–600/);
+  b.drawerChange('drawerMotion','plain');assert.match(b.node('#drawerTechNote').textContent,/TIP-ON bez BLUMOTION.*250–600/);
+  b.drawerClick({variant:'load60'});assert.match(b.node('#drawerTechNote').textContent,/60 kg.*700, 750/);
+  b.drawerClick({variant:'load70'});assert.match(b.node('#drawerTechNote').textContent,/70 kg.*450, 500, 520, 550, 580, 600, 650/);
+  b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.rows[0].variant'),'load70');
+  assert.equal(b.run('project.board'),18);
+  b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/MOVENTO.*70 kg.*TIP-ON bez BLUMOTION/);
+});
+test('Blum METABOX: N/M/K/H, relingi i BOXSIDE, opcjonalny BLUMOTION',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','meta');
+  for(const id of ['N','M','K','H','B','D','D-boxside'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
+  assert.equal(b.node('#drawerMetalSoftWrap').hidden,false);assert.match(b.node('#drawerTechNote').textContent,/Bez domyku.*25 kg/);
+  b.drawerClick({variant:'D-boxside'});b.drawerChange('drawerMetalSoft','true');
+  assert.match(b.node('#drawerTechNote').textContent,/Z70.0320.*400–550.*900 mm/);
+  b.drawerClick({drawerApply:''});b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/METABOX.*BOXSIDE.*Z70.0320/);
+  b.click({view:'plan'});b.click({tool:'drawers'});b.drawerClick({fit:'internal'});
+  assert.doesNotMatch(b.node('#drawerVariants').innerHTML,/data-variant="D-boxside"/);
+  b.drawerClick({fit:'overlay'});b.drawerClick({method:'push'});assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/METABOX/);
+});

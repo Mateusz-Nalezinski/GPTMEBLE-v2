@@ -12,6 +12,19 @@ const DrawerUI=(()=>{
   // GTV 2025, pp. 139–147: rail height is not drawer-box height.
   const ball=(id,label,h,load,lengths,closing,detail,pushOnly=false)=>({...spec(id,label,h,null,null,'wood'),load,lengths,closing,detail,pushOnly});
   const metal=(h,lengths)=>({...g(h),lengths,load:25});
+  // Blum 2027/2028: selected concealed runners, clip-on fitting. Drawer side thickness is independent of cabinet board.
+  const concealed=(id,label,board,load,lengths,series,partial=false)=>({...spec(id,label,100,null,null,'wood'),board,load,lengths,series,partial});
+  const tandemRunners=[
+    concealed('full18','Pełny wysuw',18,30,'250–600','560F'),
+    concealed('partial18','Częściowy wysuw',18,30,'270–650','550F',true),
+    concealed('full16','Pełny wysuw',16,30,'250–600','560H'),
+    concealed('partial16','Częściowy wysuw',16,30,'270–650','550H',true)
+  ];
+  const moventoRunners=[
+    concealed('load40','40 kg',16,40,'250–600','760H'),
+    concealed('load70','70 kg',16,70,'450, 500, 520, 550, 580, 600, 650','766H'),
+    concealed('load60','60 kg',16,60,'700, 750','766H')
+  ];
   const catalogue={
     GTV:{
       axis:group('AXIS PRO','slim',[g(69),g(86,86),g(120,120),g(168,168),g(200,200)],['H69','H86','H120','H168','H200'],['H86','H120','H168','H200']),
@@ -33,8 +46,9 @@ const DrawerUI=(()=>{
       tandem:group('TANDEMBOX','double',[b('N',68.5,82.5,null),b('M',83.6,98.5,106),b('K',115.6,130.5,136.5),b('C',83.6,192,192,'rail','C · reling'),b('D',83.6,224,224,'rail','D · reling')],['N','M','K','C','D'],['M','K','C','D']),
       merivo:group('MERIVOBOX','double',[b('N',68.5,85.5,null),b('M',91,108,106),b('K',129,146,144),b('E-rail',91,209,207,'rail','E · reling'),b('E-cover',91,209,207,'glass','E · BOXCOVER'),b('E-cap',91,209,207,'full','E · BOXCAP')],['N','M','K','E-rail','E-cover','E-cap'],['M','K','E-rail','E-cover','E-cap']),
       legra:group('LEGRABOX','slim',[b('N',66.5,80,null),b('M',90.5,106,104),b('K',128.5,144,142),b('C-pure',177,193,191,'full','C · pure'),b('C-free',177,193,191,'glass','C · free'),b('F',241,257,null)],['N','M','K','C-pure','C-free','F'],['M','K','C-pure','C-free']),
-      meta:group('METABOX','single',[b('N',54,78,81),b('M',86,110,113),b('K',118,142,145),b('H',150,174,177),b('B',86,175,null,'rail','B · reling'),b('D',86,239,null,'rail','D · reling')],[],['N','M','K','H']),
-      wood:group('Skrzynka płytowa · TANDEM','wood',[free],['custom'])
+      meta:group('METABOX','single',[b('N',54,78,81),b('M',86,110,113),b('K',118,142,145),b('H',150,174,177),b('B',86,175,null,'rail','B · reling'),b('D',86,239,null,'rail','D · reling'),b('D-boxside',86,239,null,'boxside','D · BOXSIDE')],[],['N','M','K','H']),
+      wood:group('Skrzynka płytowa · TANDEM','wood',tandemRunners,tandemRunners.map(v=>v.id),tandemRunners.map(v=>v.id)),
+      movento:group('Skrzynka płytowa · MOVENTO (bok 16 mm)','wood',moventoRunners,moventoRunners.map(v=>v.id),moventoRunners.map(v=>v.id))
     }
   };
   const maxCount=12, minimumFront=45;
@@ -54,7 +68,7 @@ const DrawerUI=(()=>{
     const systems=choices(row.brand,fit,row.method);
     if(!systems.some(([id])=>id===row.system))row.system=systems[0][0];
     const v=variants(row,fit);if(!v.some(x=>x.id===row.variant))row.variant=v[0].id;
-    row.motion=row.motion==='plain'?'plain':'combined';row.metalSoft=row.system==='metal'&&row.brand==='GTV'&&row.metalSoft===true;return row;
+    row.motion=row.motion==='plain'?'plain':'combined';row.metalSoft=((row.system==='metal'&&row.brand==='GTV')||(row.system==='meta'&&row.brand==='Blum'))&&row.metalSoft===true;return row;
   }
   function config(node){
     if(node?.drawerConfig&&Array.isArray(node.drawerConfig.rows)&&node.drawerConfig.rows.length){
@@ -62,7 +76,7 @@ const DrawerUI=(()=>{
       return {version:1,fit,rows:node.drawerConfig.rows.slice(0,maxCount).map(r=>sanitizeRow(r,fit))};
     }
     const label=String(node?.system||'').toLowerCase(),r=rowDefaults();
-    if(label.includes('blum')){r.brand='Blum';r.system=label.includes('legra')?'legra':'tandem';r.variant='M'}
+    if(label.includes('blum')){r.brand='Blum';r.system=label.includes('legra')?'legra':label.includes('movento')?'movento':label.includes('metabox')?'meta':label.includes('tandem')&&!label.includes('tandembox')?'wood':'tandem';r.variant='M'}
     else if(label.includes('modern')){r.system='modern';r.variant='H83'}
     else if(label.includes('drewn')){r.system='wood';r.variant='custom'}
     const fit=node?.front?'internal':'overlay',count=node?.kind==='drawers'?clamp(Math.round(finite(node.count,3)),1,maxCount):3;
@@ -118,25 +132,34 @@ const DrawerUI=(()=>{
     const v=variants(row,fit).find(x=>x.id===row.variant);
     if(row.brand==='GTV'&&row.system==='ball'&&v)return {name:v.closing,detail:'Profil '+v.h+' mm · '+v.load+' kg (katalog) · długości '+v.lengths+' mm. '+v.detail+(row.method==='grip'?' Sprawdź dostęp dłoni.':'')};
     if(row.brand==='GTV'&&row.system==='metal'&&v)return {name:row.metalSoft?'Cichy domyk (osobny AM-MBSOFT-P2)':'Bez domyku',detail:'Bok '+v.h+' mm · 25 kg (katalog) · wysuw częściowy. Długości '+(row.metalSoft?(v.h===54||v.h===118?'350–500':'350–550'):v.lengths)+' mm.'+(row.metalSoft?' Spowalniacz tylko 350–550 mm.':'')+(row.method==='grip'?' Sprawdź dostęp dłoni.':'')};
+    if(row.brand==='Blum'&&row.system==='meta'&&v){
+      const lengths=v.id==='D-boxside'?'400–550':['N','M'].includes(v.id)?'270, 350–550':'350–550';
+      return {name:row.metalSoft?'Cichy domyk BLUMOTION (Z70.0320)':'Bez domyku',detail:'Metalowy bok '+mm(v.h)+' mm · 25 kg (katalog) · częściowy wysuw · długości '+lengths+' mm. Dno skrzynki wg katalogu 16 mm.'+(row.metalSoft?' Jeden spowalniacz do szerokości korpusu 900 mm.':'')};
+    }
+    if(row.brand==='Blum'&&v?.series){
+      const isMov=row.system==='movento',push=row.method==='push',combined=isMov&&push&&row.motion==='combined',name=push?(combined?'TIP-ON BLUMOTION':'TIP-ON bez BLUMOTION'):'Cichy domyk BLUMOTION';
+      const lengths=combined&&v.id==='load40'?'270–600':v.lengths;
+      return {name,detail:v.series+' · '+v.load+' kg (katalog) · '+(v.partial?'częściowy':'pełny')+' wysuw · długości '+lengths+' mm (wybrane nominalne). Bok skrzynki '+v.board+' mm.'+(isMov?' MOVENTO wymaga cieńszych boków; korpus nadal wg ustawień projektu.':v.board===16?' Wariant H przewidziany dla boków 11–16 mm.': ' Wariant F przewidziany dla boków 17–19 mm.')+(push?' Szczelina aktywacji według karty mechanizmu.':'')};
+    }
     if(row.method==='push'){
       if(row.brand==='GTV')return {name:'Push to open',detail:row.system==='axis'?'Luz aktywacji w głąb min. 3,5 mm.':'Luz aktywacji według karty wybranego zestawu.'};
-      if(row.system==='legra'&&row.motion==='plain'||row.system==='wood')return {name:'TIP-ON',detail:'Luz aktywacji według prowadnicy; nie mylić ze szczeliną między frontami.'};
+      if(row.system==='legra'&&row.motion==='plain')return {name:'TIP-ON',detail:'Luz aktywacji według prowadnicy; nie mylić ze szczeliną między frontami.'};
       return {name:'TIP-ON BLUMOTION',detail:'Luz aktywacji w głąb min. 2,5 mm.'};
     }
     return {name:s.kind==='single'?'Standardowy / osobny spowalniacz':'Cichy domyk (rodzina)',detail:row.method==='grip'?'Sprawdź fizyczny dostęp dłoni za frontem.':'Konkretna prowadnica do późniejszego doboru.'};
   }
-  function hardwareRows(cfg){return cfg.rows.map(r=>{const s=catalogue[r.brand][r.system],v=variants(r,cfg.fit).find(x=>x.id===r.variant);return ['Szuflada',r.brand+' '+s.name+' · '+v.label+(s.kind==='wood'?' · bok '+r.boxHeight+' mm':'')+' · '+mechanism(r,cfg.fit).name,'1 zest.']})}
+  function hardwareRows(cfg){return cfg.rows.map(r=>{const s=catalogue[r.brand][r.system],v=variants(r,cfg.fit).find(x=>x.id===r.variant);return ['Szuflada',r.brand+' '+s.name+' · '+v.label+(s.kind==='wood'?' · bok '+r.boxHeight+' mm':'')+(v.board?' · płyta boku '+v.board+' mm':'')+' · '+mechanism(r,cfg.fit).name,'1 zest.']})}
   let artId=0;
   // Original cabinet illustrations: orthographic isometric projection with separately shaded board, metal, floor and rail faces.
-  function art({fit='overlay',method='handle',kind='double',shape='full',height=100,totalHeight=height,mode='drawer',runner='',closing=''}={}){
+  function art({fit='overlay',method='handle',kind='double',shape='full',height=100,totalHeight=height,mode='drawer',runner='',closing='',partial=false,load=0,drawerBoard=18}={}){
     const id='drawerart'+(++artId);let body='';
     const iso=(x,y,z)=>[83+x*.77+y*.43,99+x*.14-y*.24-z*.72];
     const P=(p)=>p.map(a=>iso(...a).map(n=>n.toFixed(1)).join(',')).join(' ');
     const poly=(p,fill,stroke='#76837d',sw=.65)=>'<polygon points="'+P(p)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-linejoin="round"/>';
     const edge=(a,b,c='#73867e',w=1)=>'<line x1="'+iso(...a)[0]+'" y1="'+iso(...a)[1]+'" x2="'+iso(...b)[0]+'" y2="'+iso(...b)[1]+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
     const box=(x,y,z,w,d,h,mat)=>{const k=['metal','wood','light','front'].includes(mat)?mat:'front';const a=[0,1,2].map(i=>'url(#'+id+k+i+')');return poly([[x,y,z],[x+w,y,z],[x+w,y,z+h],[x,y,z+h]],a[0])+poly([[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]],a[1])+poly([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],a[2])};
-    const floor=16,base=4,side=kind==='slim'?2.4:kind==='single'?1.5:kind==='wood'?5:4;let wall=Math.max(13,Math.min(53,height*.22)),y0=-36;
-    const frontH=shape==='rail'||shape==='glass'?Math.max(wall+10,Math.min(58,totalHeight*.25)):Math.max(wall+7,27);
+    const floor=16,base=4,side=kind==='slim'?2.4:kind==='single'?1.5:kind==='wood'?(drawerBoard===16?4.4:5):4;let wall=Math.max(13,Math.min(53,height*.22)),y0=-36;
+    const frontH=shape==='rail'||shape==='glass'||shape==='boxside'?Math.max(wall+10,Math.min(58,totalHeight*.25)):Math.max(wall+7,27);
     const panel=(fit==='inset'||fit==='internal')?{x:6,w:106}:{x:-1,w:120};
     if(mode==='fit'){
       body+=box(0,0,0,120,67,5,'wood')+box(0,62,5,120,5,77,'light')+box(0,0,5,5,67,77,'wood')+box(115,0,5,5,67,77,'wood')+box(0,0,82,120,67,5,'wood');
@@ -151,7 +174,7 @@ const DrawerUI=(()=>{
       body+=box(5,y0,floor,110,76,base,'wood');
       body+=box(5,y0,floor+base,side,76,wall,kind==='wood'?'wood':'metal');
       body+=box(115-side,y0,floor+base,side,76,wall,kind==='wood'?'wood':'metal');
-      if(runner!=='metal'&&runner!=='ball'){body+=edge([115.2,y0+4,13],[115.2,y0+68,13],'#526f72',3.3)+edge([115.3,y0+6,10],[115.3,y0+68,10],'#bfccca',2)+edge([115.4,y0+8,15],[115.4,y0+62,15],'#e9efed',1);
+      if(runner!=='metal'&&runner!=='ball'&&runner!=='hidden'){body+=edge([115.2,y0+4,13],[115.2,y0+68,13],'#526f72',3.3)+edge([115.3,y0+6,10],[115.3,y0+68,10],'#bfccca',2)+edge([115.4,y0+8,15],[115.4,y0+62,15],'#e9efed',1);
       for(const d of [14,39,65]){const pt=iso(115.6,y0+d,18);body+='<circle cx="'+pt[0]+'" cy="'+pt[1]+'" r="1.7" fill="#758f90" stroke="#edf4f2" stroke-width=".6"/><path d="M'+(pt[0]-1)+' '+pt[1]+'h2" stroke="#465b5c" stroke-width=".6"/>'}}
       // Furniture-grade visual distinction: lateral telescopic rails vs. roller metal sides.
       if(runner==='ball'){
@@ -159,6 +182,14 @@ const DrawerUI=(()=>{
         body+=box(116,y0+12,z,3,68,thick,'metal')+box(119,y0-4,z+2,2,70,thick-4,'metal')+box(121,y0-16,z+3,1.8,53,thick-6,'metal');
         for(const y of [0,12,24,36]){const pt=iso(123,y0+y,z+thick/2);body+='<circle cx="'+pt[0]+'" cy="'+pt[1]+'" r="1.15" fill="#e8f1f0" stroke="#51696a" stroke-width=".55"/>'}
         if(closing==='soft45'||closing==='pushSoft45'){body+=box(119,y0+59,z+2,3,17,5,'light')+edge([122,y0+52,z+4],[122,y0+70,z+4],'#078477',2.4)}
+      }else if(runner==='hidden'){
+        // Cutaway-style visible underside: the guide is below, not on the side of the wooden box.
+        const z=5,d=partial?57:91,start=partial?12:-9,t=load>=60?5:3.6;
+        body+=box(11,y0+start,z,t,d,5,'metal')+box(105,y0+start,z,t,d,5,'metal');
+        body+=box(107,y0-7,z+5,t-1,partial?48:71,4,'metal');
+        body+=box(107,y0+3,z+6,3,9,5,'light');
+        body+=poly([[105,y0+4,10],[112,y0+4,10],[112,y0+13,10],[105,y0+13,10]],'#e69b4b','#b46d2e');
+        if(closing!=='plain')body+=edge([109,y0+49,z+4],[109,y0+65,z+4],'#078477',2.2);
       }else if(runner==='metal'){
         const z=floor+base+wall-3;
         body+=box(116,y0+4,z,2.5,73,3,'light')+edge([117,y0+8,z-5],[117,y0+65,z-5],'#91a5a4',1.2);
@@ -166,8 +197,8 @@ const DrawerUI=(()=>{
         if(closing==='soft')body+=box(119,y0+46,z-9,3,23,5,'metal')+edge([122,y0+46,z-6],[122,y0+66,z-6],'#078477',2.3);
       }
       body+=edge([5+side,y0+1,floor+base+wall],[5+side,y0+75,floor+base+wall],'#e8efeb',.8)+edge([115,y0+1,floor+base+wall],[115,y0+75,floor+base+wall],'#e8efeb',.8);
-      if(shape==='rail'||shape==='glass'){
-        if(shape==='glass'){body+=poly([[115-side,y0+3,floor+wall],[115-side,y0+73,floor+wall],[115-side,y0+73,floor+frontH],[115-side,y0+3,floor+frontH]],'url(#'+id+'glass)','#90afb0',.7)}
+      if(shape==='rail'||shape==='glass'||shape==='boxside'){
+        if(shape==='glass'||shape==='boxside'){body+=poly([[115-side,y0+3,floor+wall],[115-side,y0+73,floor+wall],[115-side,y0+73,floor+frontH],[115-side,y0+3,floor+frontH]],shape==='boxside'?'url(#'+id+'metal0)':'url(#'+id+'glass)','#90afb0',.7)}
         body+=edge([115-side,y0+3,floor+frontH],[115-side,y0+73,floor+frontH],'#718a8d',3);
         body+=edge([5+side,y0+3,floor+frontH],[5+side,y0+73,floor+frontH],'#718a8d',3);
       }
@@ -245,16 +276,16 @@ const DrawerUI=(()=>{
       $('#drawerGripWrap').hidden=r.method!=='grip';$('#drawerGrip').value=r.grip;
       $('#drawerBrands').innerHTML=['GTV','Blum'].map(brand=>'<button type="button" data-brand="'+brand+'" aria-pressed="'+scope().every(x=>x.brand===brand)+'">'+brand+'</button>').join('');
       $('#drawerSystem').innerHTML=choices(r.brand,draft.fit,r.method).map(([id,s])=>'<option value="'+id+'">'+esc(s.name)+'</option>').join('');$('#drawerSystem').value=r.system;
-      const isBall=r.brand==='GTV'&&r.system==='ball',isMetal=r.brand==='GTV'&&r.system==='metal';
-      $('#drawerVariantLabel').textContent=isBall?'Rodzaj prowadnicy':isMetal?'Wysokość metalowego boku':'Wysokość / wariant skrzynki';
-      $('#drawerMetalSoftWrap').hidden=!isMetal;$('#drawerMetalSoft').value=String(r.metalSoft);
+      const isBall=r.brand==='GTV'&&r.system==='ball',isMeta=r.brand==='Blum'&&r.system==='meta',isMetal=r.brand==='GTV'&&r.system==='metal',isConcealed=r.brand==='Blum'&&['wood','movento'].includes(r.system);
+      $('#drawerVariantLabel').textContent=isBall||isConcealed?'Rodzaj prowadnicy':isMetal||isMeta?'Wariant metalowego boku':'Wysokość / wariant skrzynki';
+      $('#drawerMetalSoftWrap').hidden=!(isMetal||isMeta);$('#drawerMetalSoft').value=String(r.metalSoft);
       $('#drawerVariants').innerHTML=variants(r,draft.fit).map(v=>{
-        const m=draft.fit==='internal'?v.inside:v.min,sub=isBall?v.closing+' · '+v.load+' kg':isMetal?'Bok '+v.h+' mm · 25 kg':s.kind==='wood'?'dowolna wysokość boku':m&&r.brand==='Blum'?'min. '+mm(m)+' mm':'H'+v.h+' mm';
-        return '<button type="button" class="drawer-variant" data-variant="'+v.id+'" aria-pressed="'+scope().every(x=>x.variant===v.id&&x.system===r.system&&x.brand===r.brand)+'">'+art({kind:s.kind,shape:v.shape,height:isBall?Math.max(100,Math.min(190,r.boxHeight)):v.id==='E-cap'?193:r.brand==='GTV'&&v.shape==='rail'?83:v.h,totalHeight:v.min??v.h,method:r.method,fit:draft.fit,runner:isBall?'ball':isMetal?'metal':'',closing:isBall?v.id:isMetal&&r.metalSoft?'soft':''})+'<b>'+esc(v.label)+'</b><small>'+esc(sub)+'</small></button>'
+        const m=draft.fit==='internal'?v.inside:v.min,sub=isConcealed?(r.system==='wood'?'Bok '+v.board+' mm · 30 kg':'Pełny wysuw · bok 16 mm'):isMeta?'Bok '+mm(v.h)+' mm · 25 kg':isBall?v.closing+' · '+v.load+' kg':isMetal?'Bok '+v.h+' mm · 25 kg':s.kind==='wood'?'dowolna wysokość boku':m&&r.brand==='Blum'?'min. '+mm(m)+' mm':'H'+v.h+' mm';
+        return '<button type="button" class="drawer-variant" data-variant="'+v.id+'" aria-pressed="'+scope().every(x=>x.variant===v.id&&x.system===r.system&&x.brand===r.brand)+'">'+art({kind:s.kind,shape:v.shape,height:isBall||isConcealed?Math.max(100,Math.min(190,r.boxHeight)):v.id==='E-cap'?193:r.brand==='GTV'&&v.shape==='rail'?83:v.h,totalHeight:v.min??v.h,method:r.method,fit:draft.fit,runner:isBall?'ball':isMetal||isMeta?'metal':isConcealed?'hidden':'',closing:isBall?v.id:(isMetal||isMeta)&&r.metalSoft?'soft':isConcealed&&r.method==='push'&&(r.system==='wood'||r.motion==='plain')?'plain':'',partial:v.partial,load:v.load,drawerBoard:v.board})+'<b>'+esc(v.label)+'</b><small>'+esc(sub)+'</small></button>'
       }).join('');
       $('#drawerWoodWrap').hidden=s.kind!=='wood';$('#drawerWood').value=r.boxHeight;
-      $('#drawerMotionWrap').hidden=!(r.brand==='Blum'&&r.system==='legra'&&r.method==='push');$('#drawerMotion').value=r.motion;
-      const mixed=scope().some(x=>x.brand!==r.brand||x.system!==r.system||x.variant!==r.variant||x.method!==r.method||x.metalSoft!==r.metalSoft||x.boxHeight!==r.boxHeight);
+      $('#drawerMotionWrap').hidden=!(r.brand==='Blum'&&['legra','movento'].includes(r.system)&&r.method==='push');$('#drawerMotion').value=r.motion;
+      const mixed=scope().some(x=>x.brand!==r.brand||x.system!==r.system||x.variant!==r.variant||x.method!==r.method||x.metalSoft!==r.metalSoft||x.boxHeight!==r.boxHeight||x.motion!==r.motion);
       const m=mechanism(r,draft.fit);$('#drawerTechNote').textContent=(mixed?'Różne ustawienia. Zmiana dotyczy wszystkich zaznaczonych. ':'')+m.name+' · '+m.detail+(draft.fit==='internal'?' Wewnętrzny front: szerokość tylko poglądowa, P2O do weryfikacji.':'');
       $('#drawerAdvanced').hidden=!advanced;$('#drawerAdvanced').textContent='Płyta '+mm(c.board)+' mm · szczelina '+mm(c.gap)+' mm. Krawędzie L/P: '+mm(l.envelope.edge.l)+' / '+mm(l.envelope.edge.r)+' mm. Warianty katalogowe nie dobierają jeszcze długości, masy, koloru, mocowań ani pełnych reguł zgodności.'+(isMetal?' Reling RS-SZ: nominalnie 400, 450, 500 mm (biały); dobór do wysokości i głębokości do weryfikacji.':'')+(isBall?' H45/H53 oznacza wysokość prowadnicy, nie boku skrzynki. Sprawdź dopuszczalną szerokość skrzynki (dla VERSALITE i PRO nie większa od nominalnej długości prowadnicy) oraz obciążenie łącznie z masą skrzynki.':'')+'';
       $('[data-drawer-advanced]').textContent=advanced?'Ustawienia zaawansowane ▴':'Ustawienia zaawansowane ▾';
