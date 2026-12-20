@@ -205,3 +205,24 @@ test('Blum METABOX: N/M/K/H, relingi i BOXSIDE, opcjonalny BLUMOTION',()=>{
   assert.doesNotMatch(b.node('#drawerVariants').innerHTML,/data-variant="D-boxside"/);
   b.drawerClick({fit:'overlay'});b.drawerClick({method:'push'});assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/METABOX/);
 });
+
+test('TANDEM na bolce: tylko zaawansowane, seria i długości zgodne z katalogiem, ponowna edycja i undo',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
+  assert.equal(b.node('#drawerTandemMountWrap').hidden,true);
+  b.drawerClick({drawerAdvanced:''});assert.equal(b.node('#drawerTandemMountWrap').hidden,false);
+  assert.equal(b.node('#drawerTandemMount').value,'clip');
+  b.drawerChange('drawerTandemMount','pin');assert.match(b.node('#drawerTechNote').textContent,/561F.*260–560.*co 50 mm.*na bolce/);
+  b.drawerClick({variant:'partial18'});assert.match(b.node('#drawerTechNote').textContent,/551F.*częściowy/);
+  b.drawerClick({variant:'partial16'});assert.match(b.node('#drawerTechNote').textContent,/551H.*co 25 mm/);
+  b.drawerClick({method:'push'});assert.match(b.node('#drawerTechNote').textContent,/TIP-ON bez BLUMOTION.*551H.*285–560.*najkrótszy wariant do weryfikacji/);
+  b.drawerPointer('pointerdown',{selector:'[data-drawer-row]',dataset:{drawerRow:'1'}});
+  b.drawerChange('drawerTandemMount','clip');b.drawerClick({drawerApply:''});
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[0].tandemMount'),'pin');
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[1].tandemMount'),'clip');
+  b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/551H \(bolce\)/);assert.match(b.node('#doc').innerHTML,/550H \(sprzęgło\)/);
+  b.click({view:'plan'});b.click({tool:'drawers'});b.drawerClick({drawerAdvanced:''});
+  assert.equal(b.node('#drawerTandemMount').value,'pin');
+  b.drawerChange('drawerSystem','movento');assert.equal(b.node('#drawerTandemMountWrap').hidden,true);
+  b.drawerClick({drawerCancel:''});assert.equal(b.run('getNode(selected).drawerConfig.rows[0].tandemMount'),'pin');
+  b.click({act:'undo'});assert.notEqual(b.run('getNode(selected).kind'),'drawers');
+});

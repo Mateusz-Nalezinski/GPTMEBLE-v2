@@ -56,7 +56,7 @@ const DrawerUI=(()=>{
     return Object.entries(catalogue[brand]||catalogue.GTV).filter(([,s])=>(fit!=='internal'||s.inner.length>0)&&(method!=='push'||s.push.length>0));
   }
   function variants(row,fit){const s=catalogue[row.brand]?.[row.system];if(!s)return [];return s.variants.filter(v=>(fit!=='internal'||s.inner.includes(v.id))&&(row.method==='push'?s.push.includes(v.id):!v.pushOnly))}
-  function rowDefaults(){return {weight:1,method:'handle',grip:30,brand:'GTV',system:'axis',variant:'H86',motion:'combined',boxHeight:100,metalSoft:false}}
+  function rowDefaults(){return {weight:1,method:'handle',grip:30,brand:'GTV',system:'axis',variant:'H86',motion:'combined',boxHeight:100,metalSoft:false,tandemMount:'clip'}}
   function sanitizeRow(raw,fit){
     const row={...rowDefaults(),...raw};
     row.weight=clamp(finite(row.weight,1),.000001,1e6);row.grip=clamp(Math.round(finite(row.grip,30)),15,60);
@@ -68,7 +68,7 @@ const DrawerUI=(()=>{
     const systems=choices(row.brand,fit,row.method);
     if(!systems.some(([id])=>id===row.system))row.system=systems[0][0];
     const v=variants(row,fit);if(!v.some(x=>x.id===row.variant))row.variant=v[0].id;
-    row.motion=row.motion==='plain'?'plain':'combined';row.metalSoft=((row.system==='metal'&&row.brand==='GTV')||(row.system==='meta'&&row.brand==='Blum'))&&row.metalSoft===true;return row;
+    row.motion=row.motion==='plain'?'plain':'combined';row.tandemMount=row.brand==='Blum'&&row.system==='wood'&&row.tandemMount==='pin'?'pin':'clip';row.metalSoft=((row.system==='metal'&&row.brand==='GTV')||(row.system==='meta'&&row.brand==='Blum'))&&row.metalSoft===true;return row;
   }
   function config(node){
     if(node?.drawerConfig&&Array.isArray(node.drawerConfig.rows)&&node.drawerConfig.rows.length){
@@ -127,6 +127,17 @@ const DrawerUI=(()=>{
     const other=index===heights.length-1?index-1:index+1,sum=heights[index]+heights[other];
     heights[index]=clamp(target,minimumFront,sum-minimumFront);heights[other]=sum-heights[index];return setHeights(cfg,c,heights);
   }
+  const tandemPinned=r=>r.brand==='Blum'&&r.system==='wood'&&r.tandemMount==='pin';
+  const runnerSeries=(r,v)=>tandemPinned(r)?v.series.replace('0','1'):v.series;
+  function runnerLengths(r,v){
+    if(tandemPinned(r)){
+      if(v.board===18)return '260–560 mm (co 50 mm)';
+      // PDF p. 538 (printed p. 534) has a contradictory shortest length (250 vs code 2601T).
+      if(v.partial&&r.method==='push')return '285–560 mm (co 25 mm; najkrótszy wariant do weryfikacji)';
+      return '260–560 mm (co 25 mm)';
+    }
+    return (r.system==='movento'&&r.method==='push'&&r.motion==='combined'&&v.id==='load40'?'270–600':v.lengths)+' mm (wybrane nominalne)';
+  }
   function mechanism(row,fit){
     const s=catalogue[row.brand][row.system];
     const v=variants(row,fit).find(x=>x.id===row.variant);
@@ -138,8 +149,8 @@ const DrawerUI=(()=>{
     }
     if(row.brand==='Blum'&&v?.series){
       const isMov=row.system==='movento',push=row.method==='push',combined=isMov&&push&&row.motion==='combined',name=push?(combined?'TIP-ON BLUMOTION':'TIP-ON bez BLUMOTION'):'Cichy domyk BLUMOTION';
-      const lengths=combined&&v.id==='load40'?'270–600':v.lengths;
-      return {name,detail:v.series+' · '+v.load+' kg (katalog) · '+(v.partial?'częściowy':'pełny')+' wysuw · długości '+lengths+' mm (wybrane nominalne). Bok skrzynki '+v.board+' mm.'+(isMov?' MOVENTO wymaga cieńszych boków; korpus nadal wg ustawień projektu.':v.board===16?' Wariant H przewidziany dla boków 11–16 mm.': ' Wariant F przewidziany dla boków 17–19 mm.')+(push?' Szczelina aktywacji według karty mechanizmu.':'')};
+      const lengths=runnerLengths(row,v);
+      return {name,detail:runnerSeries(row,v)+' · '+v.load+' kg (katalog) · '+(v.partial?'częściowy':'pełny')+' wysuw · długości '+lengths+'. Bok skrzynki '+v.board+' mm.'+(isMov?' MOVENTO wymaga cieńszych boków; korpus nadal wg ustawień projektu.':v.board===16?' Wariant H przewidziany dla boków 11–16 mm.': ' Wariant F przewidziany dla boków 17–19 mm.')+(!isMov?' Mocowanie '+(tandemPinned(row)?'na bolce.':'na sprzęgło.'):'')+(push?' Szczelina aktywacji według karty mechanizmu.':'')};
     }
     if(row.method==='push'){
       if(row.brand==='GTV')return {name:'Push to open',detail:row.system==='axis'?'Luz aktywacji w głąb min. 3,5 mm.':'Luz aktywacji według karty wybranego zestawu.'};
@@ -148,10 +159,10 @@ const DrawerUI=(()=>{
     }
     return {name:s.kind==='single'?'Standardowy / osobny spowalniacz':'Cichy domyk (rodzina)',detail:row.method==='grip'?'Sprawdź fizyczny dostęp dłoni za frontem.':'Konkretna prowadnica do późniejszego doboru.'};
   }
-  function hardwareRows(cfg){return cfg.rows.map(r=>{const s=catalogue[r.brand][r.system],v=variants(r,cfg.fit).find(x=>x.id===r.variant);return ['Szuflada',r.brand+' '+s.name+' · '+v.label+(s.kind==='wood'?' · bok '+r.boxHeight+' mm':'')+(v.board?' · płyta boku '+v.board+' mm':'')+' · '+mechanism(r,cfg.fit).name,'1 zest.']})}
+  function hardwareRows(cfg){return cfg.rows.map(r=>{const s=catalogue[r.brand][r.system],v=variants(r,cfg.fit).find(x=>x.id===r.variant);return ['Szuflada',r.brand+' '+s.name+' · '+v.label+(s.kind==='wood'?' · bok '+r.boxHeight+' mm':'')+(v.board?' · płyta boku '+v.board+' mm':'')+(v.series?' · '+runnerSeries(r,v)+(r.system==='wood'?(tandemPinned(r)?' (bolce)':' (sprzęgło)'):''):'')+' · '+mechanism(r,cfg.fit).name,'1 zest.']})}
   let artId=0;
   // Original cabinet illustrations: orthographic isometric projection with separately shaded board, metal, floor and rail faces.
-  function art({fit='overlay',method='handle',kind='double',shape='full',height=100,totalHeight=height,mode='drawer',runner='',closing='',partial=false,load=0,drawerBoard=18}={}){
+  function art({fit='overlay',method='handle',kind='double',shape='full',height=100,totalHeight=height,mode='drawer',runner='',closing='',partial=false,load=0,drawerBoard=18,pinned=false}={}){
     const id='drawerart'+(++artId);let body='';
     const iso=(x,y,z)=>[83+x*.77+y*.43,99+x*.14-y*.24-z*.72];
     const P=(p)=>p.map(a=>iso(...a).map(n=>n.toFixed(1)).join(',')).join(' ');
@@ -188,7 +199,9 @@ const DrawerUI=(()=>{
         body+=box(11,y0+start,z,t,d,5,'metal')+box(105,y0+start,z,t,d,5,'metal');
         body+=box(107,y0-7,z+5,t-1,partial?48:71,4,'metal');
         body+=box(107,y0+3,z+6,3,9,5,'light');
-        body+=poly([[105,y0+4,10],[112,y0+4,10],[112,y0+13,10],[105,y0+13,10]],'#e69b4b','#b46d2e');
+        if(pinned){
+          for(const y of [y0+6,y0+52]){const pt=iso(110,y,13);body+='<circle cx="'+pt[0]+'" cy="'+pt[1]+'" r="2.4" fill="#adb9b8" stroke="#51696a" stroke-width=".8"/>';body+=edge([110,y,10],[110,y,15],'#687d7d',2)}
+        }else body+=poly([[105,y0+4,10],[112,y0+4,10],[112,y0+13,10],[105,y0+13,10]],'#e69b4b','#b46d2e');
         if(closing!=='plain')body+=edge([109,y0+49,z+4],[109,y0+65,z+4],'#078477',2.2);
       }else if(runner==='metal'){
         const z=floor+base+wall-3;
@@ -214,7 +227,7 @@ const DrawerUI=(()=>{
   function mount(root,initial,c,{apply,cancel}){
     let draft=clone(initial),active=-1,drag=null,notice='',advanced=false;
     const $=s=>root.querySelector(s), $$=s=>Array.from(root.querySelectorAll(s));
-    root.innerHTML='<div class="drawer-layout"><section class="drawer-controls"><div class="drawer-label">Liczba szuflad</div><div class="drawer-count"><button type="button" data-count="-1" aria-label="Mniej szuflad">−</button><input id="drawerCount" type="number" min="1" max="'+maxCount+'" aria-label="Liczba szuflad"><button type="button" data-count="1" aria-label="Więcej szuflad">+</button></div><div class="drawer-label">Rodzaj frontu</div><div id="drawerFits" class="drawer-cards drawer-three"></div><div class="drawer-scope"><strong id="drawerScope"></strong><button type="button" data-drawer-all>Wszystkie</button></div><div class="drawer-label">Sposób otwierania</div><div id="drawerMethods" class="drawer-cards drawer-three"></div><label id="drawerGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="drawerGrip" type="number" min="15" max="60"></label><section class="drawer-tech"><div class="drawer-label">Rozwiązanie techniczne</div><div id="drawerBrands" class="drawer-brand"></div><label class="field">System<select id="drawerSystem"></select></label><div id="drawerVariantLabel" class="drawer-label">Wysokość / wariant skrzynki</div><div id="drawerVariants" class="drawer-variants"></div><label id="drawerWoodWrap" class="field" hidden>Wysokość boku skrzynki [mm]<input id="drawerWood" type="number" min="30" max="400"></label><label id="drawerMetalSoftWrap" class="field" hidden>Zamykanie<select id="drawerMetalSoft"><option value="false">Standardowe (bez domyku)</option><option value="true">Cichy domyk (spowalniacz)</option></select></label><label id="drawerMotionWrap" class="field" hidden>Mechanizm<select id="drawerMotion"><option value="combined">TIP-ON BLUMOTION</option><option value="plain">TIP-ON bez domyku</option></select></label><div id="drawerTechNote" class="drawer-note"></div><button type="button" data-drawer-advanced class="drawer-advanced-btn">Ustawienia zaawansowane ▾</button><div id="drawerAdvanced" hidden class="drawer-note"></div></section></section><section class="drawer-preview"><div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small>Kliknij front • przeciągnij krawędź • kliknij wymiar</small></div><button type="button" data-drawer-equal>Wyrównaj</button></div><div class="drawer-paper"><svg id="drawerPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok frontów"></svg></div><div id="drawerHeightWrap" class="drawer-inline-dimension" hidden><label class="field">Wysokość zaznaczonego frontu [mm]<input id="drawerHeight" type="number" min="45" step="1"></label><button type="button" data-drawer-height-ok>Zastosuj</button></div><div id="drawerSummary" class="drawer-summary"></div><div id="drawerWarning" class="drawer-warning" role="status"></div><div id="drawerNotice" class="drawer-note" role="status"></div></section></div><div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span><div class="actions"><button type="button" data-drawer-cancel>Anuluj</button><button type="button" class="primary" data-drawer-apply>Zatwierdź</button></div></div>';
+    root.innerHTML='<div class="drawer-layout"><section class="drawer-controls"><div class="drawer-label">Liczba szuflad</div><div class="drawer-count"><button type="button" data-count="-1" aria-label="Mniej szuflad">−</button><input id="drawerCount" type="number" min="1" max="'+maxCount+'" aria-label="Liczba szuflad"><button type="button" data-count="1" aria-label="Więcej szuflad">+</button></div><div class="drawer-label">Rodzaj frontu</div><div id="drawerFits" class="drawer-cards drawer-three"></div><div class="drawer-scope"><strong id="drawerScope"></strong><button type="button" data-drawer-all>Wszystkie</button></div><div class="drawer-label">Sposób otwierania</div><div id="drawerMethods" class="drawer-cards drawer-three"></div><label id="drawerGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="drawerGrip" type="number" min="15" max="60"></label><section class="drawer-tech"><div class="drawer-label">Rozwiązanie techniczne</div><div id="drawerBrands" class="drawer-brand"></div><label class="field">System<select id="drawerSystem"></select></label><div id="drawerVariantLabel" class="drawer-label">Wysokość / wariant skrzynki</div><div id="drawerVariants" class="drawer-variants"></div><label id="drawerWoodWrap" class="field" hidden>Wysokość boku skrzynki [mm]<input id="drawerWood" type="number" min="30" max="400"></label><label id="drawerMetalSoftWrap" class="field" hidden>Zamykanie<select id="drawerMetalSoft"><option value="false">Standardowe (bez domyku)</option><option value="true">Cichy domyk (spowalniacz)</option></select></label><label id="drawerMotionWrap" class="field" hidden>Mechanizm<select id="drawerMotion"><option value="combined">TIP-ON BLUMOTION</option><option value="plain">TIP-ON bez domyku</option></select></label><div id="drawerTechNote" class="drawer-note"></div><button type="button" data-drawer-advanced class="drawer-advanced-btn">Ustawienia zaawansowane ▾</button><label id="drawerTandemMountWrap" class="field" hidden>Mocowanie skrzynki<select id="drawerTandemMount"><option value="clip">Na sprzęgło (standard)</option><option value="pin">Na bolce</option></select></label><div id="drawerAdvanced" hidden class="drawer-note"></div></section></section><section class="drawer-preview"><div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small>Kliknij front • przeciągnij krawędź • kliknij wymiar</small></div><button type="button" data-drawer-equal>Wyrównaj</button></div><div class="drawer-paper"><svg id="drawerPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok frontów"></svg></div><div id="drawerHeightWrap" class="drawer-inline-dimension" hidden><label class="field">Wysokość zaznaczonego frontu [mm]<input id="drawerHeight" type="number" min="45" step="1"></label><button type="button" data-drawer-height-ok>Zastosuj</button></div><div id="drawerSummary" class="drawer-summary"></div><div id="drawerWarning" class="drawer-warning" role="status"></div><div id="drawerNotice" class="drawer-note" role="status"></div></section></div><div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span><div class="actions"><button type="button" data-drawer-cancel>Anuluj</button><button type="button" class="primary" data-drawer-apply>Zatwierdź</button></div></div>';
     const preview=$('#drawerPreview');
     const scope=()=>active<0?draft.rows:draft.rows.slice(active,active+1),current=()=>scope()[0],L=()=>layout(draft,c);
     const rowChanged=patch=>{scope().forEach(r=>Object.assign(r,patch));draft.rows=draft.rows.map(r=>sanitizeRow(r,draft.fit))};
@@ -281,12 +294,13 @@ const DrawerUI=(()=>{
       $('#drawerMetalSoftWrap').hidden=!(isMetal||isMeta);$('#drawerMetalSoft').value=String(r.metalSoft);
       $('#drawerVariants').innerHTML=variants(r,draft.fit).map(v=>{
         const m=draft.fit==='internal'?v.inside:v.min,sub=isConcealed?(r.system==='wood'?'Bok '+v.board+' mm · 30 kg':'Pełny wysuw · bok 16 mm'):isMeta?'Bok '+mm(v.h)+' mm · 25 kg':isBall?v.closing+' · '+v.load+' kg':isMetal?'Bok '+v.h+' mm · 25 kg':s.kind==='wood'?'dowolna wysokość boku':m&&r.brand==='Blum'?'min. '+mm(m)+' mm':'H'+v.h+' mm';
-        return '<button type="button" class="drawer-variant" data-variant="'+v.id+'" aria-pressed="'+scope().every(x=>x.variant===v.id&&x.system===r.system&&x.brand===r.brand)+'">'+art({kind:s.kind,shape:v.shape,height:isBall||isConcealed?Math.max(100,Math.min(190,r.boxHeight)):v.id==='E-cap'?193:r.brand==='GTV'&&v.shape==='rail'?83:v.h,totalHeight:v.min??v.h,method:r.method,fit:draft.fit,runner:isBall?'ball':isMetal||isMeta?'metal':isConcealed?'hidden':'',closing:isBall?v.id:(isMetal||isMeta)&&r.metalSoft?'soft':isConcealed&&r.method==='push'&&(r.system==='wood'||r.motion==='plain')?'plain':'',partial:v.partial,load:v.load,drawerBoard:v.board})+'<b>'+esc(v.label)+'</b><small>'+esc(sub)+'</small></button>'
+        return '<button type="button" class="drawer-variant" data-variant="'+v.id+'" aria-pressed="'+scope().every(x=>x.variant===v.id&&x.system===r.system&&x.brand===r.brand)+'">'+art({kind:s.kind,shape:v.shape,height:isBall||isConcealed?Math.max(100,Math.min(190,r.boxHeight)):v.id==='E-cap'?193:r.brand==='GTV'&&v.shape==='rail'?83:v.h,totalHeight:v.min??v.h,method:r.method,fit:draft.fit,runner:isBall?'ball':isMetal||isMeta?'metal':isConcealed?'hidden':'',closing:isBall?v.id:(isMetal||isMeta)&&r.metalSoft?'soft':isConcealed&&r.method==='push'&&(r.system==='wood'||r.motion==='plain')?'plain':'',partial:v.partial,load:v.load,drawerBoard:v.board,pinned:tandemPinned(r)})+'<b>'+esc(v.label)+'</b><small>'+esc(sub)+'</small></button>'
       }).join('');
       $('#drawerWoodWrap').hidden=s.kind!=='wood';$('#drawerWood').value=r.boxHeight;
       $('#drawerMotionWrap').hidden=!(r.brand==='Blum'&&['legra','movento'].includes(r.system)&&r.method==='push');$('#drawerMotion').value=r.motion;
-      const mixed=scope().some(x=>x.brand!==r.brand||x.system!==r.system||x.variant!==r.variant||x.method!==r.method||x.metalSoft!==r.metalSoft||x.boxHeight!==r.boxHeight||x.motion!==r.motion);
+      const mixed=scope().some(x=>x.brand!==r.brand||x.system!==r.system||x.variant!==r.variant||x.method!==r.method||x.metalSoft!==r.metalSoft||x.boxHeight!==r.boxHeight||x.motion!==r.motion||x.tandemMount!==r.tandemMount);
       const m=mechanism(r,draft.fit);$('#drawerTechNote').textContent=(mixed?'Różne ustawienia. Zmiana dotyczy wszystkich zaznaczonych. ':'')+m.name+' · '+m.detail+(draft.fit==='internal'?' Wewnętrzny front: szerokość tylko poglądowa, P2O do weryfikacji.':'');
+      $('#drawerTandemMountWrap').hidden=!(advanced&&r.brand==='Blum'&&r.system==='wood');$('#drawerTandemMount').value=r.tandemMount;
       $('#drawerAdvanced').hidden=!advanced;$('#drawerAdvanced').textContent='Płyta '+mm(c.board)+' mm · szczelina '+mm(c.gap)+' mm. Krawędzie L/P: '+mm(l.envelope.edge.l)+' / '+mm(l.envelope.edge.r)+' mm. Warianty katalogowe nie dobierają jeszcze długości, masy, koloru, mocowań ani pełnych reguł zgodności.'+(isMetal?' Reling RS-SZ: nominalnie 400, 450, 500 mm (biały); dobór do wysokości i głębokości do weryfikacji.':'')+(isBall?' H45/H53 oznacza wysokość prowadnicy, nie boku skrzynki. Sprawdź dopuszczalną szerokość skrzynki (dla VERSALITE i PRO nie większa od nominalnej długości prowadnicy) oraz obciążenie łącznie z masą skrzynki.':'')+'';
       $('[data-drawer-advanced]').textContent=advanced?'Ustawienia zaawansowane ▴':'Ustawienia zaawansowane ▾';
       if(active<0||draft.rows.length<2)$('#drawerHeightWrap').hidden=true;
@@ -309,7 +323,7 @@ const DrawerUI=(()=>{
       else if(d.drawerHeightOk!==undefined)return editHeight();
       sync();
     };
-    root.onchange=e=>{notice='';const id=e.target.id,v=e.target.value;if(id==='drawerCount')count(Number(v));else if(id==='drawerSystem')rowChanged({brand:current().brand,system:v});else if(id==='drawerGrip')tryEdit(()=>rowChanged({grip:clamp(finite(v,30),15,60)}));else if(id==='drawerMetalSoft')rowChanged({metalSoft:v==='true'});else if(id==='drawerMotion')rowChanged({motion:v});else if(id==='drawerWood')rowChanged({boxHeight:finite(v,100)});else if(id==='drawerHeight')return editHeight();sync()};
+    root.onchange=e=>{notice='';const id=e.target.id,v=e.target.value;if(id==='drawerCount')count(Number(v));else if(id==='drawerSystem')rowChanged({brand:current().brand,system:v});else if(id==='drawerGrip')tryEdit(()=>rowChanged({grip:clamp(finite(v,30),15,60)}));else if(id==='drawerMetalSoft')rowChanged({metalSoft:v==='true'});else if(id==='drawerTandemMount'&&current().brand==='Blum'&&current().system==='wood')rowChanged({tandemMount:v});else if(id==='drawerMotion')rowChanged({motion:v});else if(id==='drawerWood')rowChanged({boxHeight:finite(v,100)});else if(id==='drawerHeight')return editHeight();sync()};
     root.onkeydown=e=>{if(e.target.id==='drawerHeight'&&e.key==='Enter'){e.preventDefault();editHeight()}};
     const localY=e=>{const p=preview.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(preview.getScreenCTM().inverse()).y};
     preview.addEventListener('pointerdown',e=>{
