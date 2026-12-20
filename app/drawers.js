@@ -12,7 +12,7 @@ const DrawerUI=(()=>{
   const catalogue={
     GTV:{
       axis:group('AXIS PRO','slim',[g(69),g(86,86),g(120,120),g(168,168),g(200,200)],['H69','H86','H120','H168','H200'],['H86','H120','H168','H200']),
-      modern:group('MODERN BOX','double',[g(68),g(83,83),g(146,null,'rail'),g(210,210,'rail')],['H83','H210'],['H83','H210']),
+      modern:group('MODERN BOX','double',[g(83,83),g(146,null,'rail'),g(210,210,'rail')],['H83','H210'],['H83','H210']),
       modernPro:group('MODERN BOX PRO','double',[g(84,84),g(135),g(199)],[],['H84']),
       square:group('MODERN BOX SQUARE','double',[g(83,83),g(146,null,'rail'),g(210,210,'rail')],[],['H83','H210']),
       metal:group('METALBOX','single',[g(54),g(86),g(118),g(150)]),
