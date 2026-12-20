@@ -23,10 +23,10 @@ W zwykłej przeglądarce osoba bez doświadczenia stolarskiego projektuje pomies
 | Fronty | Wybór rodzaju, schemat widoczności | Zwykłe, wpuszczane, półnakładane, klapy, łamane, przesuwne, uchwyty/TIP-ON; poprawny ruch i mocowania |
 | Okucia | Przykładowe rodziny, bez rzeczywistego doboru | Weryfikowane modele i katalogi producentów, auto/ręczny dobór, BOM, wiercenia |
 | 3D | Aksonometria Canvas, bez rzeczywistego silnika 3D | Spójny model 3D, ruch, przekroje, kolizje |
-| Produkcja | Demonstracyjne formatki, rozkrój, montaż, wycena i CSV | Zweryfikowane wymiary, wiercenia, oklejanie, rozkrój, BOM, montaż, wycena, eksport |
+| Produkcja | Demonstracyjne formatki, montaż, wycena i CSV | Zweryfikowane wymiary, wiercenia, oklejanie, BOM, montaż, wycena, eksport |
 | AI | Brak integracji | Udokumentowany, wersjonowany format parametryczny; import modeli/projektów generowanych przez GPT z opisu, rysunku lub wizualizacji, własne biblioteki i eksport |
 
-Nie traktować szkiców, podglądów, przykładowych obliczeń ani pozycji katalogowych jako zweryfikowanej technologii meblowej. Nie ma jeszcze silnika produkcyjnego, pełnej walidacji geometrii ani kinematyki, pełnego tłumaczenia czy optymalizatora rozkroju.
+Nie traktować szkiców, podglądów, przykładowych obliczeń ani pozycji katalogowych jako zweryfikowanej technologii meblowej. Nie ma jeszcze silnika produkcyjnego, pełnej walidacji geometrii ani kinematyki, pełnego tłumaczenia. Rozkrój wyłączono z bieżącego zakresu na decyzję właściciela; powrót wymaga osobnej decyzji.
 
 ## Odbiór UI (przed pracą nad silnikiem)
 - [ ] Utworzyć pomieszczenie, zmienić wymiary, dodać drzwi/okno i umieścić mebel.
