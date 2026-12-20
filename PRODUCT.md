@@ -19,12 +19,19 @@ W zwykłej przeglądarce osoba bez doświadczenia stolarskiego projektuje pomies
 | --- | --- | --- |
 | Pomieszczenie | Obrys prostokątny, ściany, otwory, przesuwanie i obrót mebli | Dowolne obrysy, precyzyjny rzut, kolizje i rozmieszczenie |
 | Mebel | Kilka korpusów, wymiary, materiał, blendy i cokoły jako parametry | Złożone zabudowy, blaty, połączenia, szablony |
-| Korpus | Klikalne pola, półki, przegrody, drążki, szuflady i fronty | Weryfikowana geometria i konstrukcja |
+| Korpus | Klikalne pola, półki, przegrody, drążki, szuflady i fronty; kreator szuflad z edycją bezpośrednio na rysunku | Weryfikowana geometria i konstrukcja |
 | Fronty | Wybór rodzaju, schemat widoczności | Zwykłe, wpuszczane, półnakładane, klapy, łamane, przesuwne, uchwyty/TIP-ON; poprawny ruch i mocowania |
 | Okucia | Przykładowe rodziny, bez rzeczywistego doboru | Weryfikowane modele i katalogi producentów, auto/ręczny dobór, BOM, wiercenia |
 | 3D | Aksonometria Canvas, bez rzeczywistego silnika 3D | Spójny model 3D, ruch, przekroje, kolizje |
 | Produkcja | Demonstracyjne formatki, montaż, wycena i CSV | Zweryfikowane wymiary, wiercenia, oklejanie, BOM, montaż, wycena, eksport |
 | AI | Brak integracji | Udokumentowany, wersjonowany format parametryczny; import modeli/projektów generowanych przez GPT z opisu, rysunku lub wizualizacji, własne biblioteki i eksport |
+
+## Kreator szuflad — decyzje właściciela
+- Jedno okno kontekstowe: liczba, osadzenie frontu (nakładany / wpuszczany / za drzwiami), otwieranie (uchwyt / naciśnięcie / chwyt za krawędź) i rozwiązanie GTV/Blum. Bez listy „Edytowana szuflada”: kliknięcie frontu na rysunku wybiera jedną szufladę, kliknięcie tła lub „Wszystkie” przywraca ustawienia zestawu. Granice przeciągane; kliknięcie wymiaru pozwala wpisać wysokość. Zmiana liczby wyrównuje fronty. Zakres ilości 1–12 (zachowana zgodność z poprzednim formularzem), z demonstracyjną kontrolą dostępnej przestrzeni.
+- Jeden model danych: `drawerConfig.version=1` w liściu projektu V2, rodzaj frontu i wiersze z wagą wysokości oraz intencją systemu/otwierania. Starsze liście `count/system` odczytywane bez nadpisywania pliku. Zatwierdzenie jest jedną operacją undo/redo; anulowanie nie zmienia projektu. Formatki, 2D i schemat 3D korzystają z tej samej geometrii frontów.
+- Domyślna płyta 18 i szczelina 3 mm. Nakładany front dochodzi do obrysu korpusu lub osi wspólnej przegrody, minus odpowiedni luz: pełny na wolnej krawędzi, połowa przy wspólnym podziale / sąsiednim module zabudowy; wpuszczany: światło pola minus szczelina po obu stronach. Dla samodzielnego 600 mm: 594 mm nakładany / 558 mm wpuszczany; dwustronne sąsiedztwo modułów: 597 mm nakładany. Sąsiedztwo modułów przyjęto wg kolejności korpusów. Wewnętrzny front za drzwiami ma tylko poglądowe wymiary, zależne docelowo od systemu.
+- Chwyt przy obniżonym froncie ma osobną szczelinę (próbne 30 mm, regulowane 15–60 mm); nie jest domyślną szczeliną 3 mm. Minimalna wysokość frontu 45 mm to wyłącznie ograniczenie demonstracji. Luz aktywacji P2O w głąb nie jest szczeliną między frontami. Ilustracje są oryginalnymi schematami konstrukcji, nie kopiami modeli producenta.
+- Warianty katalogowe: dostarczone GTV 2025 s. 160–233 i Blum 2027/2028 s. 194–195, 252–253, 296–297, 348 i 402–415; AXIS PRO P2O (wszystkie 5 wysokości) i MODERN BOX P2O (A/C) potwierdzone także w ofertach GTV: https://gtv.com.pl/produkt/uniwersalne-systemy-szuflad-gtv-axis-pro-2/ oraz https://gtv.com.pl/produkt/PB-D-P2O300A/ i https://gtv.com.pl/produkt/PB-D-P2O400C/. Blum TIP-ON BLUMOTION: https://www.blum.com/pl/pl/products/motion-technologies/tip-on-blumotion/overview/. P2O ukryte dla niepotwierdzonych kombinacji (m.in. GTV MODERN BOX PRO/SQUARE/METALBOX, Blum METABOX i wewnętrzne); nie oznacza to, że producent nie oferuje żadnego takiego rozwiązania. Drewniane skrzynki mają demonstracyjny wybór MODERN SLIDE PRO lub TANDEM. Pełne warianty wewnętrzne, zlewozmywakowe, długości, udźwigi, mocowania i numery katalogowe wymagają dalszej pracy po odbiorze UI. Bez produkcyjnego resolvera okuć.
 
 Nie traktować szkiców, podglądów, przykładowych obliczeń ani pozycji katalogowych jako zweryfikowanej technologii meblowej. Nie ma jeszcze silnika produkcyjnego, pełnej walidacji geometrii ani kinematyki, pełnego tłumaczenia. Rozkrój wyłączono z bieżącego zakresu na decyzję właściciela; powrót wymaga osobnej decyzji.
 
@@ -32,6 +39,7 @@ Nie traktować szkiców, podglądów, przykładowych obliczeń ani pozycji katal
 - [ ] Utworzyć pomieszczenie, zmienić wymiary, dodać drzwi/okno i umieścić mebel.
 - [ ] Przejść do mebla i korpusu; użyć kafelków bez szukania w menu.
 - [ ] Podzielić pole, dodać wyposażenie, przesunąć podział, zmienić wymiar i cofnąć operację.
+- [ ] Dodać zestaw szuflad, wskazać pojedynczy front na rysunku, zmienić wysokość i otwieranie, sprawdzić szczeliny, przełączyć GTV/Blum i potwierdzić filtrowanie wariantów. Anulowanie nie zmienia projektu; zatwierdzenie można cofnąć jednym krokiem.
 - [ ] Zmienić widok i sprawdzić, czy pokazuje ten sam projekt.
 - [ ] Zapisać i ponownie otworzyć projekt; sprawdzić przejrzystość komunikatów i danych próbnych.
 - [ ] Właściciel akceptuje sposób obsługi i wygląd albo wskazuje poprawki.

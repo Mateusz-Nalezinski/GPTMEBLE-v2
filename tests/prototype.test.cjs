@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
+const model=fs.readFileSync(path.join(__dirname,'../app/drawers.js'),'utf8');
 const src=fs.readFileSync(path.join(__dirname,'../app/app.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
 
@@ -13,20 +14,24 @@ function boot(){
     if(!nodes.has(selector))nodes.set(selector,{innerHTML:'',textContent:'',hidden:false,style:{},handlers:new Map(),fields:[],
       addEventListener(type,fn){this.handlers.set(type,fn)},getContext:()=>context2d,
       getBoundingClientRect:()=>({left:0,top:0,width:900,height:700}),
-      querySelectorAll(){return this.fields},setPointerCapture(){},click(){}});
+      querySelector:node,querySelectorAll(s){return s==='input,select'?this.fields:[]},classList:{add(){},remove(){}},setPointerCapture(){},createSVGPoint(){return {matrixTransform(){return {y:this.y}}}},getScreenCTM(){return {inverse(){return {}}}},focus(){},select(){},click(){}});
     return nodes.get(selector);
   }
   const doc={querySelector:node,addEventListener:(k,v)=>listeners.set(k,v),createElement:()=>({click(){}})};
   const ctx=vm.createContext({document:doc,devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL});
+  vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(src,ctx,{filename:'app.js'});
   const run=expr=>vm.runInContext(expr,ctx);
   const click=(dataset)=>listeners.get('click')({target:{closest:()=>({dataset})}});
   const choose=(choice,fields=[])=>{node('#modalBody').fields=fields;node('#modalBody').onclick({target:{closest:()=>({dataset:{choice}})}})};
   const pointer=(type,x,y)=>node('#canvas').handlers.get(type)({clientX:x,clientY:y,pointerId:1});
-  return {run,node,click,choose,pointer,listeners};
+  const drawerClick=dataset=>node('#modalBody').onclick({target:{closest:()=>({dataset})}});
+  const drawerChange=(id,value)=>node('#modalBody').onchange({target:{id,value}});
+  const drawerPointer=(type,target,y=0)=>node('#drawerPreview').handlers.get(type)({target:{closest:s=>target&&target.selector===s?{dataset:target.dataset}:null},clientX:0,clientY:y,pointerId:1,preventDefault(){}});
+  return {run,node,click,choose,pointer,drawerClick,drawerChange,drawerPointer,listeners};
 }
 test('Start: oryginalny HTML, model demo 18/3 i kafelki korpusu',()=>{
-  const b=boot();assert.match(html,/PROTOTYP/);assert.match(html,/src="app.js"/);assert.match(html,/href="style.css"/);
+  const b=boot();assert.match(html,/PROTOTYP/);assert.match(html,/src="drawers.js"/);assert.match(html,/src="app.js"/);assert.match(html,/href="style.css"/);
   assert.equal(b.run('project.board'),18);assert.equal(b.run('project.gap'),3);
   assert.equal(b.run('level'),'cabinet');assert.match(b.node('#tools').innerHTML,/Półka/);
   assert.equal(b.node('#advancedContent').hidden,true);
@@ -49,12 +54,57 @@ test('Kliknięcie pola i przeciągnięcie krawędzi podziału',()=>{
   assert.notEqual(b.run('segments.at(-1).model.ratio'),before);
   b.click({act:'undo'});assert.equal(b.run('segments.at(-1).model.ratio'),before);
 });
-test('Szuflady i front: formularze i zestawienie okuć',()=>{
-  const b=boot();b.click({tool:'drawers'});assert.equal(b.node('#modal').hidden,false);
-  b.choose('ok',[{name:'count',type:'number',value:'4'},{name:'system',type:'select',value:'Blum LEGRABOX'}]);
-  assert.equal(b.run('getNode(selected).count'),4);assert.equal(b.run('getNode(selected).system'),'Blum LEGRABOX');
-  b.click({tool:'front'});b.choose('Wpuszczany');assert.equal(b.run('getNode(selected).front'),'Wpuszczany');
-  b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/Blum LEGRABOX/);assert.match(b.node('#doc').innerHTML,/Dane demonstracyjne/);
+test('Kreator szuflad: wybór z rysunku, zapis, undo/redo i wspólny model',()=>{
+  const b=boot();const original=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+  b.click({tool:'drawers'});assert.equal(b.node('#modal').hidden,false);
+  assert.match(b.node('#modalBody').innerHTML,/Liczba szuflad/);assert.doesNotMatch(b.node('#modalBody').innerHTML,/Edytowana szuflada/);
+  assert.match(b.node('#drawerFits').innerHTML,/polygon/);
+  b.drawerChange('drawerCount','4');b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','legra');
+  b.drawerClick({variant:'M'});
+  b.drawerPointer('pointerdown',{selector:'[data-drawer-row]',dataset:{drawerRow:'1'}});
+  b.drawerClick({method:'push'});b.drawerChange('drawerMotion','plain');
+  b.drawerPointer('pointerdown',{selector:'[data-drawer-height]',dataset:{drawerHeight:'1'}});
+  assert.equal(b.node('#drawerHeightWrap').hidden,false);b.drawerChange('drawerHeight','155');
+  assert.equal(b.run('JSON.stringify(project)'),original);assert.equal(b.run('undoStack.length'),history);
+  b.drawerClick({drawerApply:''});
+  assert.equal(b.run('getNode(selected).count'),4);assert.equal(b.run('getNode(selected).drawerConfig.rows[1].method'),'push');
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[0].method'),'handle');
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[1].motion'),'plain');
+  assert.equal(b.run('undoStack.length'),history+1);assert.equal(b.node('#modal').hidden,true);
+  assert.equal(b.run('parts().filter(p=>p.name.includes("Front szuflady")).length')>=4,true);
+  b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/Blum LEGRABOX/);assert.match(b.node('#doc').innerHTML,/TIP-ON/);
+  const saved=b.run('JSON.stringify(project)');b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),original);
+  b.click({act:'redo'});assert.equal(b.run('JSON.stringify(project)'),saved);
+  b.click({view:'plan'});b.click({tool:'drawers'});b.drawerChange('drawerCount','2');b.drawerClick({drawerCancel:''});assert.equal(b.run('JSON.stringify(project)'),saved);
+});
+test('Przeciąganie w podglądzie szuflad zmienia sąsiednie wysokości, zachowuje pole',()=>{
+  const b=boot();b.click({tool:'drawers'});
+  const before=b.node('#drawerPreview').innerHTML;
+  b.drawerPointer('pointerdown',{selector:'[data-drawer-boundary]',dataset:{drawerBoundary:'0'}},100);
+  b.drawerPointer('pointermove',null,125);b.drawerPointer('pointerup',null,125);
+  assert.notEqual(b.node('#drawerPreview').innerHTML,before);
+  b.drawerClick({drawerApply:''});
+  const h=JSON.parse(b.run('JSON.stringify(drawerGeometry(C(),getNode(selected)).rows.map(r=>r.h))'));
+  assert.ok(h[0]>h[1]);assert.equal(h.length,3);
+  assert.equal(b.run('undoStack.length'),1);
+});
+test('Geometria frontów 18/3: własny korpus, zabudowa, wpuszczany, chwyt i przeciąganie',()=>{
+  const b=boot();
+  const data=JSON.parse(b.run(`JSON.stringify((()=>{const c=newCab(600,720),cfg=DrawerUI.config(c.tree),free=DrawerUI.cell(c,c.tree.id,18,3),shared=DrawerUI.cell(c,c.tree.id,18,3,{left:true,right:true});const a=DrawerUI.layout(cfg,free),bb=DrawerUI.layout(cfg,shared);cfg.fit='inset';const i=DrawerUI.layout(cfg,free);cfg.fit='overlay';cfg.rows[0].method='grip';const g=DrawerUI.layout(cfg,free);const before=g.rows[0].h;DrawerUI.resizeBoundary(cfg,free,0,31);const after=DrawerUI.layout(cfg,free);return {a:a.width,b:bb.width,i:i.width,h:a.rows.map(r=>r.h),grip:g.rows[0].gap,delta:after.rows[0].h-before,total:after.rows.reduce((s,r)=>s+r.h+r.gap,0)+after.envelope.edge.b}})())`));
+  assert.equal(data.a,594);assert.equal(data.b,597);assert.equal(data.i,558);assert.equal(data.grip,30);
+  assert.deepEqual(data.h,[236,236,236]);assert.ok(Math.abs(data.delta-31)<.01);assert.ok(Math.abs(data.total-720)<.01);
+});
+test('Potwierdzone rodziny push-to-open; warianty i szuflady wewnętrzne filtrowane',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerClick({method:'push'});
+  assert.match(b.node('#drawerSystem').innerHTML,/AXIS PRO/);assert.match(b.node('#drawerSystem').innerHTML,/MODERN BOX/);
+  assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/MODERN BOX PRO|SQUARE|METALBOX/);
+  b.drawerChange('drawerSystem','modern');
+  assert.match(b.node('#drawerVariants').innerHTML,/H83/);assert.match(b.node('#drawerVariants').innerHTML,/H210/);
+  assert.doesNotMatch(b.node('#drawerVariants').innerHTML,/H146|H68/);
+  b.drawerClick({brand:'Blum'});assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/METABOX/);
+  b.drawerClick({fit:'internal'});assert.match(b.node('#drawerMethods').innerHTML,/data-method="push"[^>]*disabled/);
+  b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.fit'),'internal');
+  assert.equal(b.run('getNode(selected).drawerConfig.rows.every(r=>r.method!=="push")'),true);
 });
 test('Nawigacja poziomów, obrót i przeciąganie mebla, ściana i okno',()=>{
   const b=boot();b.click({level:'room'});assert.match(b.node('#tools').innerHTML,/Ściana/);
