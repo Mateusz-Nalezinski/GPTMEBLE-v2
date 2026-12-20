@@ -1,0 +1,33 @@
+# GPTMEBLE V2
+
+**v0.1.0-ui-prototype — do odbioru właściciela.**
+
+Prywatny projekt UI First: prosty edytor pomieszczeń, mebli i korpusów. To prototyp interakcji, nie program do produkcji.
+
+## Uruchomienie
+
+Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, serwera, konta ani bibliotek. Przykładowy projekt szafy uruchamia się od razu.
+
+- Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front.
+- Przeciągnij krawędź podziału, wpisz wymiary, cofnij zmianę.
+- Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
+- Przełącz widok 2D, 3D lub dokumentację. Zapis i odczyt używają lokalnego JSON.
+
+## Testy
+
+Node.js 24 (bez instalowania zależności):
+
+```sh
+node --check app/app.js
+node --test tests/prototype.test.cjs
+```
+
+Testy uruchamiają oryginalny JS w kontrolowanym środowisku z atrapą DOM/Canvas; sprawdzają zdarzenia i stan, nie wygląd ani dokładność konstrukcyjną. Odbiór wizualny należy wykonać w prawdziwej przeglądarce.
+
+## Pochodzenie
+
+Trzy pliki aplikacji odzyskano bez zmian treści z archiwum wdrożenia prywatnego prototypu (commit źródłowy `c8b7af5dec097bb008ba37f4421c38d2e0dc5e99`). Przeniesiono je z `dist/` do `app/`. Nie kopiowano konfiguracji hostingu, katalogów producentów ani kodu ze starego repozytorium.
+
+Założenia i kryteria odbioru: [PRODUCT.md](PRODUCT.md). Zasady pracy: [AGENTS.md](AGENTS.md).
+
+**Dane próbne. Nie zamawiaj na ich podstawie materiałów ani okuć i nie używaj ich do produkcji.**
