@@ -40,6 +40,11 @@ W zwykłej przeglądarce osoba bez doświadczenia stolarskiego projektuje pomies
 - Blum 2027/2028 (strony PDF 423–425, 523–525, 530–531): MOVENTO pełny wysuw, mocowanie na sprzęgło, bok skrzynki 16 mm niezależnie od płyty korpusu. 760H 40 kg (250–600 mm, TIP-ON BLUMOTION od 270 mm), 766H 70 kg (450/500/520/550/580/600/650 mm), 766H 60 kg (700/750 mm). Dla uchwytu/chwytu BLUMOTION S; dla nacisku TIP-ON lub TIP-ON BLUMOTION. Podajemy zakresy długości nominalnych, nie wszystkie długości z przedziału istnieją. Grafiki pokazują prowadnice pod dnem, nie teleskopy boczne. Dla wewnętrznych szuflad bez P2O; wymiary, luz drzwi i mocowania pozostają do potwierdzenia.
 - Blum 2027/2028 (strony PDF 350–365, 369): METABOX N/M/K/H (54/86/118/150 mm), B i D z relingiem, D z BOXSIDE (długości 400–550 mm), 25 kg, wysuw częściowy; opcjonalny BLUMOTION Z70.0320 (jeden do szerokości korpusu 900 mm); katalogowe dno 16 mm. Wewnętrzne wersje N/M/K/H; brak P2O w tym prototypie. Wybór osobnego BLUMOTION zapisany w istniejącym `metalSoft`. Rysunek BOXSIDE ma pełne wypełnienie nad metalowym bokiem. Brak produkcyjnego doboru wymiarów i akcesoriów.
 
+### Kreator drzwiczek (UI First)
+- To samo okno i sposób pracy co przy szufladach: kafelki aksonometryczne, kliknięcie frontu, przeciąganie pionowej granicy lub wpisanie szerokości, wybór sposobu otwierania i GTV/Blum na dole. 1–4 drzwiczek, klapa pojedyncza, HF dwupanelowy. Ustawienia zaawansowane ukryte. Zmiana liczby wyrównuje szerokości.
+- Zakres: wybrane pole, zespół pól (przodek w podziale) lub korpus. `frontConfig.version=1` na węźle podziału, nie na każdej półce; stary `front` odczytywany bez migracji całego projektu. Zatwierdzenie grupy zastępuje fronty wewnętrzne z ostrzeżeniem, szuflady przechodzą w tryb za drzwiami. Podział pola zachowuje jeden front. Usunięcie frontu nie usuwa wyposażenia. Jedna operacja undo/redo.
+- Rodziny demonstracyjne na podstawie katalogu GTV 2025 (zawiasy, podnośniki gazowe/mechaniczne, mechanizmy klap opuszczanych) i Blum 2027/2028 (AVENTOS HKi/HF top/HS top/HL top/HK top/HK-S/HK-XS, CLIP top, TIP-ON do drzwi). Niepotwierdzone połączenia P2O i osadzenia klap są wyłączone w UI; przesuwny to schemat bez systemu. Wymiary z jednego źródła, 18/3 mm, półnakładanie schematyczne, dodatkowy chwyt 15–60 mm. Brak doboru siły, numeru katalogowego, geometrii ruchu i rzeczywistych mocowań; dobór rodziny nie jest potwierdzeniem wykonalności.
+
 Nie traktować szkiców, podglądów, przykładowych obliczeń ani pozycji katalogowych jako zweryfikowanej technologii meblowej. Nie ma jeszcze silnika produkcyjnego, pełnej walidacji geometrii ani kinematyki, pełnego tłumaczenia. Rozkrój wyłączono z bieżącego zakresu na decyzję właściciela; powrót wymaga osobnej decyzji.
 
 ## Odbiór UI (przed pracą nad silnikiem)
@@ -47,6 +52,7 @@ Nie traktować szkiców, podglądów, przykładowych obliczeń ani pozycji katal
 - [ ] Przejść do mebla i korpusu; użyć kafelków bez szukania w menu.
 - [ ] Podzielić pole, dodać wyposażenie, przesunąć podział, zmienić wymiar i cofnąć operację.
 - [ ] Dodać zestaw szuflad, wskazać pojedynczy front na rysunku, zmienić wysokość i otwieranie, sprawdzić szczeliny, przełączyć GTV/Blum i potwierdzić filtrowanie wariantów. Anulowanie nie zmienia projektu; zatwierdzenie można cofnąć jednym krokiem.
+- [ ] Dodać drzwi na cały korpus z półkami, zmienić szerokość jednego frontu, wypróbować klapę i front łamany, sprawdzić filtrowanie rodzin i anulowanie.
 - [ ] Zmienić widok i sprawdzić, czy pokazuje ten sam projekt.
 - [ ] Zapisać i ponownie otworzyć projekt; sprawdzić przejrzystość komunikatów i danych próbnych.
 - [ ] Właściciel akceptuje sposób obsługi i wygląd albo wskazuje poprawki.

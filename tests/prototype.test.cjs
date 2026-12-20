@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const path=require('node:path');
 const model=fs.readFileSync(path.join(__dirname,'../app/drawers.js'),'utf8');
+const frontModel=fs.readFileSync(path.join(__dirname,'../app/fronts.js'),'utf8');
 const src=fs.readFileSync(path.join(__dirname,'../app/app.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
 
@@ -20,6 +21,7 @@ function boot(){
   const doc={querySelector:node,addEventListener:(k,v)=>listeners.set(k,v),createElement:()=>({click(){}})};
   const ctx=vm.createContext({document:doc,devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL});
   vm.runInContext(model,ctx,{filename:'drawers.js'});
+  vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(src,ctx,{filename:'app.js'});
   const run=expr=>vm.runInContext(expr,ctx);
   const click=(dataset)=>listeners.get('click')({target:{closest:()=>({dataset})}});
@@ -225,4 +227,38 @@ test('TANDEM na bolce: tylko zaawansowane, seria i długości zgodne z katalogie
   b.drawerChange('drawerSystem','movento');assert.equal(b.node('#drawerTandemMountWrap').hidden,true);
   b.drawerClick({drawerCancel:''});assert.equal(b.run('getNode(selected).drawerConfig.rows[0].tandemMount'),'pin');
   b.click({act:'undo'});assert.notEqual(b.run('getNode(selected).kind'),'drawers');
+});
+test('Kreator drzwiczek: cały korpus, podział, kliknięcie frontu, szerokość i undo',()=>{
+  const b=boot();b.run('selected=first(C().tree).id');
+  const before=b.run('JSON.stringify(project)');
+  b.click({tool:'front'});assert.match(b.node('#modalBody').innerHTML,/Liczba drzwiczek/);
+  assert.match(b.node('#frontTypes').innerHTML,/polygon/);
+  b.drawerChange('frontArea',String(b.run('frontAncestors(C(), selected).length-1')));
+  b.drawerChange('frontCount','2');
+  b.node('#frontPreview').handlers.get('pointerdown')({target:{closest:s=>s==='[data-front-row]'?{dataset:{frontRow:'1'}}:null}});
+  b.drawerClick({frontMethod:'push'});b.drawerChange('frontWidth','220');
+  b.drawerClick({frontApply:''});
+  assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
+  assert.equal(b.run('C().tree.frontConfig.rows[1].method'),'push');
+  assert.equal(b.run('C().tree.frontConfig.rows[1].brand'),'Blum');
+  assert.equal(b.run('Math.round(frontGroups(C())[0].l.rows[1].w)'),220);
+  assert.equal(b.run('frontGroups(C()).length'),1);
+  assert.equal(b.run('parts().filter(p=>p.name.includes("Front drzwiczek")).length'),2);
+  assert.ok(b.run('hardware().some(r=>r[1].includes("TIP-ON"))'));
+  b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),before);
+  b.click({act:'redo'});assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
+  b.click({tool:'front'});b.drawerClick({frontCancel:''});assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
+});
+test('Drzwiczki: geometria 18/3, łamany, rodziny zgodne i niezależne od półek',()=>{
+  const b=boot();assert.equal(b.run('FrontUI.choices("fold","overlay","GTV","handle").length'),0);
+  assert.equal(b.run('FrontUI.choices("fold","overlay","Blum","push").length'),0);
+  const c=b.run('newCab(600,800,550)'); 
+  b.run('globalThis.demoCab=newCab(600,800,550);globalThis.cell=drawerContext(demoCab,demoCab.tree.id);globalThis.cfg=FrontUI.normalize({rows:[{},{}]})');
+  assert.equal(b.run('FrontUI.layout(cfg,cell).rows.reduce((s,d)=>s+d.w,0)'),591);
+  assert.equal(b.run('FrontUI.layout(FrontUI.normalize({fit:"inset"}),cell).rows[0].w'),558);
+  assert.equal(b.run('FrontUI.layout(FrontUI.normalize({type:"fold"}),cell).panels.length'),2);
+  b.run('selected=first(C().tree).id;getNode(selected).frontConfig=FrontUI.normalize({})');
+  const old=b.run('frontGroups(C()).length');b.click({tool:'shelf'});assert.equal(b.run('frontGroups(C()).length'),old);
+  b.click({tool:'drawers'});assert.match(b.node('#drawerFits').innerHTML,/data-fit="overlay"[^>]*disabled/);
+  b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.fit'),'internal');
 });
