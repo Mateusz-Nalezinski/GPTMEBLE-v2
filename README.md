@@ -9,7 +9,7 @@ Prywatny projekt UI First: prosty edytor pomieszczeń, mebli i korpusów. To pro
 Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, serwera, konta ani bibliotek. Przykładowy projekt szafy uruchamia się od razu.
 
 - Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front.
-- W kreatorze szuflad ilość i typ frontu dotyczą zestawu; kliknij konkretną szufladę na rysunku, aby edytować jej ustawienia. Przeciągaj krawędź albo kliknij wymiar. GTV/Blum i warianty na dole są demonstracyjnym doborem rodziny. Zatwierdzenie zapisuje cały zestaw; dwuklik szuflad w korpusie otwiera ponowną edycję.
+- W kreatorze szuflad ilość i typ frontu dotyczą zestawu; kliknij konkretną szufladę na rysunku, aby edytować jej ustawienia. Przeciągaj krawędź albo kliknij wymiar. GTV/Blum i warianty na dole są demonstracyjnym doborem rodziny. Dla GTV skrzynka płytowa na prowadnicach kulkowych ma niezależną wysokość boku; Metalbox pokazuje cztery wysokości metalowych boków i opcjonalny domyk. Zatwierdzenie zapisuje cały zestaw; dwuklik szuflad w korpusie otwiera ponowną edycję.
 - Przeciągnij krawędź podziału, wpisz wymiary, cofnij zmianę.
 - Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
 - Przełącz widok 2D, 3D lub dokumentację. Zapis i odczyt używają lokalnego JSON.

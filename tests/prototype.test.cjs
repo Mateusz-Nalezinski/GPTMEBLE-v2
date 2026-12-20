@@ -133,3 +133,36 @@ test('Import JSON oraz nieprawidłowy plik',async()=>{
   await file.onchange({target:{files:[{text:async()=>'invalid'}],value:'bad.json'}});
   assert.match(b.node('#status').textContent,/Nieprawidłowy/);assert.equal(b.run('JSON.stringify(project)'),json);
 });
+
+test('GTV skrzynka płytowa: prowadnice kulkowe, wysokość boku, filtrowanie i zapis',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerChange('drawerSystem','ball');
+  const variants=b.node('#drawerVariants').innerHTML;
+  assert.match(variants,/VERSALITE PLUS\+.*40 kg/);assert.match(variants,/PRO H45.*50 kg/);assert.match(variants,/H53.*100 kg/);
+  assert.doesNotMatch(variants,/data-variant="push/);assert.equal(b.node('#drawerWoodWrap').hidden,false);
+  b.drawerClick({variant:'heavy53'});b.drawerChange('drawerWood','125');
+  assert.match(b.node('#drawerTechNote').textContent,/Bez domyku.*100 kg/);
+  b.drawerClick({method:'push'});assert.match(b.node('#drawerVariants').innerHTML,/data-variant="pushSoft45"/);
+  assert.doesNotMatch(b.node('#drawerVariants').innerHTML,/data-variant="heavy53"/);
+  assert.match(b.node('#drawerTechNote').textContent,/Naciśnięcie \+ cichy domyk/);
+  b.drawerClick({variant:'push45'});assert.match(b.node('#drawerTechNote').textContent,/25 kg/);
+  b.drawerClick({method:'handle'});assert.match(b.node('#drawerVariants').innerHTML,/data-variant="soft45" aria-pressed="true"/);
+  b.drawerClick({variant:'pro45'});b.drawerClick({drawerApply:''});
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[0].boxHeight'),125);
+  assert.equal(b.run('getNode(selected).drawerConfig.rows[0].variant'),'pro45');
+  b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/PRO H45.*bok 125 mm.*Bez domyku/);
+});
+test('GTV Metalbox: cztery wysokości, domyk jako opcja, rysunek i zapis',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerChange('drawerSystem','metal');
+  for(const h of [54,86,118,150])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="H'+h+'"'));
+  assert.equal(b.node('#drawerWoodWrap').hidden,true);assert.equal(b.node('#drawerMetalSoftWrap').hidden,false);
+  assert.match(b.node('#drawerTechNote').textContent,/Bez domyku.*wysuw częściowy/);
+  b.drawerClick({variant:'H54'});const oldArt=b.node('#drawerVariants').innerHTML;
+  b.drawerChange('drawerMetalSoft','true');assert.notEqual(b.node('#drawerVariants').innerHTML,oldArt);
+  assert.match(b.node('#drawerTechNote').textContent,/AM-MBSOFT-P2.*350–500/);
+  b.drawerClick({variant:'H150'});assert.match(b.node('#drawerTechNote').textContent,/350–550/);
+  b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.rows[0].metalSoft'),true);
+  b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/METALBOX.*H150.*AM-MBSOFT-P2/);
+  b.click({view:'plan'});b.click({tool:'drawers'});b.drawerClick({method:'push'});
+  assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/METALBOX/);
+  b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.rows.every(r=>!r.metalSoft)'),true);
+});
