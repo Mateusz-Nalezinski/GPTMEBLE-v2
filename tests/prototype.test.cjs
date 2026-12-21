@@ -236,7 +236,7 @@ test('Kreator drzwiczek: cały korpus, podział, kliknięcie frontu, szerokość
   b.drawerChange('frontArea',String(b.run('frontAncestors(C(), selected).length-1')));
   b.drawerChange('frontCount','2');
   b.node('#frontPreview').handlers.get('pointerdown')({target:{closest:s=>s==='[data-front-row]'?{dataset:{frontRow:'1'}}:null}});
-  b.drawerClick({frontMethod:'push'});b.drawerChange('frontWidth','220');
+  b.drawerClick({frontMethod:'push'});b.drawerClick({frontBrand:'Blum'});b.drawerChange('frontWidth','220');
   b.drawerClick({frontApply:''});
   assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
   assert.equal(b.run('C().tree.frontConfig.rows[1].method'),'push');
@@ -261,4 +261,39 @@ test('Drzwiczki: geometria 18/3, łamany, rodziny zgodne i niezależne od półe
   const old=b.run('frontGroups(C()).length');b.click({tool:'shelf'});assert.equal(b.run('frontGroups(C()).length'),old);
   b.click({tool:'drawers'});assert.match(b.node('#drawerFits').innerHTML,/data-fit="overlay"[^>]*disabled/);
   b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.fit'),'internal');
+});
+
+test('Komplety zawiasów: GTV INHC 2BAG, szerokokątne i COCA z odbojnikiem',()=>{
+  const b=boot();b.click({tool:'front'});
+  assert.equal(b.node('#frontHingeWrap').hidden,false);
+  assert.match(b.node('#frontHingeKits').innerHTML,/INHC 2BAG.*HCKT 165°/);
+  assert.match(b.node('#frontTechNote').textContent,/ZM-INHC09H04-BE-2BAG.*2 zawiasy, 2 prowadniki H0.*wkręty/);
+  b.drawerClick({frontKit:'wide'});assert.match(b.node('#frontTechNote').textContent,/ZM-HCKT165-3DBEO-S/);
+  b.drawerClick({frontFit:'half'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/HCKT/);
+  assert.match(b.node('#frontTechNote').textContent,/ZM-INHC08H04-BE-2BAG/);
+  b.drawerClick({frontFit:'inset'});assert.match(b.node('#frontTechNote').textContent,/ZM-INHC07H04-BE-2BAG/);
+  b.drawerClick({frontMethod:'push'});assert.match(b.node('#frontTechNote').textContent,/ZP-COCA7450-BE.*AM-PL-DL-MAG/);
+  assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/INHC|HCKT/);
+  b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/ZP-COCA8450-BE-F/);
+  b.drawerClick({frontFit:'overlay'});assert.match(b.node('#frontTechNote').textContent,/ZP-COCA450-BE-F/);
+  b.drawerClick({frontApply:''});assert.equal(b.run('getNode(selected).frontConfig.rows[0].brand'),'GTV');
+  assert.equal(b.run('getNode(selected).frontConfig.rows[0].system'),'coca');
+  assert.ok(b.run('hardware().some(r=>r[1].includes("ZP-COCA450-BE-F")&&r[1].includes("AM-PL-DL-MAG"))'));
+  b.click({tool:'front'});assert.match(b.node('#frontTechNote').textContent,/ZP-COCA450-BE-F/);
+  b.drawerClick({frontCancel:''});
+});
+test('Komplety Blum: automatyczne osadzenie, 155° i magnetyczny TIP-ON',()=>{
+  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'Blum'});
+  assert.match(b.node('#frontTechNote').textContent,/71B3550 \+ 173L6100/);
+  b.drawerClick({frontKit:'wide'});assert.match(b.node('#frontTechNote').textContent,/71B7550 \+ 173L6100/);
+  b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/71B3650 \+ 173L6100/);
+  b.drawerClick({frontFit:'inset'});assert.match(b.node('#frontTechNote').textContent,/71B3750 \+ 173L6100/);
+  b.drawerClick({frontMethod:'push'});assert.match(b.node('#frontTechNote').textContent,/70T3750 \+ 173L6100.*956A1004/);
+  b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/70T3650 \+ 173L6100/);
+  b.drawerClick({frontFit:'overlay'});assert.match(b.node('#frontTechNote').textContent,/70T3550 \+ 173L6100/);
+  assert.match(b.run('FrontUI.ejector({type:"swing",fit:"overlay"},{brand:"Blum",method:"push"},1300)'),/956A1004/);
+  assert.match(b.run('FrontUI.ejector({type:"swing",fit:"overlay"},{brand:"Blum",method:"push"},1299)'),/956\.1004/);
+  b.drawerClick({frontType:'lift'});assert.equal(b.node('#frontHingeWrap').hidden,true);
+  assert.equal(b.node('#frontSystemWrap').hidden,false);assert.match(b.node('#frontSystem').innerHTML,/AVENTOS/);
+  b.drawerClick({frontCancel:''});
 });
