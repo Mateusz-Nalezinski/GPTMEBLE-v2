@@ -1,7 +1,7 @@
 /* GPTMEBLE V2 — front intent, shared demonstration geometry and contextual editor. */
 const FrontUI=(()=>{
   const clone=v=>JSON.parse(JSON.stringify(v)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), num=(v,d)=>Number.isFinite(Number(v))?Number(v):d, mm=v=>Math.round(v*10)/10;
-  const types={swing:'Drzwiczki',lift:'Klapa do góry',drop:'Klapa w dół',fold:'Front łamany',over:'Nad korpus',parallel:'Równolegle w górę',slide:'Przesuwny'};
+  const types={swing:'Drzwiczki',lift:'Klapa do góry',drop:'Klapa w dół',fold:'Łamany w górę',over:'Nad korpus',parallel:'Równolegle w górę',slide:'Przesuwny'};
   const fits={overlay:'Nakładany',inset:'Wpuszczany',half:'Półnakładany'};
   const methods={handle:'Uchwyt',push:'Na wcisk',grip:'Chwyt dłonią'};
   // Each hinge choice resolves to a commercially offered hinge + mounting plate kit.
@@ -9,12 +9,16 @@ const FrontUI=(()=>{
   const hingeKits={
     GTV:{
       hinge:{name:'INHC 2BAG',label:'Cichy domyk',codes:{overlay:'ZM-INHC09H04-BE-2BAG',half:'ZM-INHC08H04-BE-2BAG',inset:'ZM-INHC07H04-BE-2BAG'},pack:2,contents:'2 zawiasy, 2 prowadniki H0, zaślepki puszek i ramion, wkręty'},
+      spring:{name:'BIDI 3D',label:'Zwykły domyk · bez hamulca',codes:{overlay:'ZP-BIDI09-3DBEO',half:'ZP-BIDI08-3DBEO',inset:'ZP-BIDI07-3DBEO'},pack:1,contents:'1 zawias, 1 prowadnik, zaślepka ramienia; wkręty osobno'},
       wide:{name:'HCKT 165°',label:'Szerokie otwarcie',codes:{overlay:'ZM-HCKT165-3DBEO-S'},pack:1,contents:'1 zawias, 1 prowadnik H0; wkręty osobno'},
+      widePush:{name:'COCA 165° + odbojnik',label:'Szerokie otwarcie · na wcisk',codes:{overlay:'ZP-COCAKT165H2-ZE'},pack:1,contents:'1 zawias, 1 prowadnik H2, eurowkręty; wkręty do frontu osobno'},
       coca:{name:'COCA',label:'Na wcisk · bez sprężyny',codes:{overlay:'ZP-COCA450-BE-F',half:'ZP-COCA8450-BE-F',inset:'ZP-COCA7450-BE'},pack:1,contents:'1 zawias, 1 prowadnik H0; wkręty osobno'}
     },
     Blum:{
       clip:{name:'CLIP top BLUMOTION 110°',label:'Cichy domyk',codes:{overlay:'71B3550',half:'71B3650',inset:'71B3750'},pack:1,contents:'1 zawias, 1 prowadnik 173L6100 H0; wkręty osobno'},
+      spring:{name:'CLIP top 110°',label:'Zwykły domyk · bez hamulca',codes:{overlay:'71T3550',half:'71T3650',inset:'71T3750'},pack:1,contents:'1 zawias, 1 prowadnik 173L6100 H0; wkręty osobno'},
       wide:{name:'CLIP top BLUMOTION 155°',label:'Szerokie otwarcie · zerowy uskok',codes:{overlay:'71B7550'},pack:1,contents:'1 zawias, 1 prowadnik 173L6100 H0; wkręty osobno'},
+      widePush:{name:'CLIP top 155° + TIP-ON',label:'Szerokie otwarcie · zerowy uskok',codes:{overlay:'70T7550.TLMB'},pack:1,contents:'1 zawias, 1 prowadnik 173L6100 H0; wkręty osobno'},
       tip:{name:'CLIP top 110° + TIP-ON',label:'Na wcisk · bez sprężyny',codes:{overlay:'70T3550',half:'70T3650',inset:'70T3750'},pack:1,contents:'1 zawias, 1 prowadnik 173L6100 H0; wkręty osobno'}
     }
   };
@@ -23,7 +27,7 @@ const FrontUI=(()=>{
     return (cfg.fit==='inset'||h>=1300?'956A1004 (długi)':Number.isFinite(h)?'956.1004 (krótki)':'956.1004 / 956A1004 wg wysokości')+' · TIP-ON z magnesem i płytką; luz w głąb 2,6 / 3,1 mm wg płytki';}
   function kitDescription(cfg,r,h){const k=hingeKit(cfg,r);if(!k)return '';const e=ejector(cfg,r,h);return k.order+' · komplet: '+k.contents+(e?' · osobny zestaw odbojnika: '+e:'');}
   const families={
-    swing:{GTV:[['hinge','INHC 2BAG',['handle','grip']],['wide','HCKT 165°',['handle','grip']],['coca','COCA + odbojnik',['push']]],Blum:[['clip','CLIP top BLUMOTION 110°',['handle','grip']],['tip','CLIP top 110° + TIP-ON',['push']],['wide','CLIP top BLUMOTION 155°',['handle','grip']]]},
+    swing:{GTV:[['hinge','INHC 2BAG',['handle','grip']],['spring','BIDI 3D',['handle','grip']],['wide','HCKT 165°',['handle','grip']],['coca','COCA + odbojnik',['push']],['widePush','COCA 165° + odbojnik',['push']]],Blum:[['clip','CLIP top BLUMOTION 110°',['handle','grip']],['spring','CLIP top 110°',['handle','grip']],['tip','CLIP top 110° + TIP-ON',['push']],['widePush','CLIP top 155° + TIP-ON',['push']],['wide','CLIP top BLUMOTION 155°',['handle','grip']]]},
     lift:{GTV:[['gas','Podnośnik gazowy',['handle','grip']],['mechanical','Podnośnik mechaniczny',['handle','grip']]],Blum:[['hk','AVENTOS HK top',['handle','grip','push']],['hki','AVENTOS HKi',['handle','grip','push']],['hks','AVENTOS HK-S',['handle','grip']],['hkxs','AVENTOS HK-XS',['handle','grip']]]},
     drop:{GTV:[['drop','Mechanizm klapy opuszczanej',['handle','grip']]]},
     fold:{Blum:[['hf','AVENTOS HF top',['handle','grip']]]},
@@ -58,26 +62,97 @@ const FrontUI=(()=>{
   const family=(cfg,r)=>families[cfg.type]?.[r.brand]?.find(s=>s[0]===r.system)?.[1]||'Do doboru';
   function hardwareRows(cfg,l){return cfg.rows.map((r,i)=>[types[cfg.type],(r.brand?r.brand+' ':'')+family(cfg,r)+(cfg.type==='swing'?' · '+fits[cfg.fit]+' · '+kitDescription(cfg,r,l?.rows[i]?.h):''),'Liczba kompletów do doboru (demo)'])}
   let artId=0;
-  function art(type='swing',fit='overlay',method='handle',side='left',mode='type'){
-    const poly=(p,f,s='#85765e')=>'<polygon points="'+p+'" fill="'+f+'" stroke="'+s+'" stroke-linejoin="round"/>';
-    const path=(p,c='#687c70',w=1.5)=>'<path d="'+p+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
-    const id='woodFront'+(++artId);let a='<svg class="drawer-art" viewBox="0 -5 120 95" aria-hidden="true"><defs><linearGradient id="'+id+'" x2="0" y2="1"><stop stop-color="#f8efdf"/><stop offset="1" stop-color="#cfb28c"/></linearGradient></defs>'+poly('25,18 42,8 96,19 80,29','#f0e2c9')+poly('80,29 96,19 96,67 80,79','#b7986d')+poly('25,18 80,29 80,79 25,68','#d9c2a0')+poly('31,25 74,34 74,71 31,62','#a4afa2')+poly('34,55 74,64 88,55 47,47','#dec6a4')+path('M31 25L47 18M47 18V47');
-    let p=fit==='inset'?'32,26 73,34 73,70 32,62':fit==='half'?'29,21 77,31 77,75 29,65':'24,17 81,28 81,80 24,69',handle='M71 48v12';
-    if(mode==='type'){if(type==='swing'){p='24,17 5,29 5,79 24,69';handle='M10 46v13'}if(type==='lift'){p='25,18 80,29 105,4 50,-1';handle='M53 9l13 3'}if(type==='drop'){p='25,68 80,79 110,64 55,53';handle='M69 64l13 3'}if(type==='fold'){p='25,18 80,29 103,12 48,1';a+=poly('48,1 103,12 98,35 43,24','#dbc3a3');handle='M72 24l12 2'}if(type==='over'){p='41,4 96,15 98,40 43,29';handle='M67 28l12 2'}if(type==='parallel'){p='24,1 81,12 81,47 24,36';handle='M52 32l12 2'}if(type==='slide'){p='43,21 99,32 99,82 43,71';handle='M90 53v12'}}
-    if(mode==='method'&&method==='grip')p='24,26 81,37 81,80 24,69';
-    a+=poly(p,'url(#'+id+')')+path(method==='handle'?handle:method==='push'?'M48 50h13m-5 -5 5 5-5 5':'M38 20l22 4','#51746b',2);
-    if(type==='swing'&&mode==='type'&&side==='right')return a.replace('<svg class="drawer-art"','<svg style="transform:scaleX(-1)" class="drawer-art"')+'</svg>';
-    return a+'</svg>';
+  const wood='#e4caab', edge='#aa8965', accent='#087d70';
+  const poly=(p,f,s='#987f63',w=.85)=>'<polygon points="'+p.map(a=>a.map(v=>Math.round(v*10)/10).join(',')).join(' ')+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
+  const stroke=(d,c=accent,w=2,dash='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>';
+  function frame(kind,content,id){return '<svg class="drawer-art" data-diagram="'+kind+'" viewBox="0 -8 160 124" aria-hidden="true"><defs><linearGradient id="'+id+'w" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fff5e3"/><stop offset="1" stop-color="#c5a27c"/></linearGradient><linearGradient id="'+id+'d" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#d9ede5"/><stop offset="1" stop-color="#88b9a9"/></linearGradient><linearGradient id="'+id+'s" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#f8fafb"/><stop offset=".35" stop-color="#bac7c8"/><stop offset=".62" stop-color="#f2f5f4"/><stop offset="1" stop-color="#859496"/></linearGradient></defs>'+content+'</svg>'}
+  const fill=(id,k)=>'url(#'+id+k+')';
+  const arrow=(x,y,dx,dy)=>stroke('M'+x+' '+y+'l'+dx+' '+dy+'m'+(-dx*.25-dy*.22)+' '+(-dy*.25+dx*.22)+'l'+(dx*.25+dy*.22)+' '+(dy*.25-dx*.22)+'l'+(-dx*.25+dy*.22)+' '+(-dy*.25-dx*.22),accent,2);
+  function fitArt(fit,id){
+    const R=(x,y,w,h,f)=>poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],f);
+    let b=R(18,30,18,70,wood)+R(124,30,18,70,wood);
+    if(fit==='overlay')b+=R(20,16,120,12,fill(id,'d'))+stroke('M28 15V31','#4c897c',1,'2 2');
+    if(fit==='inset')b+=R(40,34,80,13,fill(id,'d'))+stroke('M36 40h4 M120 40h4',accent,2);
+    if(fit==='half')b+=R(71,30,18,70,wood)+R(20,16,58,12,fill(id,'d'))+R(82,16,58,12,fill(id,'d'))+stroke('M80 10v23',accent,1,'2 2');
+    b+=stroke('M18 100h124','#bba78f',.7,'3 3')+'<text x="80" y="112" text-anchor="middle" fill="#62766d" font-size="9">Widok z góry</text>';
+    return frame('fit-'+fit,b,id);
   }
-  function hingeArt(fit,wide,push,pack){
-    // Schematic open hinge, with separate plate and mounting holes; not CAD.
-    const variant=fit==='inset'?12:fit==='half'?6:0;
-    return '<svg class="drawer-art" viewBox="0 0 120 86" aria-hidden="true"><polygon points="9,9 58,17 58,72 9,64" fill="#e0c7a6" stroke="#a58d70"/><polygon points="62,15 111,6 111,68 62,77" fill="#d2b58e" stroke="#a58d70"/><ellipse cx="27" cy="39" rx="13" ry="17" fill="#9ba5a5" stroke="#6b7978"/><ellipse cx="27" cy="39" rx="9" ry="12" fill="#e2e7e6" stroke="#768484"/><circle cx="27" cy="19" r="2" fill="#5b6d6c"/><circle cx="27" cy="59" r="2" fill="#5b6d6c"/><path d="M75 26L98 21 98 49 75 54Z" fill="#b9c3c0" stroke="#6b7978"/><circle cx="86" cy="29" r="3" fill="#647575"/><circle cx="86" cy="46" r="3" fill="#647575"/><path d="M28 34L'+(46+variant)+' '+(wide?'19':'29')+' 79 32 79 43 '+(46+variant)+' '+(wide?'55':'45')+' 28 44Z" fill="#d8e0de" stroke="#667975" stroke-width="1.5"/><path d="M33 39L'+(46+variant)+' '+(wide?'28':'37')+' 74 37" stroke="#879b93" fill="none" stroke-width="2"/>'+(push?'<rect x="76" y="58" width="31" height="8" rx="3" fill="#627f75"/><path d="M75 62h-9" stroke="#637772" stroke-width="3"/>':'')+'<text x="60" y="83" text-anchor="middle" fill="#4a6358" font-size="9">'+pack+' × zawias + prowadnik</text></svg>';
+  function art(type='swing',fit='overlay',method='handle',side='left',mode='type'){
+    const id='frontArt'+(++artId);if(mode==='fit')return fitArt(fit,id);
+    const p=([x,y,z])=>[51+x*.93+y*.53,91+x*.12-y*.34-z*.88];
+    const q=(v,f,s,w)=>poly(v.map(p),f,s,w);
+    const P=(x,y,z)=>p([x,y,z]).join(' ');
+    const bar=(a,b)=>stroke('M'+p(a).join(' ')+'L'+p(b).join(' '),'#35574f',3);
+    const W=62,H=65,D=34,T=4;
+    let a='<ellipse cx="92" cy="99" rx="43" ry="7" fill="#607367" opacity=".10"/>';
+    a+=q([[0,D,0],[W,D,0],[W,D,H],[0,D,H]],'#acb8a8');
+    a+=q([[0,0,0],[W,0,0],[W,D,0],[0,D,0]],wood);
+    a+=q([[0,0,0],[0,D,0],[0,D,H],[0,0,H]],'#e5d0b4');
+    a+=q([[W,0,0],[W,D,0],[W,D,H],[W,0,H]],'#b99b77');
+    a+=q([[T,0,29],[W-T,0,29],[W-T,D,29],[T,D,29]],'#ecd7bc');
+    a+=q([[T,0,25],[W-T,0,25],[W-T,0,29],[T,0,29]],'#c6a37c');
+    a+=q([[0,0,H],[W,0,H],[W,D,H],[0,D,H]],'#f1e0c5');
+    a+=q([[0,0,0],[W,0,0],[W,0,T],[0,0,T]],wood);
+    a+=q([[0,0,0],[T,0,0],[T,0,H],[0,0,H]],wood);
+    a+=q([[W-T,0,0],[W,0,0],[W,0,H],[W-T,0,H]],wood);
+    a+=q([[0,0,H-T],[W,0,H-T],[W,0,H],[0,0,H]],wood);
+    const door=(v)=>q(v.map(([x,y,z])=>[x+1.5,y-1.6,z-1]),'#719b8d','#52776a')+q(v,fill(id,'d'),'#497e70',1.05);
+    if(mode==='method'){
+      const x=fit==='inset'?5:1,x2=fit==='inset'?57:61,z=method==='grip'?53:64;
+      a+=door([[x,-2,2],[x2,-2,2],[x2,-2,z],[x,-2,z]]);
+      if(method==='handle')a+=bar([x2-7,-3,25],[x2-7,-3,40]);
+      if(method==='push')a+='<circle cx="99" cy="56" r="13" fill="#f3faf7" stroke="#087d70" stroke-width="1.5"/><circle cx="99" cy="56" r="4" fill="none" stroke="#087d70"/>'+arrow(127,69,-18,-9);
+      if(method==='grip')a+=stroke('M'+P(12,-2,60)+'L'+P(49,-2,60),'#54786d',3)+arrow(128,36,-24,8);
+      return frame('method-'+method,a,id);
+    }
+    if(type==='swing'){
+      a+=door([[0,0,1],[9,-57,1],[9,-57,64],[0,0,64]])+bar([7,-49,26],[7,-49,39])+stroke('M'+P(0,0,8)+'L'+P(0,0,57),'#627b72',2)+stroke('M82 97Q51 114 28 103',accent,1.8)+arrow(38,106,-10,-3);
+      if(side==='right')a='<g transform="translate(160 0) scale(-1 1)">'+a+'</g>';
+    }else if(type==='lift'){
+      a+=door([[0,0,H],[W,0,H],[W,-42,87],[0,-42,87]])+bar([25,-34,82],[39,-34,82])+stroke('M'+P(4,8,45)+'L'+P(4,-25,79),'#73817b',2)+arrow(18,52,5,-26);
+    }else if(type==='drop'){
+      a+=door([[0,0,2],[W,0,2],[W,-46,17],[0,-46,17]])+bar([24,-40,15],[38,-40,15])+stroke('M'+P(4,6,40)+'L'+P(4,-38,15),'#73817b',1.8)+arrow(20,58,5,21);
+    }else if(type==='fold'){
+      a+=door([[0,0,H],[W,0,H],[W,-20,88],[0,-20,88]])+door([[0,-20,88],[W,-20,88],[W,-41,64],[0,-41,64]])+bar([23,-36,70],[39,-36,70])+stroke('M'+P(0,-20,88)+'L'+P(W,-20,88),'#446e61',2)+arrow(16,54,10,-22);
+    }else if(type==='over'){
+      a+=door([[0,26,76],[W,26,76],[W,10,102],[0,10,102]])+stroke('M'+P(4,5,46)+'L'+P(4,26,76),'#73817b',2)+arrow(18,49,12,-31);
+    }else if(type==='parallel'){
+      a+=door([[0,-6,39],[W,-6,39],[W,-6,100],[0,-6,100]])+bar([24,-7,44],[38,-7,44])+stroke('M'+P(4,5,19)+'L'+P(4,-6,46),'#73817b',2)+arrow(20,65,0,-29);
+    }else if(type==='slide'){
+      a+=door([[1,-1,2],[32,-1,2],[32,-1,64],[1,-1,64]])+door([[12,-5,2],[43,-5,2],[43,-5,64],[12,-5,64]])+bar([39,-6,27],[39,-6,39])+arrow(86,93,26,3);
+    }
+    return frame('opening-'+type,a,id);
+  }
+  function hingeArt(fit,wide,push,pack,system){
+    const id='hingeArt'+(++artId),steel=fill(id,'s'),variant=fit==='inset'?12:fit==='half'?6:0;
+    const rect=(x,y,w,h,r=2)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+steel+'" stroke="#748485" stroke-width=".8"/>';
+    const hole=(x,y,r=2.8)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#556568" stroke="#f2f5f5" stroke-width=".65"/>';
+    let a=poly([[10,13],[71,22],[71,94],[10,85]],'#ead7b9')+poly([[10,85],[71,94],[71,99],[10,90]],'#b49470')+poly([[92,21],[149,11],[149,85],[92,95]],'#d3b48e');
+    a+='<ellipse cx="32" cy="55" rx="16" ry="24" fill="#b3a38b" opacity=".45"/>'+rect(19,24,26,60,8)+hole(32,29)+hole(32,79)+'<ellipse cx="32" cy="54" rx="15" ry="18" fill="'+steel+'" stroke="#627375"/><ellipse cx="32" cy="54" rx="10" ry="13" fill="#68797c" stroke="#e8eded"/>';
+    a+=poly([[105,32],[130,28],[135,36],[135,69],[109,74],[102,66]],steel,'#68797c',1)+hole(119,38)+hole(119,63)+rect(105,46,25,11,3);
+    const arm=wide?[[33,46],[55,25],[72,27],[89,43],[109,43],[109,58],[80,61],[65,47],[46,66],[33,62]]:[[33,46],[52,37-variant],[70,37-variant],[79,45],[109,45],[109,58],[72,59],[59,52-variant],[48,65],[33,62]];
+    a+=poly(arm,steel,'#596d70',1.1)+hole(43,54,3.2)+hole(96,51,3.2);
+    if(wide)a+=hole(57,38,3)+hole(80,48,3)+stroke('M43 54L57 38 80 48 96 51','#7e9293',1.8);
+    else a+=stroke('M47 54L59 '+(43-variant)+' 76 51','#819496',2);
+    if(push)a+=rect(96,82,39,9,3)+stroke('M96 86h-11','#437e70',3);
+    else if(system==='spring')a+=stroke('M58 76l3 -4 3 8 3 -8 3 8 3 -8 3 4','#46675c',1.8);
+    else a+=rect(55,73,28,8,3)+stroke('M82 77h8','#698482',2);
+    a+='<text x="80" y="111" text-anchor="middle" fill="#506d62" font-size="10">'+pack+' × zawias + prowadnik</text>';
+    return frame('hinge-'+fit+'-'+system,a,id);
+  }
+  function specialArt(kind){
+    const id='special'+(++artId), panel=fill(id,'d'),R=(pts,f=wood)=>poly(pts,f);
+    let a='';
+    if(kind==='corner')a=R([[28,20],[134,20],[134,100],[123,100],[123,31],[39,31],[39,76],[28,76]])+stroke('M39 76H82V111','#82988b',1.5,'4 3')+R([[39,76],[44,70],[89,93],[84,99]],panel)+R([[84,99],[89,93],[116,72],[121,78]],panel)+'<circle cx="86" cy="96" r="3" fill="#466d60"/>'+arrow(66,60,17,14);
+    if(kind==='angled')a=R([[27,12],[112,12],[112,22],[37,22],[37,95],[27,95]])+stroke('M37 95L112 20','#82988b',1.5,'4 3')+R([[37,95],[38,88],[105,100],[104,107]],panel)+arrow(90,65,8,17);
+    if(kind==='blind')a=R([[22,20],[138,20],[138,95],[127,95],[127,31],[33,31],[33,95],[22,95]])+R([[33,85],[72,85],[72,95],[33,95]])+stroke('M72 90H127','#82988b',1.5,'4 3')+R([[70,85],[75,85],[91,35],[85,33]],panel)+arrow(111,83,-12,-23);
+    return frame('special-'+kind,a,id);
   }
   function mount(root,initial,scopes,{apply,cancel,remove}){
     let scope=0,draft=normalize(initial),active=-1,advanced=false,drag=null,notice='';
     const $=s=>root.querySelector(s), c=()=>scopes[scope].cell, L=()=>layout(draft,c()), current=()=>draft.rows[active<0?0:active], selectedRows=()=>active<0?draft.rows:[current()];
-    root.innerHTML='<div class="drawer-layout"><section class="drawer-controls"><label class="field">Zakres frontów<select id="frontArea"></select></label><div class="drawer-label">Rodzaj otwierania</div><div id="frontTypes" class="drawer-cards drawer-three"></div><div id="frontCountWrap"><div class="drawer-label">Liczba drzwiczek</div><div class="drawer-count"><button data-front-count="-1">−</button><input id="frontCount" type="number" min="1" max="4" aria-label="Liczba drzwiczek"><button data-front-count="1">+</button></div></div><div class="drawer-label">Rodzaj frontu</div><div id="frontFits" class="drawer-cards drawer-three"></div><div class="drawer-scope"><strong id="frontScope"></strong><button data-front-all>Wszystkie</button></div><div class="drawer-label">Sposób otwierania</div><div id="frontMethods" class="drawer-cards drawer-three"></div><label id="frontGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="frontGrip" type="number" min="15" max="60"></label><div id="frontSideWrap"><div class="drawer-label">Zawiasy po stronie</div><div id="frontSides" class="drawer-brand"></div></div><section class="drawer-tech"><div class="drawer-label">Rozwiązanie techniczne</div><div id="frontBrands" class="drawer-brand"></div><label id="frontSystemWrap" class="field">System<select id="frontSystem"></select></label><div id="frontHingeWrap" hidden><div class="drawer-label">Komplet zawiasów</div><div id="frontHingeKits" class="drawer-variants"></div></div><div id="frontTechNote" class="drawer-note"></div><button data-front-advanced class="drawer-advanced-btn">Ustawienia zaawansowane ▾</button><div id="frontAdvanced" class="drawer-note" hidden>Komplet oznacza zawias z prowadnikiem, nie komplet na całe drzwi. Liczba zawiasów zależy od wymiarów i masy frontu; wiercenia, mocowanie i dobór podnośników wymagają weryfikacji. Szczelina między frontami nie jest luzem aktywacji.</div></section></section><section class="drawer-preview"><div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small>Kliknij front • przeciągnij krawędź • kliknij wymiar</small></div><button data-front-equal>Wyrównaj</button></div><div class="drawer-paper"><svg id="frontPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok drzwiczek"></svg></div><div id="frontWidthWrap" class="drawer-inline-dimension" hidden><label class="field">Szerokość zaznaczonego frontu [mm]<input id="frontWidth" type="number" min="45"></label><button data-front-width-ok>Zastosuj</button></div><div id="frontSummary" class="drawer-summary"></div><div id="frontWarning" class="drawer-warning" role="status"></div><div id="frontNotice" class="drawer-note" role="status"></div></section></div><div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span><div class="actions"><button id="frontRemove" data-front-remove>Usuń front</button><button data-front-cancel>Anuluj</button><button class="primary" data-front-apply>Zatwierdź</button></div></div>';
+    root.innerHTML='<div class="drawer-layout"><section class="drawer-controls"><label class="field">Zakres frontów<select id="frontArea"></select></label><div class="drawer-label">Rodzaj otwierania</div><div id="frontTypes" class="drawer-cards drawer-three"></div><details class="front-special"><summary>Nietypowe fronty narożne i przy blendzie</summary><div id="frontSpecial" class="drawer-cards drawer-three"></div><div class="drawer-note">Podgląd informacyjny. Wymaga osobnej geometrii korpusu; nie jest dostępny do dodania w prostym korpusie.</div></details><div id="frontCountWrap"><div class="drawer-label">Liczba drzwiczek</div><div class="drawer-count"><button data-front-count="-1">−</button><input id="frontCount" type="number" min="1" max="4" aria-label="Liczba drzwiczek"><button data-front-count="1">+</button></div></div><div class="drawer-label">Rodzaj frontu</div><div id="frontFits" class="drawer-cards drawer-three"></div><div class="drawer-scope"><strong id="frontScope"></strong><button data-front-all>Wszystkie</button></div><div class="drawer-label">Sposób otwierania</div><div id="frontMethods" class="drawer-cards drawer-three"></div><label id="frontGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="frontGrip" type="number" min="15" max="60"></label><div id="frontSideWrap"><div class="drawer-label">Zawiasy po stronie</div><div id="frontSides" class="drawer-brand"></div></div><section class="drawer-tech"><div class="drawer-label">Rozwiązanie techniczne</div><div id="frontBrands" class="drawer-brand"></div><label id="frontSystemWrap" class="field">System<select id="frontSystem"></select></label><div id="frontHingeWrap" hidden><div class="drawer-label">Komplet zawiasów</div><div id="frontHingeKits" class="drawer-variants"></div></div><div id="frontTechNote" class="drawer-note"></div><button data-front-advanced class="drawer-advanced-btn">Ustawienia zaawansowane ▾</button><div id="frontAdvanced" class="drawer-note" hidden>Komplet oznacza zawias z prowadnikiem, nie komplet na całe drzwi. Liczba zawiasów zależy od wymiarów i masy frontu; wiercenia, mocowanie i dobór podnośników wymagają weryfikacji. Szczelina między frontami nie jest luzem aktywacji.</div></section></section><section class="drawer-preview"><div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small>Kliknij front • przeciągnij krawędź • kliknij wymiar</small></div><button data-front-equal>Wyrównaj</button></div><div class="drawer-paper"><svg id="frontPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok drzwiczek"></svg></div><div id="frontWidthWrap" class="drawer-inline-dimension" hidden><label class="field">Szerokość zaznaczonego frontu [mm]<input id="frontWidth" type="number" min="45"></label><button data-front-width-ok>Zastosuj</button></div><div id="frontSummary" class="drawer-summary"></div><div id="frontWarning" class="drawer-warning" role="status"></div><div id="frontNotice" class="drawer-note" role="status"></div></section></div><div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span><div class="actions"><button id="frontRemove" data-front-remove>Usuń front</button><button data-front-cancel>Anuluj</button><button class="primary" data-front-apply>Zatwierdź</button></div></div>';
+    $('#frontSpecial').innerHTML=[['corner','Łamane w bok','GTV 135° + 165° / Blum 79T8500 + 155°'],['angled','Front ukośny','GTV HCKT 45°'],['blind','Przy blendzie','GTV HCKT 90° / Blum 79B9550']].map(([k,label,models])=>'<div class="drawer-card front-info">'+specialArt(k)+'<span>'+label+'</span><small>'+models+'</small></div>').join('');
     $('#frontArea').innerHTML=scopes.map((s,i)=>'<option value="'+i+'">'+s.label+'</option>').join('');
     const tile=(key,value,label,graphic,pressed,disabled=false)=>'<button type="button" class="drawer-card" data-'+key+'="'+value+'" aria-pressed="'+pressed+'" '+(disabled?'disabled':'')+'>'+graphic+'<span>'+label+'</span></button>';
     const btn=(key,value,label,pressed,disabled=false)=>'<button type="button" data-'+key+'="'+value+'" aria-pressed="'+pressed+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
@@ -102,7 +177,7 @@ const FrontUI=(()=>{
       $('#frontScope').textContent=active<0?'Wszystkie fronty':'Front '+(active+1);$('#frontMethods').innerHTML=Object.entries(methods).map(([k,v])=>tile('front-method',k,v,art('swing',draft.fit,k,'left','method'),r.method===k,draft.type==='slide'?k==='push':!['GTV','Blum'].some(b=>choices(draft.type,draft.fit,b,k).length))).join('');
       $('#frontGripWrap').hidden=r.method!=='grip';$('#frontGrip').value=r.grip;$('#frontSideWrap').hidden=draft.type!=='swing';$('#frontSides').innerHTML=btn('front-side','left','Lewa',r.side==='left')+btn('front-side','right','Prawa',r.side==='right');
       $('#frontBrands').innerHTML=['GTV','Blum'].map(b=>btn('front-brand',b,b,r.brand===b,!choices(draft.type,draft.fit,b,r.method).length)).join('');
-      const systems=choices(draft.type,draft.fit,r.brand,r.method);$('#frontSystemWrap').hidden=!systems.length||draft.type==='swing';$('#frontHingeWrap').hidden=draft.type!=='swing';$('#frontHingeKits').innerHTML=draft.type==='swing'?systems.map(([id])=>{const k=hingeKits[r.brand][id];return '<button type="button" class="drawer-variant" data-front-kit="'+id+'" aria-pressed="'+(r.system===id)+'">'+hingeArt(draft.fit,id==='wide',r.method==='push',k.pack)+'<b>'+k.name+'</b><small>'+k.label+'</small></button>'}).join(''):'';$('#frontSystem').innerHTML=systems.map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join('');$('#frontSystem').value=r.system||'';
+      const systems=choices(draft.type,draft.fit,r.brand,r.method);$('#frontSystemWrap').hidden=!systems.length||draft.type==='swing';$('#frontHingeWrap').hidden=draft.type!=='swing';$('#frontHingeKits').innerHTML=draft.type==='swing'?systems.map(([id])=>{const k=hingeKits[r.brand][id];return '<button type="button" class="drawer-variant" data-front-kit="'+id+'" aria-pressed="'+(r.system===id)+'">'+hingeArt(draft.fit,['wide','widePush'].includes(id),r.method==='push',k.pack,id)+'<b>'+k.name+'</b><small>'+k.label+'</small></button>'}).join(''):'';$('#frontSystem').innerHTML=systems.map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join('');$('#frontSystem').value=r.system||'';
       $('#frontTechNote').textContent=draft.type==='swing'?kitDescription(draft,r,l.rows[active<0?0:active]?.h)+'. Liczba kompletów do doboru.':draft.type==='slide'?'System przesuwny do późniejszego doboru; pokazano tylko schemat podziału.':family(draft,r)+' · rodzina okuć, dobór wymiarowy planowany.'+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
       $('#frontRemove').hidden=!scopes[scope].config;$('#frontAdvanced').hidden=!advanced;$('#frontWidthWrap').hidden=active<0||draft.rows.length<2;$('#frontWidth').value=active<0?'':mm(l.rows[active]?.w||0);
       $('#frontSummary').innerHTML='<strong>'+types[draft.type]+'</strong> · '+fits[draft.fit]+' · '+l.panels.length+' front(y)<br>Płyta '+c().board+' mm · szczelina '+c().gap+' mm';

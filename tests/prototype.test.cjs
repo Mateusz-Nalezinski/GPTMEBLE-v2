@@ -297,3 +297,34 @@ test('Komplety Blum: automatyczne osadzenie, 155° i magnetyczny TIP-ON',()=>{
   assert.equal(b.node('#frontSystemWrap').hidden,false);assert.match(b.node('#frontSystem').innerHTML,/AVENTOS/);
   b.drawerClick({frontCancel:''});
 });
+
+test('Komplety sprężynowe: BIDI i CLIP top z filtrowaniem osadzenia i sposobu otwierania',()=>{
+  const b=boot();b.click({tool:'front'});
+  b.drawerClick({frontKit:'spring'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI09-3DBEO.*prowadnik/);
+  b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI08-3DBEO/);
+  b.drawerClick({frontFit:'inset'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI07-3DBEO/);
+  b.drawerClick({frontBrand:'Blum'});b.drawerClick({frontKit:'spring'});assert.match(b.node('#frontTechNote').textContent,/71T3750 \+ 173L6100/);
+  b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/71T3650/);
+  b.drawerClick({frontFit:'overlay'});assert.match(b.node('#frontTechNote').textContent,/71T3550/);
+  b.drawerClick({frontApply:''});assert.equal(b.run('getNode(selected).frontConfig.rows[0].system'),'spring');
+  b.click({tool:'front'});b.drawerClick({frontMethod:'push'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/data-front-kit="spring"/);assert.match(b.node('#frontTechNote').textContent,/TIP-ON/);
+});
+test('Grafiki frontów: odrębne ruchy, przekroje i informacyjne narożniki bez fałszywej konfiguracji',()=>{
+  const b=boot();b.click({tool:'front'});
+  for(const id of ['swing','lift','drop','fold','over','parallel','slide'])assert.match(b.node('#frontTypes').innerHTML,new RegExp('data-diagram="opening-'+id+'"'));
+  for(const id of ['overlay','inset','half'])assert.match(b.node('#frontFits').innerHTML,new RegExp('data-diagram="fit-'+id+'"'));
+  for(const id of ['handle','push','grip'])assert.match(b.node('#frontMethods').innerHTML,new RegExp('data-diagram="method-'+id+'"'));
+  for(const id of ['corner','angled','blind'])assert.match(b.node('#frontSpecial').innerHTML,new RegExp('data-diagram="special-'+id+'"'));
+  assert.doesNotMatch(b.node('#frontSpecial').innerHTML,/data-front-type|<button/);
+  assert.match(b.node('#modalBody').innerHTML,/Podgląd informacyjny/);
+  assert.match(b.node('#frontHingeKits').innerHTML,/data-diagram="hinge-overlay-hinge"/);
+});
+
+test('Szerokokątne bez sprężyny: komplet z odbojnikiem, tylko nakładany',()=>{
+  const b=boot();b.click({tool:'front'});b.drawerClick({frontMethod:'push'});b.drawerClick({frontKit:'widePush'});
+  assert.match(b.node('#frontTechNote').textContent,/ZP-COCAKT165H2-ZE.*prowadnik H2.*AM-PL-DL-MAG/);
+  b.drawerClick({frontBrand:'Blum'});b.drawerClick({frontKit:'widePush'});
+  assert.match(b.node('#frontTechNote').textContent,/70T7550\.TLMB \+ 173L6100.*TIP-ON/);
+  b.drawerClick({frontFit:'inset'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/data-front-kit="widePush"/);
+  b.drawerClick({frontFit:'overlay'});b.drawerClick({frontMethod:'handle'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/data-front-kit="widePush"/);
+});
