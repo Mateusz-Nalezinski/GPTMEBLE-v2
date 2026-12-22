@@ -5,6 +5,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const model=fs.readFileSync(path.join(__dirname,'../app/drawers.js'),'utf8');
 const frontModel=fs.readFileSync(path.join(__dirname,'../app/fronts.js'),'utf8');
+const cabinetModel=fs.readFileSync(path.join(__dirname,'../app/cabinets.js'),'utf8');
 const src=fs.readFileSync(path.join(__dirname,'../app/app.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
 
@@ -22,6 +23,7 @@ function boot(){
   const ctx=vm.createContext({document:doc,devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL});
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
+  vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
   vm.runInContext(src,ctx,{filename:'app.js'});
   const run=expr=>vm.runInContext(expr,ctx);
   const click=(dataset)=>listeners.get('click')({target:{closest:()=>({dataset})}});
@@ -327,4 +329,22 @@ test('Szerokokątne bez sprężyny: komplet z odbojnikiem, tylko nakładany',()=
   assert.match(b.node('#frontTechNote').textContent,/70T7550\.TLMB \+ 173L6100.*TIP-ON/);
   b.drawerClick({frontFit:'inset'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/data-front-kit="widePush"/);
   b.drawerClick({frontFit:'overlay'});b.drawerClick({frontMethod:'handle'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/data-front-kit="widePush"/);
+});
+
+test('Kreator korpusu: tryb prosty i zaawansowany, kontekst wiszącego, zapis i cofanie',()=>{
+  const b=boot();b.click({level:'furniture'});const old=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+  b.click({tool:'cabinet'});assert.match(b.node('#modalBody').innerHTML,/Gdzie będzie mebel/);assert.doesNotMatch(b.node('#modalBody').innerHTML,/Grubość płyty/);
+  b.drawerClick({cabKey:'location',cabValue:'wall'});b.drawerClick({cabMode:'1'});let body=b.node('#modalBody').innerHTML;assert.match(body,/Grubość płyty/);assert.match(body,/HDF cofnięty/);assert.doesNotMatch(body,/Wys\. nóżek|data-cab-key="support"|data-cab-value="overlay"/);
+  b.drawerClick({cabKey:'board',cabValue:'22'});assert.equal(b.run('JSON.stringify(project)'),old);b.drawerClick({cabApply:'1'});assert.equal(b.run('C().cabinetConfig.location'),'wall');assert.equal(b.run('C().cabinetConfig.back'),'groove');assert.equal(b.run('cabBoard(C())'),22);assert.equal(b.run('project.board'),18);assert.equal(b.run('undoStack.length'),history+1);assert.equal(b.run('CabinetUI.geometry(C(),project.board).filter(x=>x.kind==="support").length'),0);
+  b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),old);b.click({act:'redo'});assert.equal(b.run('C().cabinetConfig.location'),'wall');
+});
+test('Korpus pod zlew: rzeczywisty wariant schematu komory, odpływu i wzmocnień bez HDF',()=>{
+  const b=boot();b.click({level:'furniture'});b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'sink'});assert.match(b.node('#modalBody').innerHTML,/syfon/);assert.match(b.node('#modalBody').innerHTML,/polygon/);b.drawerClick({cabMode:'1'});assert.doesNotMatch(b.node('#modalBody').innerHTML,/id="back"|id="roof"/);
+  b.drawerClick({cabApply:'1'});const g=JSON.parse(b.run('JSON.stringify(CabinetUI.geometry(C(),project.board))'));assert.equal(b.run('C().cabinetConfig.purpose'),'sink');assert.ok(g.some(x=>x.name==='Dno komory zlewu'));assert.ok(g.some(x=>x.name==='Odpływ'));assert.ok(g.some(x=>x.name==='Bateria'));assert.ok(g.some(x=>x.name==='Pasek przedni'));assert.ok(!g.some(x=>x.kind==='hdf'||x.name==='Góra'));assert.ok(g.filter(x=>x.kind==='appliance').every(x=>x.cut===null));assert.equal(b.run('parts().filter(p=>p.name.includes("komory zlewu")).length'),0);b.click({level:'cabinet'});assert.doesNotMatch(b.node('#tools').innerHTML,/data-tool="drawers"/);assert.match(b.node('#tools').innerHTML,/data-tool="front"/);
+});
+test('Hob, piekarnik, lodówka i zmywarka: filtrowanie i brak fikcyjnego korpusu zmywarki',()=>{
+  const b=boot();b.click({level:'furniture'});b.click({tool:'cabinet'});const before=b.run('JSON.stringify(project)');b.drawerClick({cabKey:'purpose',cabValue:'dishwasher'});assert.match(b.node('#modalBody').innerHTML,/Nie dodawaj korpusu/);assert.match(b.node('#modalBody').innerHTML,/data-cab-apply="1" disabled/);b.drawerClick({cabApply:'1'});assert.equal(b.run('JSON.stringify(project)'),before);b.drawerClick({cabKey:'purpose',cabValue:'hob'});b.drawerClick({cabApply:'1'});assert.equal(b.run('C().cabinetConfig.roof'),'lowered');assert.equal(b.run('C().cabinetConfig.back'),'partial');b.click({tool:'cabinet'});b.drawerClick({cabKey:'location',cabValue:'built'});b.drawerClick({cabKey:'purpose',cabValue:'fridge'});b.drawerClick({cabApply:'1'});assert.equal(b.run('C().cabinetConfig.back'),'none');assert.equal(b.run('CabinetUI.geometry(C(),project.board).some(k=>k.name==="Lodówka")'),true);b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'oven'});b.drawerClick({cabApply:'1'});assert.equal(b.run('CabinetUI.geometry(C(),project.board).some(k=>k.name.startsWith("Podparcie urządzenia"))'),true);
+});
+test('Nowy pojedynczy korpus: anulowanie, edycja wymiarów i zachowanie wnętrza',()=>{
+  const b=boot(),old=b.run('JSON.stringify(project)');b.click({act:'new'});b.choose('cabinet');assert.match(b.node('#modalTitle').textContent,/Dodaj korpus/);b.drawerClick({cabCancel:'1'});assert.equal(b.run('JSON.stringify(project)'),old);b.click({act:'new'});b.choose('cabinet');b.node('#modalBody').oninput({target:{id:'cab-w',value:'760'}});b.drawerClick({cabApply:'1'});assert.equal(b.run('C().w'),760);assert.equal(b.run('C().cabinetConfig.back'),'overlay');assert.equal(b.run('C().cabinetConfig.roof'),'rails');b.click({tool:'shelf'});const tree=b.run('JSON.stringify(C().tree)');b.click({act:'editConstruction'});b.node('#modalBody').oninput({target:{id:'cab-h',value:'900'}});b.drawerClick({cabApply:'1'});assert.equal(b.run('C().h'),900);assert.equal(b.run('JSON.stringify(C().tree)'),tree);assert.equal(b.run('CabinetUI.geometry(C(),project.board).find(x=>x.name==="Dno").w'),760);assert.equal(b.run('CabinetUI.geometry(C(),project.board).find(x=>x.name==="Dno").d'),507);
 });

@@ -8,6 +8,7 @@ Prywatny projekt UI First: prosty edytor pomieszczeń, mebli i korpusów. To pro
 
 Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, serwera, konta ani bibliotek. Przykładowy projekt szafy uruchamia się od razu.
 
+- Wybierz Mebel → Korpus lub Nowy → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
 - Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front.
 - W kreatorze szuflad ilość i typ frontu dotyczą zestawu; kliknij konkretną szufladę na rysunku, aby edytować jej ustawienia. Przeciągaj krawędź albo kliknij wymiar. GTV/Blum i warianty na dole są demonstracyjnym doborem rodziny. Dla GTV skrzynka płytowa na prowadnicach kulkowych ma niezależną wysokość boku; Metalbox pokazuje cztery wysokości metalowych boków i opcjonalny domyk. Dla Blum TANDEM wybiera się pełny/częściowy wysuw i grubość boku (sprzęgło lub bolce w zaawansowanych), MOVENTO — klasę obciążenia i cieńszy bok 16 mm, a METABOX — wysokość, reling/BOXSIDE i opcjonalny BLUMOTION. Zatwierdzenie zapisuje cały zestaw; dwuklik szuflad w korpusie otwiera ponowną edycję.
 - Przeciągnij krawędź podziału, wpisz wymiary, cofnij zmianę.
@@ -20,6 +21,7 @@ Node.js 24 (bez instalowania zależności):
 
 ```sh
 node --check app/drawers.js
+node --check app/cabinets.js
 node --check app/app.js
 node --test tests/prototype.test.cjs
 ```
