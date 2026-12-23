@@ -642,3 +642,67 @@ test('Plecy z płyty: styki rzeczywistych płyt, nie wkręty HDF; brak automatyc
  const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));assert.equal(g.mounts.filter(m=>m.type==='back').length,0);
  assert.ok(g.connections.some(m=>m.targetId.endsWith('/back')&&m.hostId.endsWith('/left')));assert.ok(g.connections.some(m=>m.targetId.endsWith('/back')&&m.hostId.endsWith('/bottom')));assert.ok(g.mounts.every(m=>m.drilling===null));
 });
+test('Otworowanie: każdy łącznik ma właściwe dwa wejścia (podpórka jedno), realny styk, brak średnic i głębokości wierceń',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+ const verify=()=>{
+  const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))')),sheets=JSON.parse(b.run('JSON.stringify(CabinetUI.mountingPlan(CabinetUI.resolveConstruction(C(),18)))')),entries=sheets.flatMap(s=>s.faces.flatMap(f=>f.points.map(p=>({p,f,s}))));
+  for(const m of g.mounts){
+   const ps=entries.filter(x=>x.p.id===m.id);assert.equal(ps.length,m.type==='pin'?1:2);
+   assert.ok(ps.every(({p,f,s})=>p.drilling===null&&p.u>=-1e-8&&p.u<=f.width+1e-8&&p.v>=-1e-8&&p.v<=f.height+1e-8));
+   if(ps.length===2){
+    assert.equal(ps[0].p.code,ps[1].p.code);
+    const host=ps.find(x=>x.p.role==='entry'),mate=ps.find(x=>x.p.role==='mate'),axis=m.axis.findIndex(v=>v!==0);
+    assert.equal(host.s.part.id,m.hostId);assert.equal(mate.s.part.id,m.targetId);
+    assert.equal(mate.f.face,'XYZ'[axis]+(m.axis[axis]>0?'-':'+'));
+    const thickness=[host.s.part.w,host.s.part.d,host.s.part.h][axis];
+    assert.deepEqual(mate.p.point,m.mate?.point??m.point.map((v,i)=>v+m.axis[i]*thickness));
+   }
+  }
+  assert.equal(entries.filter(x=>x.p.role==='planning').length,g.supportSites.length);
+  assert.ok(sheets.every(s=>s.faces.every(f=>f.points.every(p=>Number.isFinite(p.u)&&Number.isFinite(p.v)))));
+  assert.ok(b.run('parts().some(p=>p.name.includes("P01 · Dno"))'));
+ };
+ verify();b.run('C().cabinetConfig.joinery="hidden"');verify();
+});
+test('Odbicie stron fizycznych: patrzenie od zewnątrz, ta sama oś na obu płytach i brak dublowania w BOM',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))')),sheets=JSON.parse(b.run('JSON.stringify(CabinetUI.mountingPlan(CabinetUI.resolveConstruction(C(),18)))'));
+ for(const s of sheets)for(const f of s.faces){
+  const [u,v]=[f.uAxis,f.vAxis],i='XYZ'.indexOf(f.face[0]),ui='XYZ'.indexOf(u[0]),vi='XYZ'.indexOf(v[0]),sign=(i===1?-1:1)*(u[1]==='-'?-1:1);
+  assert.equal(sign,f.face[1]==='+'?1:-1);
+  for(const p of f.points){assert.equal(p.u,u[1]==='-'?f.width-p.local[ui]:p.local[ui]);assert.equal(p.v,p.local[vi]);}
+ }
+ const count=b.run('hardware().find(r=>r[1]==="Konfirmat 7 × 50")[2]');assert.equal(parseInt(count),g.mounts.filter(m=>m.type==='confirmat').length);
+ b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/Rysunki otworowania/);assert.match(b.node('#doc').innerHTML,/krawędź/);assert.match(b.node('#doc').innerHTML,/powierzchnia/);assert.match(b.node('#doc').innerHTML,/U \[mm\]/);assert.match(b.node('#doc').innerHTML,/M01/);
+});
+test('Raport: przeciwległe półki blokują wejścia, nie fikcyjne wkręty; strefy podparcia oddzielone',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});
+ b.run('C().tree=split("x",split("y",leaf(),leaf()),split("y",leaf(),leaf()))');
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ assert.ok(g.collisionReport.unresolved.length>0);assert.ok(g.collisionReport.blocked.some(x=>x.reasons.some(r=>r.kind==='panel')));
+ assert.ok(g.collisionReport.blocked.every(x=>!g.mounts.some(m=>m.id===x.id)));
+ assert.ok(g.collisionReport.supportConflicts.every(x=>g.supportSites.some(s=>s.id===x.siteId)&&g.mounts.some(m=>m.id===x.mountId)));
+ b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/nierozwiązanych/);assert.match(b.node('#doc').innerHTML,/Przyczyny pominiętych punktów/);
+});
+test('Instrukcja zależna od korpusu: stałe podziały przed zamknięciem, nakładane plecy po przekątnych, wyjmowane osobno',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+ let g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))')),steps=JSON.parse(b.run('JSON.stringify(CabinetUI.assemblyPlan(CabinetUI.resolveConstruction(C(),18)))'));
+ assert.deepEqual(steps.map(s=>s.key),['prepare','structure','square','back','support','shelves']);
+ assert.ok(!steps.find(s=>s.key==='structure').visible.includes(g.interior[0].id));assert.ok(steps.at(-1).focus.includes(g.interior[0].id));
+ b.run('C().tree.shelfConfig.kind="fixed"');steps=JSON.parse(b.run('JSON.stringify(CabinetUI.assemblyPlan(CabinetUI.resolveConstruction(C(),18)))'));
+ assert.ok(steps.find(s=>s.key==='structure').focus.includes(g.interior[0].id));assert.ok(!steps.some(s=>s.key==='shelves'));
+ b.run('C().cabinetConfig=CabinetUI.defaults("wall")');steps=JSON.parse(b.run('JSON.stringify(CabinetUI.assemblyPlan(CabinetUI.resolveConstruction(C(),18)))'));
+ assert.ok(!steps.some(s=>s.key==='back'));assert.ok(steps.find(s=>s.key==='structure').focus.some(id=>id.endsWith('/back')));
+ b.run('C().cabinetConfig=CabinetUI.defaults("counter","sink")');steps=JSON.parse(b.run('JSON.stringify(CabinetUI.assemblyPlan(CabinetUI.resolveConstruction(C(),18)))'));
+ assert.ok(!steps.some(s=>s.key==='back'));assert.ok(!steps.some(s=>s.focus.some(id=>id.endsWith('/back'))));
+ b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/Składanie korpusu/);assert.match(b.node('#doc').innerHTML,/Przygotowanie oznaczonych formatek/);assert.match(b.node('#doc').innerHTML,/Sprawdź przekątne/);assert.doesNotMatch(b.node('#doc').innerHTML,/Zamocuj plecy nakładane/);
+});
+test('Otworowanie aktualizuje się po wymiarze, cofnięciu i zapisie; nie zapisuje pochodnych w projekcie',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});
+ const plan=()=>b.run('JSON.stringify(CabinetUI.mountingPlan(CabinetUI.resolveConstruction(C(),18)))'),before=plan();
+ b.listeners.get('change')({target:{dataset:{field:'cab.d'},type:'number',value:'600',min:'150',max:'1500'}});
+ assert.notEqual(plan(),before);const after=plan();b.click({act:'undo'});assert.equal(plan(),before);b.click({act:'redo'});assert.equal(plan(),after);
+ assert.equal(boot(b.storage).run('JSON.stringify(CabinetUI.mountingPlan(CabinetUI.resolveConstruction(C(),18)))'),after);
+ assert.ok(!b.run('JSON.stringify(project).includes("collisionReport")||JSON.stringify(project).includes("drilling")'));
+ b.run('C().cabinetConfig.board=22');assert.equal(b.run('CabinetUI.mountingPlan(CabinetUI.resolveConstruction(C(),18)).flatMap(s=>s.faces).flatMap(f=>f.points).filter(p=>p.role!=="planning").length'),0);
+});

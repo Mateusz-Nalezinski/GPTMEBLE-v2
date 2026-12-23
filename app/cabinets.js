@@ -48,7 +48,7 @@ const CabinetUI=(()=>{
   function partition(span,ratio,t){const offset=span*ratio,valid=Number.isFinite(offset)&&offset-t/2>=1&&span-offset-t/2>=1;return {offset,thickness:t,valid}}
   function shelfSettings(n){const s=n?.shelfConfig;return {version:1,kind:s?.version===1&&s.kind==='adjustable'?'adjustable':'fixed',front:s?.version===1&&Number.isFinite(s.front)?clamp(s.front,0,200):constructionPolicy.front,rear:constructionPolicy.rear}}
   function resolveConstruction(c,fallback){
-    const t=board(c,fallback),cfg=config(c),policy=constructionPolicy,raw=geometry(c,fallback),warnings=[],interior=[],openings=[],connections=[],mounts=[],supportSites=[];
+    const t=board(c,fallback),cfg=config(c),policy=constructionPolicy,raw=geometry(c,fallback),warnings=[],interior=[],openings=[],connections=[],mounts=[],supportSites=[],blocked=[];
     const issue=(id,message)=>{if(!warnings.some(w=>w.id===id&&w.message===message))warnings.push({id,message})};
     const shell=(raw||[]).map((p,i)=>({...p,id:c.id+'/shell/'+(p.name==='Nóżka'?p.role||'leg-'+i:({Dno:'bottom','Bok lewy':'left','Bok prawy':'right',Góra:'top','Pasek przedni':'front-rail','Pasek tylny':'rear-rail'}[p.name]||(p.name.startsWith('Plecy')?'back':p.name.startsWith('Pasek')?(p.name.includes('przedni')?'front-rail':'rear-rail'):'item-'+i)))}));
     const box=(id,name,x,y,z,w,d,h,cut,extra={})=>({...extra,id,name,x,y,z,w,d,h,cut,kind:'panel',color:colors[materials.indexOf(c.material)]||colors[0]});
@@ -81,13 +81,14 @@ const CabinetUI=(()=>{
     // Bounds of nominal swept shaft. Exact drill geometry is intentionally absent.
     function extent(m){const a=m.type==='dowel'?m.insertion.host:0,b=m.type==='dowel'?m.insertion.target:m.length??t;return [m.point.map((v,i)=>v-m.axis[i]*a),m.point.map((v,i)=>v+m.axis[i]*b)]}
     function envelope(m){const r=m.diameter/2+.5,[a,b]=extent(m);return a.map((v,i)=>[Math.min(v,b[i])-r,Math.max(v,b[i])+r])}
-    function collides(m){const a=envelope(m);if(mounts.some(q=>{const b=envelope(q);return a.every((r,i)=>r[0]<b[i][1]&&r[1]>b[i][0])}))return true;
+    function collision(m){const a=envelope(m),other=mounts.find(q=>{const b=envelope(q);return a.every((r,i)=>r[0]<b[i][1]&&r[1]>b[i][0])});if(other)return {kind:'fastener',id:other.id};
       // Do not pierce unrelated plates or enter through another board. Appliances
       // remain unverified envelopes and are not treated as precision obstacles.
       const [start,end]=extent(m),shaft=start.map((v,i)=>{const r=m.axis[i]?0:m.diameter/2+.5;return [Math.min(v,end[i])-r,Math.max(v,end[i])+r]});
       const before=m.point.map((v,i)=>v-m.axis[i]*.5);
-      return panels.some(p=>{if(p.id===m.hostId||p.id===m.targetId)return false;const b=[p.x,p.y,p.z],e=[p.x+p.w,p.y+p.d,p.z+p.h];
+      const obstacle=panels.find(p=>{if(p.id===m.hostId||p.id===m.targetId)return false;const b=[p.x,p.y,p.z],e=[p.x+p.w,p.y+p.d,p.z+p.h];
         return shaft.every((r,i)=>r[0]<e[i]-.01&&r[1]>b[i]+.01)||m.type!=='dowel'&&before.every((v,i)=>v>b[i]+.01&&v<e[i]-.01)});
+      return obstacle?{kind:'panel',id:obstacle.id}:null;
     }
     function stations(lo,hi,inset,pitch){const length=hi-lo;if(length<2*inset+1)return [];const count=Math.max(2,Math.ceil((length-2*inset)/pitch)+1);return Array.from({length:count},(_,i)=>lo+inset+(length-2*inset)*i/(count-1))}
     const actualOverlap=(p,q,axis)=>{const a=axis==='x'?'w':axis==='y'?'d':'h';return [Math.max(p[axis],q[axis]),Math.min(p[axis]+p[a],q[axis]+q[a])]};
@@ -110,7 +111,7 @@ const CabinetUI=(()=>{
       const placed=[];
       for(let index=0;index<bases.length;index++){
         const point=[...center];point[i]=entry;
-        let found=null;
+        let found=null;const reasons=[];
         for(const shift of [0,32,-32,64,-64,96,-96]){
           const v=bases[index]+shift;
           if(v<lo+(isBack?policy.shortInset:inset)-.001||v>hi-(isBack?policy.shortInset:inset)+.001)continue;
@@ -120,9 +121,14 @@ const CabinetUI=(()=>{
           if(isDowel){m.insertion={host:12,target:18,nominal:true};m.mate={partId:target.id,face:['X','Y','Z'][i]+(sign>0?'-':'+'),local:point.map((v,k)=>v-coords(target)[k]),point:[...point]};}
           // Point lies on the named plate's face, at the common contact.
           if(point.some((q,k)=>k!==i&&(q<a[k]||q>a[k]+size(host,k))))continue;
-          if(!collides(m)){found=m;break}
+          // Check the nominal shaft centre at BOTH entries and the side margin.
+          const contact=isDowel?point:point.map((v,k)=>v+axis[k]*hostT);
+          const edge=(p,at)=>coords(p).some((v,k)=>k!==i&&(at[k]-v<diameter/2-.001||v+size(p,k)-at[k]<diameter/2-.001));
+          if(edge(host,point)||!isPin&&edge(target,contact)){reasons.push({kind:'edge',id:edge(host,point)?host.id:target.id});continue}
+          const conflict=collision(m);
+          if(!conflict){found=m;break}reasons.push(conflict);
         }
-        if(found){mounts.push(found);record.mountIds.push(found.id);placed.push(found.point[stationsAxis])}else issue(id,'Możliwa kolizja łączników lub brak dostępnego punktu.');
+        if(found){mounts.push(found);record.mountIds.push(found.id);placed.push(found.point[stationsAxis])}else {blocked.push({id:id+'/'+index,connectionId:id,hostId:host.id,targetId:target.id,at:bases[index],reasons:reasons.filter((r,i,a)=>a.findIndex(x=>x.kind===r.kind&&x.id===r.id)===i)});issue(id,'Możliwa kolizja łączników lub brak dostępnego punktu.');}
       }
       record.status=record.mountIds.length===bases.length?'nominal':'unresolved';
       if(placed.slice().sort((a,b)=>a-b).some((v,i,a)=>i&&v-a[i-1]>n+.001)){issue(id,'Po ominięciu kolizji rozstaw punktów przekracza założenie warsztatowe.');record.status='unresolved';}
@@ -183,7 +189,65 @@ const CabinetUI=(()=>{
         supportSites.push({id:side.id+'/hanger-site',hostId:side.id,targetId:null,type:'hanger',point,local:point.map((x,i)=>x-coords(side)[i]),face:sign>0?'X+':'X-',axis:[-sign,0,0],region:[u,v],status:'planning',drilling:null});
       }
     }
-    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,productionReady:false};
+    // A support footprint is only a reservation: do not infer actual screw holes.
+    const supportConflicts=[];
+    for(const site of supportSites){const i='XYZ'.indexOf(site.face[0]),axes=[0,1,2].filter(k=>k!==i);
+      for(const m of mounts){const a=envelope(m);
+        if(site.point[i]>=a[i][0]&&site.point[i]<=a[i][1]&&axes.every((k,j)=>a[k][0]<site.point[k]+site.region[j]/2&&a[k][1]>site.point[k]-site.region[j]/2))
+          supportConflicts.push({siteId:site.id,mountId:m.id,hostId:site.hostId});
+      }
+    }
+    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,collisionReport:{blocked,supportConflicts,unresolved:connections.filter(c=>c.status!=='nominal').map(c=>c.id)},productionReady:false};
+  }
+  // Derive two per-plate marking entries from each physical fastener. The
+  // nominal diameter belongs to the fastener, never to a pilot/step drill.
+  function mountingPlan(g){
+    const panels=[...g.shell,...g.interior].filter(p=>p.kind==='panel'||p.kind==='hdf');
+    const sheets=panels.map((part,i)=>({part,code:'P'+String(i+1).padStart(2,'0'),faces:[]}));
+    const index=new Map(sheets.map(s=>[s.part.id,s]));
+    const dims=p=>[p.w,p.d,p.h],origin=p=>[p.x,p.y,p.z];
+    const faceNames={'X-':'Lewa','X+':'Prawa','Y-':'Przednia','Y+':'Tylna','Z-':'Dolna','Z+':'Górna'};
+    function add(partId,face,point,details){
+      const sheet=index.get(partId);if(!sheet)return;
+      const p=sheet.part,i='XYZ'.indexOf(face[0]),axes=[0,1,2].filter(k=>k!==i),d=dims(p),local=point.map((v,j)=>v-origin(p)[j]);
+      // Looking at the named face from outside, its displayed axes must
+      // have an outward cross product; minus faces are not transparent views.
+      const flip=(i===1?-1:1)!==(face[1]==='+'?1:-1);
+      const u=flip?d[axes[0]]-local[axes[0]]:local[axes[0]],v=local[axes[1]];
+      const thicknessAxis=p.kind==='hdf'?1:d.indexOf(Math.min(...d));
+      let f=sheet.faces.find(f=>f.face===face);
+      if(!f){f={face,label:faceNames[face],kind:i===thicknessAxis?'surface':'edge',width:d[axes[0]],height:d[axes[1]],uAxis:'XYZ'[axes[0]]+(flip?'-':'+'),vAxis:'XYZ'[axes[1]]+'+',points:[]};sheet.faces.push(f)}
+      f.points.push({...details,u,v,local,point:[...point]});
+    }
+    for(const [i,m] of g.mounts.entries()){
+      const code='M'+String(i+1).padStart(2,'0'),host=index.get(m.hostId)?.part,target=index.get(m.targetId)?.part;
+      const common={id:m.id,code,type:m.type,diameter:m.diameter,drilling:null};
+      add(m.hostId,m.face,m.point,{...common,role:m.type==='pin'?'support':'entry',otherCode:index.get(m.targetId)?.code});
+      if(m.type==='pin'||!host||!target)continue;
+      const axis=m.axis.findIndex(v=>v!==0);
+      const point=m.mate?.point??m.point.map((v,j)=>v+m.axis[j]*dims(host)[axis]);
+      const face=m.mate?.face??'XYZ'[axis]+(m.axis[axis]>0?'-':'+');
+      add(m.targetId,face,point,{...common,role:'mate',otherCode:index.get(m.hostId)?.code});
+    }
+    for(const [i,m] of g.supportSites.entries())add(m.hostId,m.face,m.point,{id:m.id,code:'S'+(i+1),type:m.type,role:'planning',region:m.region,drilling:null});
+    return sheets;
+  }
+  // Stages describe the actual parts and their dependencies, not a validated
+  // tool-access or load-bearing assembly sequence. Fixed partitions belong
+  // to the open structure; recessed backs cannot be added like overlay HDF.
+  function assemblyPlan(g){
+    const sheets=mountingPlan(g),shell=g.shell.filter(p=>p.kind==='panel'&&!p.name.startsWith('Plecy')&&p.name!=='Cokół'),back=g.shell.filter(p=>p.name.startsWith('Plecy')),fixed=g.interior.filter(p=>!p.adjustable),loose=g.interior.filter(p=>p.adjustable),support=g.shell.filter(p=>p.kind==='support'||p.name==='Cokół');
+    if(!shell.length)return [];
+    const steps=[],assembled=[];
+    const step=(key,title,description,parts,add=true)=>{if(!parts.length&&key!=='square')return;const focus=parts.map(p=>p.id);if(add)assembled.push(...focus.filter(id=>!assembled.includes(id)));steps.push({key,title,description,focus,visible:add?[...assembled]:focus})};
+    step('prepare','Przygotuj płyty','Porównaj oznaczenia i wymiary. Sprawdź sposób wiercenia dla wybranego łącznika.',sheets.map(s=>s.part),false);
+    const overlay=back.filter(p=>p.name==='Plecy HDF 3 mm'),inside=back.filter(p=>!overlay.includes(p));
+    step('structure','Złóż konstrukcję','Złóż boki, dno i górę lub paski. Stałe podziały i plecy wewnętrzne dopasuj przed zamknięciem korpusu; sprawdź dostęp do łączników.',[...shell,...fixed,...inside]);
+    step('square','Sprawdź przekątne','Ustaw korpus bez przekoszenia, zanim zamocujesz plecy nakładane.',[],true);
+    step('back','Zamocuj plecy nakładane','Sprawdź równe przekątne i punkty na tylnych krawędziach.',overlay);
+    step('support','Zaplanuj podparcie','Złote strefy nie są rozstawem otworów. Dobierz rzeczywiste okucia i sprawdź nośność.',support.length?support:g.supportSites.length?shell.filter(p=>g.supportSites.some(m=>m.hostId===p.id)):[]);
+    step('shelves','Włóż półki wyjmowane','Dopiero po zamknięciu konstrukcji włóż podpórki i dopasuj półki.',loose);
+    return steps;
   }
   function art(key){let shell='<path d="M16 20L37 10H92L71 20V75H16Z" fill="#dfc5a5"/><path d="M71 20L92 10V65L71 75Z" fill="#bba383"/><path d="M22 26H65V69H22Z" fill="#f0eee7"/><path d="M22 69L35 62H65V69Z" fill="#cbb393"/>';let mark='';
     if(key==='screw'||key==='hidden'){return '<svg class="drawer-art" viewBox="0 0 108 88" aria-hidden="true"><rect x="14" y="12" width="80" height="18" rx="1" fill="#e1ceb2" stroke="#9e845e"/><rect x="44" y="30" width="20" height="46" fill="#e1ceb2" stroke="#9e845e"/>'+(key==='screw'?'<path d="M54 12V55" stroke="#596b75" stroke-width="5"/><path d="M48 13H60" stroke="#596b75" stroke-width="4"/>':'<rect x="50" y="18" width="8" height="30" rx="3" fill="#b18c52" stroke="#946c32"/>')+'</svg>'}
@@ -210,5 +274,5 @@ const CabinetUI=(()=>{
     el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.cabCancel!==undefined)return actions.cancel();if(x.cabSpace!==undefined&&cfg.purpose==='dishwasher'&&actions.addDishwasher)return actions.addDishwasher();if(x.cabApply!==undefined){if(valid())actions.apply(draft());return}if(x.cabMode!==undefined)advanced=x.cabMode==='1';if(x.cabRotate!==undefined)reverse=!reverse;if(x.cabExplode!==undefined)exploded=!exploded;const k=x.cabKey,v=x.cabValue;if(k==='location'&&Object.hasOwn(locations,v)){const b=cfg.board,j=cfg.joinery;cfg=defaults(v);cfg.board=b;cfg.joinery=j;[,w,h,d]=locations[v]}if(k==='purpose'&&purposes[cfg.location].some(p=>p[0]===v)){const b=cfg.board,l=cfg.leg,j=cfg.joinery;cfg=defaults(cfg.location,v);cfg.board=b;cfg.leg=l;cfg.joinery=j}if(['roof','back','support'].includes(k)&&options(cfg)[k].includes(v))cfg[k]=v;if(k==='board'&&[16,18,19,22,25].includes(+v))cfg.board=+v;if(k==='joinery'&&['screw','hidden'].includes(v))cfg.joinery=v;if(k==='material'&&materials[+v])material=materials[+v];refresh()};
     el.onchange=null;el.oninput=e=>{const k=e.target.id?.replace('cab-',''),v=e.target.value===''?NaN:Number(e.target.value);if(k==='w')w=v;if(k==='h')h=v;if(k==='d')d=v;if(k==='leg')cfg.leg=v;const ok=valid();el.querySelector('#cabinetPreview').innerHTML=ok?preview(draft(),projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>';el.querySelector('[data-cab-apply]').disabled=!ok;el.querySelector('#cab-summary').innerHTML=`✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)&&ok?` · wysokość całkowita ${h+cfg.leg} mm`:''}`};refresh();
   }
-  return {mount,config,board,geometry,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy};
+  return {mount,config,board,geometry,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy,mountingPlan,assemblyPlan};
 })();
