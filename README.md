@@ -11,9 +11,9 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 - Wybierz Mebel → Korpus lub Nowy → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
 - Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front.
 - W kreatorze szuflad ilość i typ frontu dotyczą zestawu; kliknij konkretną szufladę na rysunku, aby edytować jej ustawienia. Przeciągaj krawędź albo kliknij wymiar. GTV/Blum i warianty na dole są demonstracyjnym doborem rodziny. Dla GTV skrzynka płytowa na prowadnicach kulkowych ma niezależną wysokość boku; Metalbox pokazuje cztery wysokości metalowych boków i opcjonalny domyk. Dla Blum TANDEM wybiera się pełny/częściowy wysuw i grubość boku (sprzęgło lub bolce w zaawansowanych), MOVENTO — klasę obciążenia i cieńszy bok 16 mm, a METABOX — wysokość, reling/BOXSIDE i opcjonalny BLUMOTION. Zatwierdzenie zapisuje cały zestaw; dwuklik szuflad w korpusie otwiera ponowną edycję.
-- Przeciągnij krawędź podziału, wpisz wymiary, cofnij zmianę.
+- Kliknij półkę, szuflady lub front, aby zobaczyć pasujące kafelki. Przeciągnij krawędź podziału albo wpisz jej położenie. Przycisk Pokaż wnętrze / Pokaż fronty przełącza widok.
 - Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
-- Przełącz widok 2D, 3D lub dokumentację. Zapis i odczyt używają lokalnego JSON.
+- Przełącz widok 2D, 3D lub dokumentację. Zapis i odczyt używają lokalnego JSON. Autozapis przechowuje ostatni projekt w tej samej przeglądarce; nowy projekt lub import zastępuje kopię. Zachowuj osobne pliki JSON na dłużej.
 
 ## Testy
 

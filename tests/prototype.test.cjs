@@ -9,7 +9,7 @@ const cabinetModel=fs.readFileSync(path.join(__dirname,'../app/cabinets.js'),'ut
 const src=fs.readFileSync(path.join(__dirname,'../app/app.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
 
-function boot(){
+function boot(storage=new Map()){
   const nodes=new Map(), listeners=new Map();
   const context2d=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
   function node(selector){
@@ -20,7 +20,7 @@ function boot(){
     return nodes.get(selector);
   }
   const doc={querySelector:node,addEventListener:(k,v)=>listeners.set(k,v),createElement:()=>({click(){}})};
-  const ctx=vm.createContext({document:doc,devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL});
+  const ctx=vm.createContext({document:doc,devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
@@ -32,7 +32,7 @@ function boot(){
   const drawerClick=dataset=>node('#modalBody').onclick({target:{closest:()=>({dataset})}});
   const drawerChange=(id,value)=>node('#modalBody').onchange({target:{id,value}});
   const drawerPointer=(type,target,y=0)=>node('#drawerPreview').handlers.get(type)({target:{closest:s=>target&&target.selector===s?{dataset:target.dataset}:null},clientX:0,clientY:y,pointerId:1,preventDefault(){}});
-  return {run,node,click,choose,pointer,drawerClick,drawerChange,drawerPointer,listeners};
+  return {run,node,click,choose,pointer,drawerClick,drawerChange,drawerPointer,listeners,storage};
 }
 test('Start: oryginalny HTML, model demo 18/3 i kafelki korpusu',()=>{
   const b=boot();assert.match(html,/PROTOTYP/);assert.match(html,/src="drawers.js"/);assert.match(html,/src="app.js"/);assert.match(html,/href="style.css"/);
@@ -368,4 +368,63 @@ test('Korpusy specjalistyczne: fronty, podział i szuflady w dodatkowym polu, be
     b.click({tool:'drawers'});b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).kind'),'drawers');
     b.click({tool:'front'});assert.match(b.node('#modalTitle').textContent,/Dodaj drzwiczki/);b.drawerClick({frontApply:''});assert.ok(b.run('getNode(selected).frontConfig'));assert.equal(b.run('getNode(selected).drawerConfig.fit'),'internal');
   }
+});
+
+test('Kontekst pustego pola, szuflad i drążka: bez przypadkowego zastąpienia',()=>{
+  const b=boot();assert.match(b.node('#tools').innerHTML,/data-tool="shelf"/);b.click({tool:'drawers'});b.drawerClick({drawerApply:''});
+  const old=b.run('JSON.stringify(project)');assert.match(b.node('#tools').innerHTML,/Edytuj szuflady/);assert.doesNotMatch(b.node('#tools').innerHTML,/data-tool="shelf"|data-tool="divider"|data-tool="rail"/);
+  b.click({tool:'shelf'});b.click({tool:'rail'});assert.equal(b.run('JSON.stringify(project)'),old);
+  b.click({tool:'removeEquipment'});b.choose('cancel');assert.equal(b.run('JSON.stringify(project)'),old);
+  b.click({tool:'removeEquipment'});b.choose('ok');assert.equal(b.run('getNode(selected).kind'),'empty');b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),old);
+});
+test('Kliknięcie frontu na rysunku, widoczność wnętrza, usunięcie tylko frontu i undo',()=>{
+  const b=boot();b.click({tool:'drawers'});b.drawerClick({drawerApply:''});b.click({tool:'front'});b.drawerClick({frontApply:''});
+  assert.equal(b.node('#frontVisibility').hidden,false);assert.equal(b.node('#frontVisibility').textContent,'Pokaż wnętrze');
+  const h=JSON.parse(b.run('JSON.stringify(hits.findLast(x=>x.type==="front"))'));
+  b.pointer('pointerdown',h.x+h.w/2,h.y+h.h/2);assert.equal(b.run('selectionType'),'front');assert.match(b.node('#tools').innerHTML,/Usuń front/);assert.doesNotMatch(b.node('#tools').innerHTML,/data-tool="drawers"/);
+  b.click({act:'toggleFront'});assert.equal(b.run('showFronts'),false);assert.equal(b.run('selectionType'),'cell');assert.match(b.node('#tools').innerHTML,/Edytuj szuflady/);
+  b.click({act:'toggleFront'});b.pointer('pointerdown',h.x+h.w/2,h.y+h.h/2);b.click({tool:'removeFront'});b.choose('ok');
+  assert.equal(b.run('frontGroups(C()).length'),0);assert.equal(b.run('getNode(selected).kind'),'drawers');assert.equal(b.node('#frontVisibility').hidden,true);
+  b.click({act:'undo'});assert.equal(b.run('frontGroups(C()).length'),1);assert.equal(b.run('selectionType'),'front');
+});
+test('Półka: zaznaczenie, wpisany wymiar i bezpieczne usunięcie wyłącznie pustych pól',()=>{
+  const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+  const seg=JSON.parse(b.run('JSON.stringify(segments[0])'));b.pointer('pointerdown',seg.x+seg.w/2,seg.y);b.pointer('pointerup',seg.x+seg.w/2,seg.y);
+  assert.equal(b.run('selectionType'),'partition');assert.match(b.node('#tools').innerHTML,/Usuń półkę/);
+  b.click({tool:'partitionSize'});b.choose('ok',[{name:'v',value:'240',type:'number'}]);assert.ok(Math.abs(b.run('C().tree.ratio*(C().h-2*cabBoard(C()))')-240)<.1);
+  b.click({tool:'removePartition'});assert.equal(b.run('C().tree.axis'),undefined);b.click({act:'undo'});assert.equal(b.run('C().tree.axis'),'y');
+  const h=JSON.parse(b.run('JSON.stringify(hits[0])'));b.pointer('pointerdown',h.x+h.w/2,h.y+h.h/2);b.click({tool:'drawers'});b.drawerClick({drawerApply:''});
+  const seg2=JSON.parse(b.run('JSON.stringify(segments[0])'));b.pointer('pointerdown',seg2.x+seg2.w/2,seg2.y);b.pointer('pointerup',seg2.x+seg2.w/2,seg2.y);
+  const old=b.run('JSON.stringify(project)');assert.doesNotMatch(b.node('#tools').innerHTML,/removePartition/);b.click({tool:'removePartition'});assert.equal(b.run('JSON.stringify(project)'),old);
+});
+test('Powielenie szuflad do pustego pola, anulowanie i cofnięcie',()=>{
+  const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+  b.click({tool:'drawers'});b.drawerClick({drawerApply:''});const src=b.run('selected'),before=b.run('JSON.stringify(project)');
+  b.click({tool:'copyEquipment'});assert.match(b.node('#tools').innerHTML,/Anuluj/);b.click({tool:'cancelCopy'});assert.equal(b.run('JSON.stringify(project)'),before);
+  b.click({tool:'copyEquipment'});const h=JSON.parse(b.run('JSON.stringify(hits.find(x=>x.id!==copySource))'));b.pointer('pointerdown',h.x+h.w/2,h.y+h.h/2);
+  assert.equal(b.run('getNode(selected).kind'),'drawers');assert.notEqual(b.run('selected'),src);assert.equal(b.run('JSON.stringify(getNode(selected).drawerConfig)'),b.run('JSON.stringify(getNode(C().tree.a.id).drawerConfig)'));b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),before);
+});
+test('Autozapis: odtworzenie po odświeżeniu, anulowanie nie zapisuje, undo i redo zapisują',()=>{
+  const b=boot();const key=b.run('DRAFT_KEY');assert.equal(b.storage.has(key),false);
+  b.click({tool:'drawers'});b.drawerChange('drawerCount','4');b.drawerClick({drawerCancel:''});assert.equal(b.storage.has(key),false);
+  b.click({tool:'drawers'});b.drawerChange('drawerCount','4');b.drawerClick({drawerApply:''});const saved=b.run('JSON.stringify(project)');assert.match(b.node('#draftStatus').textContent,/Zapisano lokalnie/);
+  let re=boot(b.storage);assert.equal(re.run('JSON.stringify(project)'),saved);assert.match(re.node('#draftStatus').textContent,/Przywrócono/);
+  b.click({act:'undo'});assert.notEqual(boot(b.storage).run('JSON.stringify(project)'),saved);b.click({act:'redo'});assert.equal(boot(b.storage).run('JSON.stringify(project)'),saved);
+});
+test('Autozapis przesunięcia podziału, anulowany gest nie zmienia projektu',()=>{
+  const b=boot();const old=b.run('JSON.stringify(project)'),s=JSON.parse(b.run('JSON.stringify(segments[0])'));let x=s.x+s.w/2,y=s.y;
+  b.pointer('pointerdown',x,y);b.pointer('pointermove',x,y+40);b.pointer('pointercancel',x,y+40);assert.equal(b.run('JSON.stringify(project)'),old);
+  b.pointer('pointerdown',x,y);b.pointer('pointermove',x,y+40);b.pointer('pointerup',x,y+40);
+  assert.notEqual(b.run('JSON.stringify(project)'),old);assert.equal(boot(b.storage).run('JSON.stringify(project)'),b.run('JSON.stringify(project)'));
+});
+test('Uszkodzony lub niedostępny autozapis nie blokuje edytora',()=>{
+  const corrupted=new Map([['gptmeble-v2-draft-1','{']]);const b=boot(corrupted);assert.match(b.node('#draftStatus').textContent,/uszkodzony/);
+  b.click({tool:'shelf'});assert.match(b.node('#draftStatus').textContent,/Zapisano lokalnie/);
+  b.run('localStorage.setItem=()=>{throw Error("quota")}');b.click({tool:'divider'});assert.match(b.node('#draftStatus').textContent,/zapisz plik/);assert.ok(b.run('undoStack.length')>=2);
+});
+test('Mobile: przycisk frontów nie jest częścią ukrywanego zoomu, ostrzeżenie AGD zachowane',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../app/style.css'),'utf8');
+  assert.match(html,/<button id="frontVisibility"[^>]*>.*?<\/button><div class="canvas-actions">/);
+  assert.match(css,/#panelHint\.appliance-warning\{display:block/);
+  assert.match(html,/id="draftStatus"/);
 });
