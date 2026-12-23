@@ -1,0 +1,252 @@
+// Coordinates in mm. Keep the model X, depth, height independent of Three.js.
+const Studio3D=(()=>{
+  let api=null,loading=false,failed=false,visible=false;
+  function show(){
+    if(failed||typeof WebGL2RenderingContext==='undefined')return false;
+    if(typeof ThreeView==='undefined'){
+      if(!loading){
+        loading=true;
+        const script=document.createElement('script');
+        script.src='three.min.js';
+        script.onload=()=>{if(view==='iso')render()};
+        script.onerror=()=>{failed=true};
+        document.head.append(script);
+      }
+      return false;
+    }
+    try{
+      if(!api)api=create(ThreeView);
+      api.refresh();visible=true;return true;
+    }catch(error){console.warn('3D',error);failed=true;hide();return false}
+  }
+  function hide(){
+    visible=false;
+    $('#orbit').hidden=true;$('#angles').hidden=true;
+  }
+  function create(T){
+    const el=$('#orbit'),gl=el.getContext('webgl2',{antialias:true,alpha:false});
+    if(!gl)throw Error('WebGL 2');
+    const renderer=new T.WebGLRenderer({canvas:el,context:gl,antialias:true});
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,1,100000);
+    const orbit=new T.OrbitControls(camera,el),ray=new T.Raycaster();
+    const model=new T.Group(),cube=new T.BoxGeometry(),edges=new T.EdgesGeometry(cube);
+    const rod=new T.CylinderGeometry(.5,.5,1,24),plane=new T.PlaneGeometry();
+    const vec=(x,y,z)=>new T.Vector3(x,z,-y);
+    const lines=new T.LineBasicMaterial({color:0x433520,transparent:true,opacity:.23});
+    const highlight=new T.LineBasicMaterial({color:0x00766b});
+    const clear=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:T.DoubleSide});
+    scene.background=new T.Color(0xeaf0ed);
+    scene.add(model,new T.HemisphereLight(0xfffcf6,0xc3cbc9,1.95));
+    const key=new T.DirectionalLight(0xfff5e1,2.1);
+    key.position.set(-4,7,5);scene.add(key);
+    const fill=new T.DirectionalLight(0xe3f2ff,.85);
+    fill.position.set(6,3,-4);scene.add(fill);
+    const cache=new Map();
+    function texture(vertical){
+      const paper=document.createElement('canvas');paper.width=paper.height=512;
+      const pen=paper.getContext('2d');pen.fillStyle='#dbb98d';pen.fillRect(0,0,512,512);
+      if(vertical){pen.translate(512,0);pen.rotate(Math.PI/2)}
+      let seed=5;
+      const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+      for(let i=0;i<1650;i++){
+        const y=rnd()*512;
+        pen.strokeStyle=rnd()>.45?'#88552024':'#fff4dd30';pen.lineWidth=.2+rnd()*1.5;
+        pen.beginPath();
+        for(let x=0;x<=512;x+=8)pen.lineTo(x,y+3*Math.sin(x/79+y/41)+7*Math.sin(x/151+y/16)+rnd());
+        pen.stroke();
+      }
+      const map=new T.CanvasTexture(paper);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
+    }
+    const grain=[texture(false),texture(true)];
+    // Contact shade below the model. Kept outside the pick list and camera bounds.
+    const paper=document.createElement('canvas');paper.width=paper.height=128;
+    const pen=paper.getContext('2d'),fade=pen.createRadialGradient(64,64,1,64,64,64);
+    fade.addColorStop(0,'rgba(39,46,36,.4)');fade.addColorStop(1,'rgba(39,46,36,0)');
+    pen.fillStyle=fade;pen.fillRect(0,0,128,128);
+    const shade=new T.Mesh(plane,new T.MeshBasicMaterial({map:new T.CanvasTexture(paper),transparent:true,depthWrite:false}));
+    shade.rotation.x=-Math.PI/2;scene.add(shade);
+    function material(color,wood,active){
+      const id=color+'-'+wood+'-'+active;
+      if(!cache.has(id))cache.set(id,new T.MeshStandardMaterial({
+        color:wood==null?color:0xffffff,map:wood==null?null:grain[wood],roughness:.72,
+        emissive:active?0x00312b:0,polygonOffset:true,polygonOffsetUnits:1,polygonOffsetFactor:1
+      }));
+      return cache.get(id);
+    }
+    let meshes=[],moving=[],scope='',base=1,bounds,setting=false;
+    const paint=()=>renderer.render(scene,camera);
+    function position(preset){
+      const center=bounds.getCenter(new T.Vector3());
+      const dir=({front:[0,0,1],side:[1,0,0],top:[0,1,.0001],iso:[.62,.45,1]})[preset];
+      const forward=dir?new T.Vector3(...dir).normalize():camera.position.clone().sub(orbit.target).normalize();
+      const right=new T.Vector3().crossVectors(camera.up,forward).normalize();
+      const up=new T.Vector3().crossVectors(forward,right);
+      const half=bounds.getSize(new T.Vector3()).multiplyScalar(.5);
+      const tan=Math.tan(camera.fov*Math.PI/360);
+      base=1;
+      for(const x of [-half.x,half.x])for(const y of [-half.y,half.y])for(const z of [-half.z,half.z]){
+        const v=new T.Vector3(x,y,z);
+        base=Math.max(base,v.dot(forward)+1.2*Math.max(Math.abs(v.dot(right))/camera.aspect,Math.abs(v.dot(up)))/tan);
+      }
+      setting=true;orbit.target.copy(center);camera.position.copy(center).addScaledVector(forward,base);
+      orbit.minDistance=base*.12;orbit.maxDistance=base*4;
+      camera.far=Math.max(100000,base*7);camera.updateProjectionMatrix();orbit.update();
+      setting=false;percent();paint();
+    }
+    function percent(){$('#zoomLevel').textContent=Math.round(100*base/orbit.getDistance())+'%'}
+    orbit.addEventListener('change',()=>{if(!setting&&visible){percent();paint()}});
+    function adjust(a){
+      if(a==='fit')return position();
+      if(a.startsWith('cam-'))return position(a.slice(4));
+      camera.position.sub(orbit.target).multiplyScalar(a==='zoomin'?.83:1.2).add(orbit.target);
+      orbit.update();
+    }
+    function place(parent,pos,size,color,data,wood,shape=cube){
+      if(size.some(v=>!Number.isFinite(v)||v<=0))return;
+      const [x,y,z]=pos,[w,d,h]=size;
+      const active=data&&(level==='room'?data.fi===fi:level==='furniture'?
+        data.slot===selectedSlot():data.id===selected&&data.type===selectionType);
+      const mesh=new T.Mesh(shape,material(color,wood,!!active));
+      mesh.position.copy(vec(x+w/2,y+d/2,z+h/2));mesh.scale.set(w,h,d);
+      if(shape===cube)mesh.add(new T.LineSegments(edges,active?highlight:lines));
+      parent.add(mesh);mesh.userData.part=data;meshes.push(mesh);return mesh;
+    }
+    function cabinet(parent,c,data,skipPlinth){
+      const t=cabBoard(c),g=CabinetUI.resolveConstruction(c,project.board);
+      const col=palette[c.material]||'#cfb58f',oak=c.material==='Dąb naturalny';
+      const frontGrain=oak?(c.grain==='horizontal'?0:1):null;
+      const part=(type,id)=>({...data,type,id});
+      const box=(...args)=>place(parent,...args);
+      const board=(x,y,z,w,d,h,grain)=>box([x,y,z],[w,d,h],col,data,oak?grain:null);
+      if(!g.shell.length){
+        board(0,0,0,t,c.d,c.h,1);board(c.w-t,0,0,t,c.d,c.h,1);
+        for(const z of [0,c.h-t])board(t,0,z,c.w-2*t,c.d,t,0);
+        board(t,c.d-t,t,c.w-2*t,t,c.h-2*t,1);
+      }
+      for(const p of [...g.shell,...g.interior]){
+        if(skipPlinth&&p.name==='Cokół')continue;
+        const wood=oak&&p.kind==='panel'?(p.h>p.w?1:0):null;
+        box([p.x,p.y,p.z],[p.w,p.d,p.h],p.kind==='panel'?col:p.color,
+          p.nodeId?part('partition',p.nodeId):data,wood,p.kind==='support'?rod:cube);
+      }
+      visit(c.tree,n=>{
+        if(n.axis)return;
+        const op=g.openings.find(p=>p.id===n.id);if(!op)return;
+        const cell=part('cell',n.id);
+        if(n.kind==='drawers'){
+          const fit=DrawerUI.config(n).fit;
+          for(const d of drawerGeometry(c,n)?.rows||[])
+            box([d.x,fit==='overlay'?-t:fit==='internal'?drawerContext(c,n.id).behind:0,c.h-d.y-d.h],[d.w,t,d.h],col,cell,frontGrain);
+        }else if(n.kind==='rail'){
+          const bar=box([op.x,c.d*.45,op.z+op.h*.8],[op.w,24,24],'#95a6aa',cell,null,rod);
+          if(bar){bar.rotation.z=Math.PI/2;bar.scale.set(24,op.w,24)}
+        }
+        if(level==='cabinet'){
+          const rear=g.shell.find(p=>p.name.startsWith('Plecy'))?.y??c.d-t;
+          const active=selected===n.id&&selectionType==='cell';
+          const field=new T.Mesh(plane,active?fieldTint:clear);
+          field.position.copy(vec(op.x+op.w/2,rear-1,op.z+op.h/2));field.scale.set(op.w,op.h,1);
+          field.userData.part=cell;parent.add(field);meshes.push(field);
+        }
+      });
+      if(showFronts)for(const {n,cfg,l} of frontGroups(c))for(const d of l.panels){
+        const m=box([d.x,cfg.fit==='inset'?0:-t,c.h-d.y-d.h],[d.w,t,d.h],col,part('front',n.id),frontGrain);
+        if(m&&level==='cabinet'&&cfg.type!=='slide')moving.push(()=>{
+          const pts=movingFace(d,cfg,l,c,frontAngle).map(p=>vec(...p));
+          const axis=i=>pts[i].clone().sub(pts[0]);
+          m.matrixAutoUpdate=false;
+          m.matrix.makeBasis(axis(1),axis(3).negate(),axis(4).negate());
+          m.matrix.setPosition(pts[0].clone().lerp(pts[6],.5));m.matrixWorldNeedsUpdate=true;
+        });
+      }
+      if(level==='cabinet'&&showMounts){
+        for(const m of [...g.mounts,...g.supportSites]){
+          const [x,y,z]=m.point;
+          box([x-6,y-6,z-6],[12,12,12],m.axis?'#036c64':'#c48b37',data);
+          if(m.axis){
+            const a=m.insertion?.host??0,b=m.insertion?.target??m.length??10;
+            box(m.point.map((v,i)=>v-Math.max(a*m.axis[i],-b*m.axis[i])-2),
+              m.axis.map(v=>4+Math.abs(v)*(a+b)),'#036c64',data);
+          }
+        }
+      }
+    }
+    const fieldTint=new T.MeshBasicMaterial({color:0x28b79f,transparent:true,opacity:.18,depthWrite:false});
+    function refresh(){
+      el.hidden=false;$('#angles').hidden=false;
+      renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setSize(W,H,false);
+      camera.aspect=W/H;camera.updateProjectionMatrix();
+      model.clear();meshes=[];moving=[];
+      if(level==='room')place(model,[0,0,-12],[project.room.w,project.room.h,12],'#dddcd4');
+      for(const f of level==='room'?project.furniture:[F()]){
+        if(!f)continue;
+        const root=new T.Group();model.add(root);
+        if(level==='room'){
+          const [x,y]=rotatePlan(f,0,0);
+          root.position.copy(vec(x+f.x,y+f.y,0));root.rotation.y=(f.rotation||0)*Math.PI/180;
+        }
+        const layout=furnitureLayout(f),index=project.furniture.indexOf(f);
+        const items=level==='cabinet'?[{c:C(),x:0,y:0,z:0,i:ci}]:layout.items;
+        for(const a of items){
+          const c=a.c,part={fi:index,slot:c.id,i:a.i,extra:!!a.extra};
+          if(a.extra){
+            if(c.type!=='gap')place(root,[a.x,a.y,a.z],[c.w,c.d,c.h],c.type==='filler'?'#d8c6a9':'#8d9c9b',part);
+            continue;
+          }
+          const group=new T.Group();root.add(group);group.position.copy(vec(a.x,a.y,a.z));
+          cabinet(group,c,part,level!=='cabinet'&&layout.plinths.some(p=>a.x>=p.x&&a.x+a.c.w<=p.x+p.w));
+        }
+        if(level!=='cabinet')for(const p of [...layout.worktops,...layout.plinths]){
+          const top=layout.worktops.includes(p);
+          place(root,[p.x,p.y,p.z],[p.w,p.d,p.h],'#b4a78e',{fi:index},top?0:null);
+          if(top)for(const a of p.members){
+            const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.z+p.h;
+            if(use==='hob')place(root,[a.x+w*.1,p.y+p.d*.15,z],[.8*w,p.d*.7,5],'#344446',{fi:index});
+            if(use==='sink'){
+              place(root,[a.x+w*.18,p.y+p.d*.22,z],[.64*w,p.d*.55,5],'#96aaa8',{fi:index});
+              place(root,[a.x+w*.55,p.y+p.d*.75,z],[14,14,80],'#899d9a',{fi:index},null,rod);
+              place(root,[a.x+w*.55,p.y+p.d*.6,z+65],[14,p.d*.15,14],'#899d9a',{fi:index});
+            }
+          }
+        }
+      }
+      bounds=new T.Box3().setFromObject(model);
+      if(bounds.isEmpty())bounds.set(vec(-300,300,0),vec(300,-300,720));
+      const center=bounds.getCenter(new T.Vector3()),dimensions=bounds.getSize(new T.Vector3());
+      shade.visible=level!=='room'&&meshes.length>0;
+      shade.position.set(center.x,bounds.min.y-2,center.z);
+      shade.scale.set(dimensions.x*1.65,dimensions.z*1.85,1);
+      const id=[level,level==='room'?'':F()?.id,level==='cabinet'?C()?.id:'',W,H].join('/');
+      if(scope!==id){scope=id;position('iso')}
+      animate();percent();
+    }
+    function animate(){for(const move of moving)move();paint()}
+    let press=null;
+    el.addEventListener('pointerdown',e=>{press=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null});
+    el.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press[0],e.clientY-press[1])>5)press=null});
+    el.addEventListener('pointercancel',()=>press=null);
+    el.addEventListener('pointerup',e=>{
+      if(!press)return;
+      press=null;
+      const r=el.getBoundingClientRect();
+      ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
+      const hit=ray.intersectObjects(meshes,false)[0]?.object.userData.part;
+      if(!hit)return;
+      if(level==='room'){fi=hit.fi;ci=0;selected=null;selectionType='cell'}
+      else if(level==='furniture'){
+        if(hit.i==null)return;
+        extraSelected=hit.extra?hit.i:null;if(!hit.extra)ci=hit.i;
+        selected=null;selectionType='cell';
+      }else{
+        if(!hit.id)return;
+        if(mode==='copyEquipment'){if(hit.type==='cell')copyEquipmentTo(hit.id);return}
+        selected=hit.id;selectionType=hit.type;
+      }
+      render();
+    });
+    el.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;hide();render()});
+    el.addEventListener('webglcontextrestored',()=>{failed=false;render()});
+    return {adjust,refresh,animate};
+  }
+  return {show,hide,adjust:a=>visible&&api.adjust(a),active:()=>visible,animate:()=>api.animate()};
+})();

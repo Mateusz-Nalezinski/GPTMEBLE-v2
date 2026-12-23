@@ -24,6 +24,7 @@ function boot(storage=new Map()){
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(src,ctx,{filename:'app.js'});
   const run=expr=>vm.runInContext(expr,ctx);
   const click=(dataset)=>listeners.get('click')({target:{closest:()=>({dataset})}});
@@ -939,7 +940,7 @@ test('4 · kafelek, otwarcie 3D, montaż, zapis i cofnięcie',()=>{
  b.click({tool:'front'});b.drawerClick({instant:'pair'});
  assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
  assert.equal(b.run('C().reference'),undefined);
- b.click({view:'iso'});assert.match(b.node('#views').innerHTML,/Otwórz fronty/);
+ b.click({view:'iso'});assert.equal(b.node('#openingButton').hidden,false);assert.equal(b.node('#openingButton').textContent,'Otwórz fronty');
  b.click({act:'opening'});assert.equal(b.run('frontAngle'),1);
  b.click({act:'opening'});assert.equal(b.run('frontAngle'),0);
  b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/Puszka Ø35/);
@@ -962,4 +963,22 @@ test('4 · edycja masy w zaawansowanych i ponowne otwarcie projektu',()=>{
  b.click({tool:'front'});b.drawerClick({instant:'fold'});b.click({tool:'front'});
  b.drawerClick({frontAdvanced:''});b.drawerChange('faceMass','5');b.drawerChange('handleG','100');b.drawerClick({frontApply:''});
  assert.equal(boot(b.storage).run('frontGroups(C())[0].l.plans[0].lf'),720*5.1);
+});
+test('3D · brak WebGL zachowuje podgląd, otwieranie i powrót do 2D',()=>{
+ const b=boot();b.click({view:'iso'});
+ assert.equal(b.node('#orbit').hidden,true);
+ assert.match(b.node('#stageLabel').textContent,/uproszczony/);
+ assert.equal(b.node('#openingButton').hidden,true);
+ b.click({view:'plan'});assert.equal(b.node('#angles').hidden,true);
+ assert.ok(b.run('hits.length>0'));
+});
+test('3D · dekor, kierunek słojów i cofanie korzystają ze wspólnego projektu',()=>{
+ const b=boot();b.click({view:'iso'});
+ const dims=b.run('JSON.stringify(parts().map(p=>[p.w,p.h,p.n]))');
+ b.click({act:'grain'});assert.equal(b.run('C().grain'),'horizontal');
+ b.click({act:'finish-3'});assert.equal(b.run('C().material'),'Grafit');
+ assert.equal(boot(b.storage).run('C().material'),'Grafit');
+ assert.equal(b.run('JSON.stringify(parts().map(p=>[p.w,p.h,p.n]))'),dims);
+ b.click({act:'undo'});assert.equal(b.run('C().material'),'Dąb naturalny');
+ b.click({act:'undo'});assert.equal(b.run('C().grain'),undefined);
 });

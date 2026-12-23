@@ -98,3 +98,12 @@
 .instant-doors button{font-size:12px;padding:7px 3px;white-space:normal;overflow-wrap:anywhere;min-width:0;background:#e6f4ee;color:#16573f}
 .hinge-map{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .hinge-map svg{width:80px}.hinge-map>div{flex:1;min-width:145px}
+#orbit{position:absolute;inset:0;cursor:grab}#orbit:active{cursor:grabbing}
+#angles:not([hidden]){position:absolute;top:10px;right:10px;display:flex;gap:2px;background:#fff;padding:3px;border-radius:12px;box-shadow:0 2px 12px #163c341c}
+#angles button{padding:5px 9px;border:0;font-size:12px;min-height:32px}
+.finishes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:6px}
+.finishes button{font-size:12px;padding:5px;line-height:1.2}
+.finishes button:before{content:"";display:block;background:var(--decor);border-radius:5px;height:20px;margin-bottom:4px;border:1px solid #0001}
+.finishes [aria-pressed=true]{border-color:#08796c;color:#07695e;background:#e6f4ee}
+@media(max-width:600px){#orbit:not([hidden])~.hint{display:none}#angles button{padding:4px 7px}}
+@media(max-width:650px){.viewbar #views{flex-basis:100%}.viewbar #openingButton{margin-right:auto}}

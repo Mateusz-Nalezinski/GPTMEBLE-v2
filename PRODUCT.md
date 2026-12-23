@@ -30,7 +30,7 @@ W zwykłej przeglądarce osoba bez doświadczenia stolarskiego projektuje pomies
 | Korpus | Klikalne pola, półki, przegrody, drążki, szuflady i fronty; kreator szuflad z edycją bezpośrednio na rysunku | Weryfikowana geometria i konstrukcja |
 | Fronty | Wybór rodzaju, schemat widoczności | Zwykłe, wpuszczane, półnakładane, klapy, łamane, przesuwne, uchwyty/TIP-ON; poprawny ruch i mocowania |
 | Okucia | Przykładowe rodziny, bez rzeczywistego doboru | Weryfikowane modele i katalogi producentów, auto/ręczny dobór, BOM, wiercenia |
-| 3D | Aksonometria Canvas, bez rzeczywistego silnika 3D | Spójny model 3D, ruch, przekroje, kolizje |
+| 3D | Three.js, wybór elementów i kamera, awaryjnie Canvas | Spójny model 3D, ruch, przekroje, kolizje |
 | Produkcja | Demonstracyjne formatki, montaż, wycena i CSV | Zweryfikowane wymiary, wiercenia, oklejanie, BOM, montaż, wycena, eksport |
 | AI | Brak integracji | Udokumentowany, wersjonowany format parametryczny; import modeli/projektów generowanych przez GPT z opisu, rysunku lub wizualizacji, własne biblioteki i eksport |
 
@@ -169,3 +169,19 @@ Wdrożono w prototypie. Do odbioru na urządzeniu i sprawdzenia na rzeczywistych
 - GTV 90° według wysokości płyty. Gazowy dla jednej sztuki z tabeli, mechaniczny według orientacyjnego odczytu wykresu dla jednej lub dwóch sztuk. Pomiędzy kolumnami przyjęto wyższą wysokość do wyznaczenia maksymalnego ciężaru. Konieczna próba siły i osobny dobór zawiasów klapy.
 - Widok 3D pokazuje kierunek otwarcia. Ruch poglądowy bez symulacji kolizji. Lista pokazuje podstawowe okucia do przymiarki. Przed zakupem sprawdzić masę, zawieszenie, wolną przestrzeń, kompletację i szablon. Poza zakresem można zachować szkic. Przesuwne pozostają schematem.
 - Źródła, strony PDF. Blum PL 2027/28 s. 10–11, 18–21, 30–32, 36–38, 42–46, 52–53, 58–60, 73–75, 82–83, 151 i 736. GTV 2025 s. 58–59, 70–71, 80, 119 i 123. Testy w tests/prototype.test.cjs obejmują wymiary, dobór, ruch, montaż, zapis i cofnięcie.
+
+## Etap 5 · Interaktywne 3D · 23.12.2026
+
+Właściciel przesunął prace nad systemami szuflad za podstawy 3D. Źródłem wymiarów pozostaje projekt V2. Odczytano GPTMEBLE z rewizji d1828c6, README, src/ui/studio/Studio.tsx, src/ui/Viewport.tsx i src/render/viewport.ts. Wykorzystano pomysł osobnego kontrolera, kamery perspektywicznej 38°, OrbitControls i wyboru promieniem z odróżnieniem kliknięcia od obrotu. Integracja napisana dla V2, bez kopiowania aplikacji React ani jej stanu.
+
+### Kolejność i odbiór
+
+1. Kamera i geometria. Wdrożono obrót, zoom, przesuwanie prawym przyciskiem lub dwoma palcami, dopasowanie i widoki Przód, Bok, Góra, 3D. Korpus, mebel i pomieszczenie korzystają z tych samych wymiarów co 2D. Zachowano uproszczony podgląd w razie braku WebGL 2.
+2. Materiały. Wdrożono cztery dotychczasowe dekory, rysowany proceduralnie dąb i kierunek słojów frontów. Opcjonalne grain w korpusie przyjmuje horizontal lub vertical. Domyślnie pion. To podgląd, bez danych producenta dekoru i bez specyfikacji oklein. Sprawdzić obrót słojów oraz cofnięcie zmiany koloru bez zmiany formatek.
+3. Wybór. Wdrożono kliknięcie mebla, korpusu lub elementu we wnętrzu. Sprawdzić wybór półki, przegrody, pustego pola, drążka, szuflad i frontu oraz zgodność kafelków po przejściu do 2D. Obracanie nie może zmieniać projektu. Podgląd otwierania z etapu 4 nadal porusza grupą frontów.
+4. Następnie osobne otwieranie skrzydeł i wysuw szuflad. Zachować pozycję kamery i sprawdzić, czy ruch trafia we właściwe pole.
+5. Uproszczone okucia z dotychczasowych danych. Oddzielić geometrię poglądową od potwierdzonych miejsc montażu.
+6. Widok montażowy z rozsunięciem bez zmian wymiarów i zapisu projektu.
+7. Wnętrze pomieszczenia z otworami i ścianami. Dziś tylko podłoga i ustawienie mebli. Na końcu sprawdzić płynność na fizycznym telefonie.
+
+Three.js 0.187.0 z OrbitControls jest ładowany lokalnie dopiero po wejściu w 3D. W app/three.min.js znajduje się licencja MIT. Pakiet utworzono przez esbuild 0.28.2 z opcjami --bundle --minify --format=iife --global-name=ThreeView i eksportami używanych klas three oraz OrbitControls z three/addons/controls/OrbitControls.js. Uruchomienie nie wymaga npm ani CDN. Kontrola w lokalnym Chromium z programowym WebGL i rozmiarem 390 × 844 nie zastępuje testu na telefonie. Do odbioru przez właściciela.
