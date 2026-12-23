@@ -941,8 +941,8 @@ test('4 · kafelek, otwarcie 3D, montaż, zapis i cofnięcie',()=>{
  assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
  assert.equal(b.run('C().reference'),undefined);
  b.click({view:'iso'});assert.equal(b.node('#openingButton').hidden,false);assert.equal(b.node('#openingButton').textContent,'Otwórz fronty');
- b.click({act:'opening'});assert.equal(b.run('frontAngle'),1);
- b.click({act:'opening'});assert.equal(b.run('frontAngle'),0);
+ b.click({act:'opening'});assert.equal(b.run("PreviewMotion.at('front',C().tree.id,0)"),1);
+ b.click({act:'opening'});assert.equal(b.run("PreviewMotion.at('front',C().tree.id,0)"),0);
  b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/Puszka Ø35/);
  assert.equal(boot(b.storage).run('frontGroups(C())[0].l.plans[1].kit.code'),'71B3550');
  b.click({act:'undo'});assert.equal(b.run('C().reference'),'gtv18-v1');
@@ -981,4 +981,59 @@ test('3D · dekor, kierunek słojów i cofanie korzystają ze wspólnego projekt
  assert.equal(b.run('JSON.stringify(parts().map(p=>[p.w,p.h,p.n]))'),dims);
  b.click({act:'undo'});assert.equal(b.run('C().material'),'Dąb naturalny');
  b.click({act:'undo'});assert.equal(b.run('C().grain'),undefined);
+});
+
+function motionBench(){
+ const b=boot();
+ b.run(`C().tree=leaf('drawers');C().tree.frontConfig=FrontUI.preset('pair');
+ C().tree.drawerConfig={fit:'internal',rows:[{},{}]};
+ showFronts=true;view='iso';render();
+ globalThis.preview=(kind,i)=>PreviewMotion.toggle(kind,C().tree.id,i);
+ globalThis.positions=()=>['front','drawer'].flatMap(k=>[0,1].map(i=>PreviewMotion.at(k,C().tree.id,i))).join(',');`);
+ return b;
+}
+test('3D · skrzydła działają niezależnie i nie zmieniają projektu',()=>{
+ const b=motionBench(),before=b.run('JSON.stringify(project)');
+ b.run("preview('front',0)");assert.equal(b.run('positions()'),'1,0,0,0');
+ b.run("preview('front',1);preview('front',0)");assert.equal(b.run('positions()'),'0,1,0,0');
+ b.click({act:'opening'});assert.equal(b.run('positions()'),'0,0,0,0');
+ b.click({act:'opening'});assert.equal(b.run('positions()'),'1,1,0,0');
+ assert.equal(b.run('JSON.stringify(project)'),before);assert.equal(b.run('undoStack.length'),0);
+});
+test('3D · szuflada wewnętrzna czeka na drugie skrzydło, drzwi czekają na wsunięcie',()=>{
+ const b=motionBench();
+ b.run(`globalThis.requestAnimationFrame=f=>{globalThis.tick5=f;return 1};
+ globalThis.cancelAnimationFrame=()=>{globalThis.tick5=null};
+ globalThis.step5=t=>tick5(t);preview('front',0);for(let t=0;t<=560;t+=80)step5(t);
+ preview('drawer',1);step5(600);step5(680)`);
+ assert.equal(b.run("PreviewMotion.at('drawer',C().tree.id,1)"),0);
+ b.run('for(let t=760;t<=1560;t+=80)step5(t)');
+ assert.equal(b.run('positions()'),'1,1,0,1');
+ b.run("preview('front',0);step5(1600);step5(1680)");
+ assert.equal(b.run("PreviewMotion.at('front',C().tree.id,0)"),1);
+ b.run('for(let t=1760;t<=2560;t+=80)step5(t)');
+ assert.equal(b.run('positions()'),'0,1,0,0');
+});
+test('3D · zmiana widoku zatrzymuje ruch, dwa kliknięcia odwracają kierunek',()=>{
+ const b=motionBench();
+ b.run(`globalThis.requestAnimationFrame=f=>{globalThis.cb5=f;return 1};
+ globalThis.cancelAnimationFrame=()=>{globalThis.cb5=null};
+ preview('front',1);cb5(0);cb5(60)`);
+ assert.ok(b.run("PreviewMotion.at('front',C().tree.id,1)>0"));
+ b.run("preview('front',1);cb5(130)");assert.equal(b.run('positions()'),'0,0,0,0');
+ b.run("preview('front',0)");b.click({view:'plan'});assert.equal(b.run('cb5'),null);
+ b.click({view:'iso'});assert.equal(b.run('positions()'),'0,0,0,0');
+});
+test('3D · skrzynka mieści się w polu, a TANDEM częściowy ma krótszy ruch',()=>{
+ const b=motionBench();
+ const result=b.run(`['full18','partial18'].map(variant=>{
+  const c=C(),n=c.tree,op=CabinetUI.resolveConstruction(c,18).openings[0];
+  const context=drawerContext(c,n.id);
+  const cfg=DrawerUI.config({drawerConfig:{fit:'internal',rows:[{brand:'Blum',system:'wood',variant}]}});
+  const d=DrawerUI.layout(cfg,context).rows[0];
+  const p=drawerPreview(c,op,d,context,'internal');
+  if(p.y+p.depth>context.depth||p.x<op.x||p.x+p.w>op.x+op.w||p.z+p.h>op.z+op.h)throw Error('pole');
+  return p.travel
+ })`);
+ assert.ok(result[0]>result[1]&&result[1]>0);
 });

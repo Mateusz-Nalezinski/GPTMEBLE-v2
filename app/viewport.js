@@ -1,4 +1,16 @@
 // Coordinates in mm. Keep the model X, depth, height independent of Three.js.
+function drawerPreview(c,op,d,context,fit){
+  const y=fit==='overlay'?0:context.board+(fit==='internal'?context.behind:0);
+  const x=op.x+13,w=op.w-26;
+  const z=Math.max(op.z,c.h-d.y-d.h)+5;
+  const top=Math.min(op.z+op.h,c.h-d.y)-5;
+  const r=d.row,v=DrawerUI.variants(r,fit).find(a=>a.id===r.variant);
+  const wood=DrawerUI.catalogue[r.brand][r.system].kind==='wood';
+  const h=Math.min(top-z,wood?r.boxHeight:v.h);
+  const depth=Math.max(0,context.depth-y-15);
+  return {x,y,z,w,h,depth,wood,travel:depth*(v.partial ? .66 : .93)};
+}
+
 const Studio3D=(()=>{
   let api=null,loading=false,failed=false,visible=false;
   function show(){
@@ -73,7 +85,7 @@ const Studio3D=(()=>{
       }));
       return cache.get(id);
     }
-    let meshes=[],moving=[],scope='',base=1,bounds,setting=false;
+    let meshes=[],moving=[],extensions=[],scope='',base=1,bounds,setting=false;
     const paint=()=>renderer.render(scene,camera);
     function position(preset){
       const center=bounds.getCenter(new T.Vector3());
@@ -88,6 +100,11 @@ const Studio3D=(()=>{
         const v=new T.Vector3(x,y,z);
         base=Math.max(base,v.dot(forward)+1.2*Math.max(Math.abs(v.dot(right))/camera.aspect,Math.abs(v.dot(up)))/tan);
       }
+      // Frame the reachable front corners at the initial angle without moving the camera on click.
+      if(preset)for(const point of extensions){
+        const v=point.clone().sub(center);
+        base=Math.max(base,v.dot(forward)+1.12*Math.max(Math.abs(v.dot(right))/camera.aspect,Math.abs(v.dot(up)))/tan);
+      }
       setting=true;orbit.target.copy(center);camera.position.copy(center).addScaledVector(forward,base);
       orbit.minDistance=base*.12;orbit.maxDistance=base*4;
       camera.far=Math.max(100000,base*7);camera.updateProjectionMatrix();orbit.update();
@@ -96,7 +113,7 @@ const Studio3D=(()=>{
     function percent(){$('#zoomLevel').textContent=Math.round(100*base/orbit.getDistance())+'%'}
     orbit.addEventListener('change',()=>{if(!setting&&visible){percent();paint()}});
     function adjust(a){
-      if(a==='fit')return position();
+      if(a==='fit'){if(meshes.length)bounds.setFromObject(model);return position()}
       if(a.startsWith('cam-'))return position(a.slice(4));
       camera.position.sub(orbit.target).multiplyScalar(a==='zoomin'?.83:1.2).add(orbit.target);
       orbit.update();
@@ -105,11 +122,32 @@ const Studio3D=(()=>{
       if(size.some(v=>!Number.isFinite(v)||v<=0))return;
       const [x,y,z]=pos,[w,d,h]=size;
       const active=data&&(level==='room'?data.fi===fi:level==='furniture'?
-        data.slot===selectedSlot():data.id===selected&&data.type===selectionType);
+        data.slot===selectedSlot():data.id===selected&&data.type===selectionType&&PreviewMotion.matches(data));
       const mesh=new T.Mesh(shape,material(color,wood,!!active));
       mesh.position.copy(vec(x+w/2,y+d/2,z+h/2));mesh.scale.set(w,h,d);
       if(shape===cube)mesh.add(new T.LineSegments(edges,active?highlight:lines));
       parent.add(mesh);mesh.userData.part=data;meshes.push(mesh);return mesh;
+    }
+    // Schematic tray within the actual opening. No cuts or runner SKUs are inferred.
+    function drawer(parent,c,n,op,d,cell,frontGrain,col,context,fit){
+      const shape=drawerPreview(c,op,d,context,fit);
+      const group=new T.Group();parent.add(group);
+      const data={...cell,motion:'drawer',index:d.index};
+      const {x,y,z,w,h,depth,travel,wood}=shape;
+      if(level==='cabinet')for(const edge of [d.x,d.x+d.w])for(const offset of [d.y,d.y+d.h])
+        extensions.push(vec(edge,y-context.board-travel,c.h-offset));
+      const box=(pos,size,color,grain)=>place(group,pos,size,color,data,grain);
+      box([d.x,y-context.board,c.h-d.y-d.h],[d.w,context.board,d.h],col,frontGrain);
+      if(w>32&&h>12&&depth>32){
+        const side=wood?14:10,wall=wood?'#d9c2a2':'#abb7bb';
+        box([x+side,y,z],[w-2*side,depth,8],'#ede9df');
+        for(const offset of [0,w-side])box([x+offset,y,z],[side,depth,h],wall);
+        box([x+side,y+depth-12,z+8],[w-2*side,12,h-8],wall);
+      }
+      if(level==='cabinet')moving.push(()=>{
+        const u=PreviewMotion.at('drawer',n.id,d.index);
+        group.position.z=travel*u*u*(3-2*u);
+      });
     }
     function cabinet(parent,c,data,skipPlinth){
       const t=cabBoard(c),g=CabinetUI.resolveConstruction(c,project.board);
@@ -134,9 +172,9 @@ const Studio3D=(()=>{
         const op=g.openings.find(p=>p.id===n.id);if(!op)return;
         const cell=part('cell',n.id);
         if(n.kind==='drawers'){
-          const fit=DrawerUI.config(n).fit;
-          for(const d of drawerGeometry(c,n)?.rows||[])
-            box([d.x,fit==='overlay'?-t:fit==='internal'?drawerContext(c,n.id).behind:0,c.h-d.y-d.h],[d.w,t,d.h],col,cell,frontGrain);
+          const context=drawerContext(c,n.id),cfg=DrawerUI.config(n);
+          if(context)for(const d of DrawerUI.layout(cfg,context).rows)
+            drawer(parent,c,n,op,d,cell,frontGrain,col,context,cfg.fit);
         }else if(n.kind==='rail'){
           const bar=box([op.x,c.d*.45,op.z+op.h*.8],[op.w,24,24],'#95a6aa',cell,null,rod);
           if(bar){bar.rotation.z=Math.PI/2;bar.scale.set(24,op.w,24)}
@@ -150,9 +188,11 @@ const Studio3D=(()=>{
         }
       });
       if(showFronts)for(const {n,cfg,l} of frontGroups(c))for(const d of l.panels){
-        const m=box([d.x,cfg.fit==='inset'?0:-t,c.h-d.y-d.h],[d.w,t,d.h],col,part('front',n.id),frontGrain);
-        if(m&&level==='cabinet'&&cfg.type!=='slide')moving.push(()=>{
-          const pts=movingFace(d,cfg,l,c,frontAngle).map(p=>vec(...p));
+        const m=box([d.x,cfg.fit==='inset'?0:-t,c.h-d.y-d.h],[d.w,t,d.h],col,{...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'},frontGrain);
+        if(!m||level!=='cabinet'||cfg.type==='slide')continue;
+        for(const t of [.5,1])extensions.push(...movingFace(d,cfg,l,c,t).map(p=>vec(...p)));
+        moving.push(()=>{
+          const pts=movingFace(d,cfg,l,c,PreviewMotion.at('front',n.id,d.index)).map(p=>vec(...p));
           const axis=i=>pts[i].clone().sub(pts[0]);
           m.matrixAutoUpdate=false;
           m.matrix.makeBasis(axis(1),axis(3).negate(),axis(4).negate());
@@ -176,7 +216,7 @@ const Studio3D=(()=>{
       el.hidden=false;$('#angles').hidden=false;
       renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setSize(W,H,false);
       camera.aspect=W/H;camera.updateProjectionMatrix();
-      model.clear();meshes=[];moving=[];
+      model.clear();meshes=[];moving=[];extensions=[];
       if(level==='room')place(model,[0,0,-12],[project.room.w,project.room.h,12],'#dddcd4');
       for(const f of level==='room'?project.furniture:[F()]){
         if(!f)continue;
@@ -227,7 +267,8 @@ const Studio3D=(()=>{
     el.addEventListener('pointercancel',()=>press=null);
     el.addEventListener('pointerup',e=>{
       if(!press)return;
-      press=null;
+      const moved=Math.hypot(e.clientX-press[0],e.clientY-press[1]);
+      press=null;if(moved>5)return;
       const r=el.getBoundingClientRect();
       ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
       const hit=ray.intersectObjects(meshes,false)[0]?.object.userData.part;
@@ -241,6 +282,7 @@ const Studio3D=(()=>{
         if(!hit.id)return;
         if(mode==='copyEquipment'){if(hit.type==='cell')copyEquipmentTo(hit.id);return}
         selected=hit.id;selectionType=hit.type;
+        if(hit.motion)return PreviewMotion.toggle(hit.motion,hit.id,hit.index);
       }
       render();
     });
