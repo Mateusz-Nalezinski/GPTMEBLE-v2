@@ -94,3 +94,7 @@
 .simple-assembly>div{border-left:3px solid #43816c;background:#f3f8f5;margin:8px 0;padding:10px 14px}
 .simple-assembly ul{list-style:none;padding:0;margin:4px 0 0;line-height:1.55}
 .simple-assembly b{color:#145944}
+.instant-doors:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+.instant-doors button{font-size:12px;padding:7px 3px;white-space:normal;overflow-wrap:anywhere;min-width:0;background:#e6f4ee;color:#16573f}
+.hinge-map{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hinge-map svg{width:80px}.hinge-map>div{flex:1;min-width:145px}

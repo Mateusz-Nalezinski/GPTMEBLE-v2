@@ -43,7 +43,8 @@ const FrontUI=(()=>{
       if(type==='slide')return {weight:Math.max(.001,num(r.weight,1)),method:method==='push'?'handle':method,grip:clamp(num(r.grip,30),15,60),side:i%2?'right':'left',brand:null,system:null};
       if(!choices(type,fit,brand,method).length){const other=brand==='GTV'?'Blum':'GTV';if(choices(type,fit,other,method).length)brand=other;else{method='handle';brand=choices(type,fit,brand,method).length?brand:other}}
       const systems=choices(type,fit,brand,method);
-      return {weight:Math.max(.001,num(r.weight,1)),method,grip:clamp(num(r.grip,30),15,60),side:r.side==='left'||r.side==='right'?r.side:i%2?'right':'left',brand,system:systems.some(s=>s[0]===r.system)?r.system:systems[0]?.[0]};
+      return {density:r.density===760?760:680,massKg:Number.isFinite(r.massKg)&&r.massKg>0?r.massKg:null,
+        handleG:Number.isFinite(r.handleG)?clamp(r.handleG,0,5000):0,weight:Math.max(.001,num(r.weight,1)),method,grip:clamp(num(r.grip,30),15,60),side:r.side==='left'||r.side==='right'?r.side:i%2?'right':'left',brand,system:systems.some(s=>s[0]===r.system)?r.system:systems[0]?.[0]};
     });
     return {version:1,type,fit,rows};
   }
@@ -64,21 +65,173 @@ const FrontUI=(()=>{
     if(cfg.type==='swing'&&rows.length>2)problems.push('Podziel wnętrze. Środkowe drzwi potrzebują boku do zawiasów.');
     if(cfg.type!=='swing'&&cfg.fit!=='overlay')problems.push('Ten front wymaga osadzenia nakładanego.');
     // Blum PL, PDF 10, 18, 30, 36, 42, 52, 58. Necessary limits only.
-    const limits={hf:[480,1200,264],hs:[350,800,264],hl:[300,580,264],hk:[205,600],hki:[0,600],hks:[0,600],hkxs:[240,600,125]};
+    const limits={hf:[480,1200,264],hs:[350,800,264],hl:[300,580,264],hk:[205,600,187],hki:[0,600,271],hks:[0,600,163],hkxs:[240,600,125]};
     for(const {row} of rows){
       const range=limits[row.system];
       if(row.brand!=='Blum'||!range)continue;
       const [min,max,depth]=range, name=family(cfg,row);
       if(e.h<min||e.h>max)problems.push(name+' – wysokość '+(min?min+'–':'do ')+max+' mm.');
+      if(row.system==='hk'&&c.h<173||row.system==='hks'&&(c.h<150||c.board>22))problems.push('Sprawdź wysokość wewnętrzną i grubość wieńca.');
+      const wallDepth={hk:261,hks:240,hkxs:200}[row.system];
+      if(c.wall&&c.depth>=depth&&c.depth<wallDepth)problems.push('Sprawdź miejsce na zawieszkę w szafce wiszącej.');
       if(depth&&c.depth<depth)problems.push(name+' wymaga minimum '+depth+' mm głębokości wewnętrznej.');
       if(['hf','hs','hl','hk','hki'].includes(row.system)&&e.w>1800)problems.push(name+' – maksymalna szerokość 1800 mm.');
       if(row.system==='hki'&&(c.board<16||c.board>25))problems.push('HKi wymaga boków 16–25 mm.');
     }
-    return {envelope:e,rows,panels,space,ok,problems};
+    if(cfg.type==='swing'&&rows.length===2&&(rows[0].row.side!=='left'||rows[1].row.side!=='right'))
+      problems.push('Ustaw zawiasy na zewnętrznych bokach pary drzwi.');
+    const l={envelope:e,rows,panels,space,ok,problems};
+    l.plans=rows.map(d=>frontPlan(cfg,c,l,d));
+    return l;
   }
-  function resize(cfg,c,i,w){const l=layout(cfg,c),n=cfg.rows.length;if(n<2||!l.ok)return false;const j=i===n-1?i-1:i+1,total=l.rows[i].w+l.rows[j].w;const widths=l.rows.map(d=>d.w);widths[i]=clamp(num(w,widths[i]),45,total-45);widths[j]=total-widths[i];cfg.rows.forEach((r,k)=>r.weight=widths[k]);return true}
+  function resize(cfg,c,i,w){const l=layout(cfg,c),n=cfg.rows.length;if(n<2||!l.ok)return false;const j=i===n-1?i-1:i+1,total=l.rows[i].w+l.rows[j].w;const widths=l.rows.map(d=>d.w);widths[i]=clamp(num(w,widths[i]),45,total-45);widths[j]=total-widths[i];cfg.rows.forEach((r,k)=>{if(Math.abs(widths[k]-l.rows[k].w)>.001)r.massKg=null;r.weight=widths[k]});return true}
   const family=(cfg,r)=>families[cfg.type]?.[r.brand]?.find(s=>s[0]===r.system)?.[1]||'Do doboru';
-  function hardwareRows(cfg,l){return cfg.rows.map((r,i)=>[types[cfg.type],(r.brand?r.brand+' ':'')+family(cfg,r)+(cfg.type==='swing'?' · '+fits[cfg.fit]+' · '+kitDescription(cfg,r,l?.rows[i]?.h):''),'Liczba kompletów do doboru (demo)'])}
+  // Blum 2027/28 PDF 10,18–21,30,36,42,46,52,58. Screw-on versions.
+  const ranges={
+    hk:[[420,1610,'22K2300'],[930,2800,'22K2500'],[1730,5200,'22K2700'],[3200,9000,'22K2900']],
+    hki:[[420,1610,'24K2300'],[930,2800,'24K2500'],[1730,5200,'24K2700'],[2600,7800,'24K2800']],
+    hks:[[220,500,'20K2B00.06'],[400,1000,'20K2C00.06'],[960,2215,'20K2E00.06']],
+    hkxs:[[200,1000,'20K1101'],[500,1500,'20K1301'],[800,1800,'20K1501']],
+    hf:[[2700,13500,'22F2500'],[10000,19300,'22F2800']]
+  };
+  const lastMatch=(table,v)=>table.filter(([a,b])=>v>=a&&v<=b).at(-1)?.[2];
+  function liftPlan(r,l,c,mass,handle){
+    const s=r.system,h=l.envelope.h,w=l.envelope.w;
+    const kg=mass+handle*(['hf','hl'].includes(s)?1:2);
+    const lf=h*kg,parts=[],push=r.method==='push';
+    let code,arm,qty=1;
+    if(s==='hs'){
+      code=lastMatch([[350,450,'22S2200',2,11.5],[450,540,'22S2200',2.5,12.5],
+        [480,660,'22S2500',2.75,15.25],[650,800,'22S2800',3.5,18.5]]
+        .filter(a=>kg>=a[3]&&kg<=a[4]),h);
+      arm='22S3500';
+    }else if(s==='hl'){
+      arm=lastMatch([[300,339,'22L3200',1.5,9],[340,389,'22L3500',1.75,10],
+        [390,540,'22L3800',2,12.25],[480,580,'22L3900',2.5,14]]
+        .filter(a=>kg>=a[3]&&kg<=a[4]),h);
+      if(arm&&c.w>113)code=h<390?'22L2200':'22L2500';
+      parts.push('stabilizator '+mm(c.w-113)+' mm');
+    }else if(ranges[s]){
+      code=lastMatch(ranges[s],lf);
+      if(s==='hf'){
+        arm=lastMatch([[480,610,'22F3200'],[600,910,'22F3500'],[840,1200,'22F3900']],h);
+        const n=w>=1800||kg>=20?4:w>=1200||kg>=12?3:2;
+        parts.push(n+' × 70T5550.TL',n+' × 78Z5500T',(2*n+2)+' × 175H3100');
+      }
+      if(['hk','hki'].includes(s)){
+        if(kg>18)code=null;
+        if(push&&code){code+='T';parts.push('TIP-ON do klapy')}
+      }
+      if(s==='hki')parts.push('2 × 24K4201A','frez w boku');
+      if(s==='hks')parts.push('2 × 175H3100');
+      if(s==='hkxs'){
+        if(!code){code=lastMatch(ranges[s],lf/2);qty=2}
+        const n=w>=1200||lf>=2700?4:w>=900||lf>=1800?3:2;
+        parts.push(qty+' × 20K5101',qty+' × 20K4101',n+' × 71B3550 + prowadniki');
+      }
+    }
+    if(['hs','hl','hk'].includes(s))parts.push('20S4200');
+    if(arm)parts.unshift(arm);
+    if(!code||l.problems.length||c.partial)return {reason:c.partial?'Sprawdź zabudowę podnośnika w wydzielonym polu.':'Sprawdź zakres wymiarów i masę klapy.'};
+    return {kg,lf:ranges[s]?lf:null,code,parts,qty};
+  }
+  // Axis heights are layout suggestions, distinct from drilling data.
+  function axesFor(d,c,n,fit,wide){
+    const left=d.row.side==='left',x=left?c.x:c.x+c.w;
+    const clearance=wide?40:32;
+    const forbidden=(c.panels||[]).filter(p=>p.d>0&&p.y<95&&p.x<x+65&&p.x+p.w>x-65&&
+      !(p.axis==='x'&&(Math.abs(p.x-x)<.01||Math.abs(p.x+p.w-x)<.01)));
+    const lo=90+(fit==='half'&&!left?42:0),hi=d.h-90-(fit==='half'&&left?42:0);
+    if(hi-lo<80*(n-1))return [];
+    const marks=[];
+    for(let j=0;j<n;j++){
+      const expected=lo+(hi-lo)*j/(n-1);
+      let found=false;
+      for(let delta=0;delta<=d.h&&!found;delta++){
+        for(const y of [expected+delta,expected-delta]){
+          if(y<lo-.001||y>hi+.001||y<(marks.at(-1)??-Infinity)+80||hi-y<80*(n-j-1)-.001)continue;
+          const z=c.cabHeight-d.y-y;
+          if(forbidden.some(p=>z>=p.z-clearance&&z<=p.z+p.h+clearance))continue;
+          marks.push(Math.round(y*1000)/1000);found=true;break;
+        }
+      }
+      if(!found)return [];
+    }
+    return marks;
+  }
+  // GTV 2025 PDF 119,123. 90 degrees. Never extrapolate the graph.
+  function gtvStay(r,l,c,mass,handle){
+    const kg=mass+handle,h=l.rows[0].h;
+    const manual={reason:'Sprawdź wysokość, masę i mocowanie klapy w tabeli GTV.'};
+    if(c.partial||l.problems.length||h<300||h>600)return manual;
+    let code,qty=1;
+    if(r.system==='gas'){
+      if(c.h<280)return manual;
+      const column=Math.ceil((h-300)/100);
+      const force=[[50,1.5,1.1,.9,.7],[60,1.8,1.3,1.1,.9],[80,2.4,1.8,1.4,1.2],
+        [100,3,2.2,1.8,1.5],[120,3.6,2.7,2.1,1.8],[150,4.1,3.2,2.3,2.1]]
+        .find(a=>a[1+column]>=kg)?.[0];
+      if(!force)return manual;
+      code='PD-G'+String(force).padStart(4,'0')+'-02-N02';
+    }else{
+      if(h>500)return manual;
+      const i=Math.ceil((h-300)/50);
+      if(kg<[1.5,1.5,1.25,1,.9][i]||kg>[12,9.4,7.8,6.7,6][i])return manual;
+      qty=kg<=[6,4.6,3.7,3.2,3][i]?1:2;
+      code='PD-PD000-001B';
+    }
+    return {kg,code,qty,parts:['90°','zawiasy do osobnego doboru']};
+  }
+  function frontPlan(cfg,c,l,d){
+    if(cfg.type==='slide')return {reason:'Dobierz system przesuwny.'};
+    const r=d.row,handle=r.method==='handle'?r.handleG/1000:0;
+    const area=l.panels.filter(p=>p.index===d.index).reduce((a,p)=>a+p.w*p.h,0);
+    const mass=r.massKg??area*c.board*r.density/1e9;
+    const base={mass,estimated:r.massKg==null,handle};
+    if(!l.ok)return {...base,reason:'Popraw wymiary.'};
+    if(cfg.type!=='swing')return {...base,...(r.brand==='Blum'?liftPlan(r,l,c,mass,handle):gtvStay(r,l,c,mass,handle))};
+    const side=r.side==='left'?'l':'r',shared=c.ext[side]===c.board/2;
+    const fit=cfg.fit==='overlay'&&shared?'half':cfg.fit;
+    const kit=hingeKit({...cfg,fit},r),wide=['wide','widePush'].includes(r.system);
+    const gtv=r.brand==='GTV',special=gtv&&wide,kg=mass+handle;
+    const caps=special?[4.5,9,12.5,15]:[6,12,17,gtv?20:22];
+    const heights=[750,1500,2100,2500];
+    const index=caps.findIndex((limit,i)=>kg<=limit&&d.h<=heights[i]);
+    const fa=fit==='inset'?-c.gap:c.ext[side]-c.edge[side];
+    const result={...base,fit,shared,kit,fa,kg,wide};
+    if(!kit||l.problems.length)return {...result,reason:'Sprawdź stronę i rodzaj zawiasu.'};
+    if(index<0||d.w>(special?450:600))return {...result,reason:'Poza wykresem zawiasów. Sprawdź masę lub podziel front.'};
+    const count=index+2,axes=axesFor(d,c,count,fit,wide);
+    if(!axes.length)return {...result,reason:'Brak miejsca na zawiasy. Sprawdź półki.'};
+    const tb=fit==='inset'?7+fa:fit==='half'?fa-1.5:fa-11;
+    if(!gtv&&(tb<3||tb>(wide?8:7)))return {...result,reason:'Nałożenie poza tabelą prowadnika H0.'};
+    const bore=!gtv&&c.board===18?{cup:17.5+tb,plate:37+(fit==='inset'?c.board+1.5:0)}:null;
+    const plateAxes=axes.map(v=>v+d.y-(c.sideTop?.[side]??c.board));
+    return {...result,count,axes,plateAxes,bore,packs:Math.ceil(count/kit.pack)};
+  }
+  function summary(p){
+    if(p.reason)return p.reason;
+    const mass=(p.estimated?'~':'')+mm(p.mass+p.handle)+' kg';
+    return mass+' · '+(p.count?p.count+' zaw. · '+fits[p.fit]:p.qty+' × '+p.code);
+  }
+  function hardwareRows(cfg,l){
+    const rows=cfg.rows.map((r,i)=>{
+      const p=l.plans[i],name=(r.brand?r.brand+' ':'')+family(cfg,r);
+      if(cfg.type==='swing'){
+        const use={...cfg,fit:p.fit??cfg.fit};
+        const catalog=r.brand==='Blum'&&r.method==='push'&&p.kit?' · katalog '+p.kit.code.split('.')[0]+'.TL':'';
+        const desc=p.kit?kitDescription(use,r,l.rows[i].h)+catalog:'';
+        return [types.swing,name+' · '+fits[use.fit]+' · '+desc,p.count?
+          p.count+' zaw. · '+p.packs+' kompl.'+(r.method==='push'?' + 1 odbojnik':'')+' (szac.)':p.reason];
+      }
+      return [types[cfg.type],name+(p.code?' · '+[p.code,...p.parts].join(' + '):''),p.code?p.qty+' × mechanizm (szac.)':p.reason];
+    });
+    if(rows.length===2&&l.plans.every(p=>p.count&&p.kit.pack===2)&&rows[0][1]===rows[1][1]){
+      const total=l.plans.reduce((sum,p)=>sum+p.count,0);
+      return [[types.swing,rows[0][1],total+' zaw. · '+Math.ceil(total/2)+' kompl. (szac.)']];
+    }
+    return rows;
+  }
   let artId=0;
   const wood='#e4caab', edge='#aa8965', accent='#087d70';
   const poly=(p,f,s='#987f63',w=.85)=>'<polygon points="'+p.map(a=>a.map(v=>Math.round(v*10)/10).join(',')).join(' ')+'" fill="'+f+'" stroke="'+s+'" stroke-width="'+w+'" stroke-linejoin="round"/>';
@@ -166,16 +319,21 @@ const FrontUI=(()=>{
     if(kind==='blind')a=R([[22,20],[138,20],[138,95],[127,95],[127,31],[33,31],[33,95],[22,95]])+R([[33,85],[72,85],[72,95],[33,95]])+stroke('M72 90H127','#82988b',1.5,'4 3')+R([[70,85],[75,85],[91,35],[85,33]],panel)+arrow(111,83,-12,-23);
     return frame('special-'+kind,a,id);
   }
+  function preset(key){
+    const type=['lift','fold','over','parallel'].includes(key)?key:'swing';
+    const row={brand:'Blum',side:key==='right'?'right':'left',system:key==='wide'?'wide':undefined};
+    return normalize({type,fit:key==='inset'?'inset':'overlay',rows:key==='pair'?[row,{...row,side:'right'}]:[row]});
+  }
   function mount(root,initial,scopes,{apply,cancel,remove}){
     let scope=0,draft=normalize(initial),active=-1,advanced=false,drag=null,notice='';
     const $=s=>root.querySelector(s), c=()=>scopes[scope].cell, L=()=>layout(draft,c()), current=()=>draft.rows[active<0?0:active], selectedRows=()=>active<0?draft.rows:[current()];
-    root.innerHTML='<div class="drawer-layout"><section class="drawer-controls"><label class="field">Zakres frontów<select id="frontArea"></select></label><div class="drawer-label">Rodzaj otwierania</div><div id="frontTypes" class="drawer-cards drawer-three"></div><details class="front-special"><summary>Nietypowe fronty narożne i przy blendzie</summary><div id="frontSpecial" class="drawer-cards drawer-three"></div><div class="drawer-note">Podgląd informacyjny. Wymaga osobnej geometrii korpusu; nie jest dostępny do dodania w prostym korpusie.</div></details><div id="frontCountWrap"><div class="drawer-label">Liczba drzwiczek</div><div class="drawer-count"><button data-front-count="-1">−</button><input id="frontCount" type="number" min="1" max="4" aria-label="Liczba drzwiczek"><button data-front-count="1">+</button></div></div><div class="drawer-label">Rodzaj frontu</div><div id="frontFits" class="drawer-cards drawer-three"></div><div class="drawer-scope"><strong id="frontScope"></strong><button data-front-all>Wszystkie</button></div><div class="drawer-label">Sposób otwierania</div><div id="frontMethods" class="drawer-cards drawer-three"></div><label id="frontGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="frontGrip" type="number" min="15" max="60"></label><div id="frontSideWrap"><div class="drawer-label">Zawiasy po stronie</div><div id="frontSides" class="drawer-brand"></div></div><section class="drawer-tech"><div class="drawer-label">Rozwiązanie techniczne</div><div id="frontBrands" class="drawer-brand"></div><label id="frontSystemWrap" class="field">System<select id="frontSystem"></select></label><div id="frontHingeWrap" hidden><div class="drawer-label">Komplet zawiasów</div><div id="frontHingeKits" class="drawer-variants"></div></div><div id="frontTechNote" class="drawer-note"></div><button data-front-advanced class="drawer-advanced-btn">Ustawienia zaawansowane ▾</button><div id="frontAdvanced" class="drawer-note" hidden>Komplet oznacza zawias z prowadnikiem, nie komplet na całe drzwi. Liczba zawiasów zależy od wymiarów i masy frontu; wiercenia, mocowanie i dobór podnośników wymagają weryfikacji. Szczelina między frontami nie jest luzem aktywacji.</div></section></section><section class="drawer-preview"><div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small>Kliknij front • przeciągnij krawędź • kliknij wymiar</small></div><button data-front-equal>Wyrównaj</button></div><div class="drawer-paper"><svg id="frontPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok drzwiczek"></svg></div><div id="frontWidthWrap" class="drawer-inline-dimension" hidden><label class="field">Szerokość zaznaczonego frontu [mm]<input id="frontWidth" type="number" min="45"></label><button data-front-width-ok>Zastosuj</button></div><div id="frontSummary" class="drawer-summary"></div><div id="frontWarning" class="drawer-warning" role="status"></div><div id="frontNotice" class="drawer-note" role="status"></div></section></div><div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span><div class="actions"><button id="frontRemove" data-front-remove>Usuń front</button><button data-front-cancel>Anuluj</button><button class="primary" data-front-apply>Zatwierdź</button></div></div>';
+    root.innerHTML='<div class="drawer-layout"><section class="drawer-controls"><label class="field">Zakres frontów<select id="frontArea"></select></label><div id="instantDoors" class="instant-doors"></div><details id="frontCustom" class="front-special"><summary>Dostosuj front</summary><div class="drawer-label">Rodzaj otwierania</div><div id="frontTypes" class="drawer-cards drawer-three"></div><details class="front-special"><summary>Nietypowe fronty narożne i przy blendzie</summary><div id="frontSpecial" class="drawer-cards drawer-three"></div><div class="drawer-note">Podgląd informacyjny. Wymaga osobnej geometrii korpusu; nie jest dostępny do dodania w prostym korpusie.</div></details><div id="frontCountWrap"><div class="drawer-label">Liczba drzwiczek</div><div class="drawer-count"><button data-front-count="-1">−</button><input id="frontCount" type="number" min="1" max="4" aria-label="Liczba drzwiczek"><button data-front-count="1">+</button></div></div><div class="drawer-label">Rodzaj frontu</div><div id="frontFits" class="drawer-cards drawer-three"></div><div class="drawer-scope"><strong id="frontScope"></strong><button data-front-all>Wszystkie</button></div><div class="drawer-label">Sposób otwierania</div><div id="frontMethods" class="drawer-cards drawer-three"></div><label id="frontGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="frontGrip" type="number" min="15" max="60"></label><div id="frontSideWrap"><div class="drawer-label">Zawiasy po stronie</div><div id="frontSides" class="drawer-brand"></div></div><section class="drawer-tech"><button data-front-advanced class="drawer-advanced-btn">Okucia i masa ▾</button><div id="frontAdvanced" hidden><label class="field">Materiał frontu<select id="faceDensity"><option value="680">Płyta wiórowa</option><option value="760">MDF</option></select></label><label class="field">Masa bez uchwytu [kg] · puste = oblicz<input type="number" min="0" step="0.01" id="faceMass"></label><label class="field" id="handleWrap">Uchwyt [g]<input type="number" id="handleG" min="0" max="5000"></label><div id="frontBrands" class="drawer-brand"></div><label id="frontSystemWrap" class="field">System<select id="frontSystem"></select></label><div id="frontHingeWrap" hidden><div class="drawer-label">Komplet zawiasów</div><div id="frontHingeKits" class="drawer-variants"></div></div><div id="frontTechNote" class="drawer-note"></div><small>Przy froncie łamanym wpisz masę obu części razem. Sprawdź dobór przed zakupem.</small></div></section></details></section><section class="drawer-preview"><div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small>Kliknij front • przeciągnij krawędź • kliknij wymiar</small></div><button data-front-equal>Wyrównaj</button></div><div class="drawer-paper"><svg id="frontPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok drzwiczek"></svg></div><div id="frontWidthWrap" class="drawer-inline-dimension" hidden><label class="field">Szerokość zaznaczonego frontu [mm]<input id="frontWidth" type="number" min="45"></label><button data-front-width-ok>Zastosuj</button></div><div id="frontSummary" class="drawer-summary"></div><div id="frontWarning" class="drawer-warning" role="status"></div><div id="frontNotice" class="drawer-note" role="status"></div></section></div><div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span><div class="actions"><button id="frontRemove" data-front-remove>Usuń front</button><button data-front-cancel>Anuluj</button><button class="primary" data-front-apply>Zatwierdź</button></div></div>';
     $('#frontSpecial').innerHTML=[['corner','Łamane w bok','GTV 135° + 165° / Blum 79T8500 + 155°'],['angled','Front ukośny','GTV HCKT 45°'],['blind','Przy blendzie','GTV HCKT 90° / Blum 79B9550']].map(([k,label,models])=>'<div class="drawer-card front-info">'+specialArt(k)+'<span>'+label+'</span><small>'+models+'</small></div>').join('');
     $('#frontArea').innerHTML=scopes.map((s,i)=>'<option value="'+i+'">'+s.label+'</option>').join('');
     const tile=(key,value,label,graphic,pressed,disabled=false)=>'<button type="button" class="drawer-card" data-'+key+'="'+value+'" aria-pressed="'+pressed+'" '+(disabled?'disabled':'')+'>'+graphic+'<span>'+label+'</span></button>';
     const btn=(key,value,label,pressed,disabled=false)=>'<button type="button" data-'+key+'="'+value+'" aria-pressed="'+pressed+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
     function edit(patch){selectedRows().forEach(r=>Object.assign(r,patch));draft=normalize(draft)}
-    function count(n){const before=clone(draft);n=clamp(Math.round(num(n,1)),1,4);while(draft.rows.length<n)draft.rows.push({...current(),side:draft.rows.length%2?'right':'left'});draft.rows.splice(n);draft.rows.forEach(r=>r.weight=1);draft=normalize(draft);active=-1;if(!L().ok){draft=before;notice='Brak miejsca na taki podział.'}}
+    function count(n){const before=clone(draft);n=clamp(Math.round(num(n,1)),1,4);while(draft.rows.length<n)draft.rows.push({...current(),side:draft.rows.length%2?'right':'left'});draft.rows.splice(n);if(n===2){draft.rows[0].side='left';draft.rows[1].side='right'}draft.rows.forEach(r=>{r.weight=1;r.massKg=null});draft=normalize(draft);active=-1;if(!L().ok){draft=before;notice='Brak miejsca na taki podział.'}}
     function draw(){const l=L(),e=l.envelope,s=Math.min(300/e.w,338/e.h),ox=50+(300-e.w*s)/2-e.x*s,oy=42+(338-e.h*s)/2-e.y*s;
       const rect=(x,y,w,h,f,st,attr='')=>'<rect x="'+(ox+x*s)+'" y="'+(oy+y*s)+'" width="'+Math.max(0,w*s)+'" height="'+Math.max(0,h*s)+'" fill="'+f+'" stroke="'+st+'" '+attr+'/>';
       const t=(x,y,v,attr='')=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" '+attr+'>'+v+'</text>';
@@ -184,42 +342,55 @@ const FrontUI=(()=>{
       for(const d of l.panels){const i=d.index,x=ox+d.x*s,y=oy+d.y*s,w=d.w*s,h=d.h*s,r=d.row,sel=active===i;svg+=rect(d.x,d.y,d.w,d.h,sel?'url(#doorActive)':'url(#doorFace)',sel?'#087f71':'#9e896d','data-front-row="'+i+'" class="drawer-face"');const hx=r.side==='left'?x+w-8:x+8,hy=y+h/2;
         if(r.method==='handle')svg+='<path d="'+(draft.type==='swing'?'M'+hx+' '+(hy-9)+'v18':'M'+(x+w/2-9)+' '+(y+h-9)+'h18')+'" stroke="#64776d" stroke-width="2.5" pointer-events="none"/>';
         if(r.method==='push')svg+='<circle cx="'+(x+w/2)+'" cy="'+hy+'" r="4" fill="none" stroke="#64776d" pointer-events="none"/>';
-        if(draft.type==='swing'){const xx=r.side==='left'?x+3:x+w-3;svg+='<path d="M'+xx+' '+(y+6)+'v8 M'+xx+' '+(y+h-14)+'v8" stroke="#6b8276" stroke-width="2" pointer-events="none"/>'}
+        if(draft.type==='swing'){const xx=r.side==='left'?x+3:x+w-3;for(const axis of l.plans[i].axes||[])svg+='<circle cx="'+xx+'" cy="'+(y+axis*s)+'" r="3" fill="#326953" pointer-events="none"/>'}
         if(w>35&&h>30)svg+=t(x+w/2,y+h/2+17,mm(d.w)+' mm','class="drawer-dim drawer-dim-click" data-front-dim="'+i+'"');
       }
       l.rows.slice(0,-1).forEach(d=>{const x=ox+(d.x+d.w+c().gap/2)*s,y=oy+d.y*s;svg+='<rect x="'+(x-5)+'" y="'+y+'" width="10" height="'+(d.h*s)+'" fill="transparent" class="front-boundary" data-front-boundary="'+d.index+'"/>'});
       svg+=t(ox+(e.x+e.w/2)*s,oy+(e.y+e.h)*s+22,mm(e.h)+' mm wysokości','class="drawer-dim"');$('#frontPreview').innerHTML=svg;return {s,ox,oy}
     }
-    function render(){const r=current(),l=L();$('#frontTypes').innerHTML=Object.entries(types).map(([k,v])=>tile('front-type',k,v,art(k),draft.type===k)).join('');$('#frontCountWrap').hidden=!['swing','slide'].includes(draft.type);$('#frontCount').value=draft.rows.length;
+    function render(){const r=current(),l=L();
+      const quick=$('#instantDoors');
+      quick.innerHTML=[['left','Lewe'],['right','Prawe'],['pair','Podwójne'],['inset','Wpuszczane'],['wide','Szerokokątne'],['lift','Klapa'],['fold','Łamane'],['over','Nad korpus'],['parallel','Równoległe']].map(([key,title])=>'<button data-instant="'+key+'">'+title+'</button>').join('');
+      quick.hidden=!!scopes[scope].config||!!scopes[scope].warning;
+      if(quick.hidden||l.problems.length||l.plans.some(p=>p.reason))$('#frontCustom').open=true;
+      $('#faceMass').value=r.massKg??'';$('#faceDensity').value=r.density||680;
+      $('#handleWrap').hidden=r.method!=='handle';$('#handleG').value=r.handleG||0;
+      $('#frontTypes').innerHTML=Object.entries(types).map(([k,v])=>tile('front-type',k,v,art(k),draft.type===k)).join('');$('#frontCountWrap').hidden=!['swing','slide'].includes(draft.type);$('#frontCount').value=draft.rows.length;
       $('#frontFits').innerHTML=Object.entries(fits).map(([k,v])=>tile('front-fit',k,v,art('swing',k,'handle','left','fit'),draft.fit===k,draft.type!=='swing'&&k!=='overlay')).join('');
       $('#frontScope').textContent=active<0?'Wszystkie fronty':'Front '+(active+1);$('#frontMethods').innerHTML=Object.entries(methods).map(([k,v])=>tile('front-method',k,v,art('swing',draft.fit,k,'left','method'),r.method===k,draft.type==='slide'?k==='push':!['GTV','Blum'].some(b=>choices(draft.type,draft.fit,b,k).length))).join('');
       $('#frontGripWrap').hidden=r.method!=='grip';$('#frontGrip').value=r.grip;$('#frontSideWrap').hidden=draft.type!=='swing';$('#frontSides').innerHTML=btn('front-side','left','Lewa',r.side==='left')+btn('front-side','right','Prawa',r.side==='right');
       $('#frontBrands').innerHTML=['GTV','Blum'].map(b=>btn('front-brand',b,b,r.brand===b,!choices(draft.type,draft.fit,b,r.method).length)).join('');
       const systems=choices(draft.type,draft.fit,r.brand,r.method);$('#frontSystemWrap').hidden=!systems.length||draft.type==='swing';$('#frontHingeWrap').hidden=draft.type!=='swing';$('#frontHingeKits').innerHTML=draft.type==='swing'?systems.map(([id])=>{const k=hingeKits[r.brand][id];return '<button type="button" class="drawer-variant" data-front-kit="'+id+'" aria-pressed="'+(r.system===id)+'">'+hingeArt(draft.fit,['wide','widePush'].includes(id),r.method==='push',k.pack,id)+'<b>'+k.name+'</b><small>'+k.label+'</small></button>'}).join(''):'';$('#frontSystem').innerHTML=systems.map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join('');$('#frontSystem').value=r.system||'';
-      $('#frontTechNote').textContent=draft.type==='swing'?kitDescription(draft,r,l.rows[active<0?0:active]?.h)+'. Liczba kompletów do doboru.':draft.type==='slide'?'System przesuwny do późniejszego doboru; pokazano tylko schemat podziału.':family(draft,r)+' · rodzina okuć, dobór wymiarowy planowany.'+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
+      $('#frontTechNote').textContent=draft.type==='swing'?kitDescription({...draft,fit:l.plans[Math.max(0,active)].fit||draft.fit},r,l.rows[Math.max(0,active)]?.h):draft.type==='slide'?'System przesuwny do późniejszego doboru; pokazano tylko schemat podziału.':family(draft,r)+' · '+summary(l.plans[0])+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
       $('#frontRemove').hidden=!scopes[scope].config;$('#frontAdvanced').hidden=!advanced;$('#frontWidthWrap').hidden=active<0||draft.rows.length<2;$('#frontWidth').value=active<0?'':mm(l.rows[active]?.w||0);
-      $('#frontSummary').innerHTML='<strong>'+types[draft.type]+'</strong> · '+fits[draft.fit]+' · '+l.panels.length+' front(y)<br>Płyta '+c().board+' mm · szczelina '+c().gap+' mm';
-      $('[data-front-apply]').disabled=!l.ok;$('[data-front-apply]').textContent=l.problems.length?'Zapisz szkic':'Zatwierdź';$('#frontWarning').textContent=[...l.problems,scopes[scope].warning].filter(Boolean).join(' ');$('#frontNotice').textContent=notice;draw();
+      $('#frontSummary').innerHTML='<strong>'+types[draft.type]+'</strong> · '+[...new Set(l.plans.map(p=>fits[p.fit||draft.fit]))].join(' / ')+' · '+l.panels.length+' front(y)<br>'+l.plans.map((p,i)=>summary(p)+(!p.reason&&draft.rows[i].method==='handle'&&!draft.rows[i].handleG?' · bez masy uchwytu':'')).join('<br>');
+      $('[data-front-apply]').disabled=!l.ok;$('[data-front-apply]').textContent=l.problems.length||l.plans.some(p=>p.reason)?'Zapisz szkic':'Zatwierdź';$('#frontWarning').textContent=[...l.problems,scopes[scope].warning].filter(Boolean).join(' ');$('#frontNotice').textContent=notice;draw();
     }
     root.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;notice='';
+      if(d.instant&&!scopes[scope].config&&!scopes[scope].warning){
+        draft=preset(d.instant);active=-1;const l=L();
+        if(l.ok&&!l.problems.length&&!l.plans.some(p=>p.reason))return apply(clone(draft),scopes[scope].id);
+        render();return;
+      }
       if('frontCancel'in d)return cancel();if('frontRemove'in d)return remove(scopes[scope].id);if('frontApply'in d){if(L().ok)apply(clone(draft),scopes[scope].id);return}
-      if(d.frontType){draft=normalize({...draft,type:d.frontType,fit:d.frontType==='swing'?draft.fit:'overlay'});active=-1}
-      if(d.frontFit&&(draft.type==='swing'||d.frontFit==='overlay'))draft=normalize({...draft,fit:d.frontFit});
+      if(d.frontType){draft=normalize({...draft,rows:draft.rows.map(r=>({...r,massKg:null,...(d.frontType==='lift'&&draft.type!=='lift'?{brand:'Blum',system:'hk'}:{})})),type:d.frontType,fit:d.frontType==='swing'?draft.fit:'overlay'});active=-1}
+      if(d.frontFit&&(draft.type==='swing'||d.frontFit==='overlay'))draft=normalize({...draft,rows:draft.rows.map(r=>({...r,massKg:null})),fit:d.frontFit});
       if(d.frontMethod){const old=current().brand;edit({method:d.frontMethod});if(current().brand!==old)notice='Zmieniono producenta na zgodny z wybranym sposobem otwierania.'}
       if(d.frontBrand&&choices(draft.type,draft.fit,d.frontBrand,current().method).length)edit({brand:d.frontBrand,system:null});
       if(d.frontKit&&choices(draft.type,draft.fit,current().brand,current().method).some(s=>s[0]===d.frontKit))edit({system:d.frontKit});
-      if(d.frontSide)edit({side:d.frontSide});
+      if(d.frontSide){if(draft.rows.length===2&&active<0)notice='Zaznacz pojedynczy front.';else edit({side:d.frontSide})}
       if(d.frontCount)count(draft.rows.length+Number(d.frontCount));
-      if('frontAll'in d)active=-1;if('frontEqual'in d)draft.rows.forEach(r=>r.weight=1);if('frontAdvanced'in d)advanced=!advanced;
+      if('frontAll'in d)active=-1;if('frontEqual'in d)draft.rows.forEach(r=>{r.weight=1;r.massKg=null});if('frontAdvanced'in d)advanced=!advanced;
       if('frontWidthOk'in d&&active>=0)resize(draft,c(),active,$('#frontWidth').value);
       render();
     };
-    root.onchange=e=>{const t=e.target;notice='';if(t.id==='frontArea'){scope=Number(t.value);active=-1;draft=normalize(scopes[scope].config||draft)}if(t.id==='frontCount')count(t.value);if(t.id==='frontGrip')edit({grip:num(t.value,30)});if(t.id==='frontSystem')edit({system:t.value});if(t.id==='frontWidth'&&active>=0)resize(draft,c(),active,t.value);render()};
+    root.onchange=e=>{const t=e.target;notice='';if(t.id==='faceMass')edit({massKg:Number(t.value)||null});if(t.id==='faceDensity')edit({density:Number(t.value),massKg:null});if(t.id==='handleG')edit({handleG:Number(t.value)});
+      if(t.id==='frontArea'){scope=Number(t.value);active=-1;draft=normalize(scopes[scope].config||draft)}if(t.id==='frontCount')count(t.value);if(t.id==='frontGrip')edit({grip:num(t.value,30)});if(t.id==='frontSystem')edit({system:t.value});if(t.id==='frontWidth'&&active>=0)resize(draft,c(),active,t.value);render()};
     root.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='frontWidth'&&active>=0){e.preventDefault();resize(draft,c(),active,e.target.value);render()}};
     const p=$('#frontPreview'),point=e=>{const a=p.createSVGPoint();a.x=e.clientX;a.y=e.clientY;return a.matrixTransform(p.getScreenCTM().inverse())};
     p.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-front-boundary]'),dim=e.target.closest('[data-front-dim]'),r=e.target.closest('[data-front-row]');if(b){const i=Number(b.dataset.frontBoundary),l=L();drag={i,x:point(e).x,w:l.rows[i].w,s:draw().s};active=i;p.setPointerCapture(e.pointerId);e.preventDefault()}else if(dim||r){active=Number(dim?dim.dataset.frontDim:r.dataset.frontRow);render();if(dim){$('#frontWidth').focus();$('#frontWidth').select()}}else{active=-1;render()}});
     p.addEventListener('pointermove',e=>{if(drag){resize(draft,c(),drag.i,drag.w+(point(e).x-drag.x)/drag.s);render()}});p.addEventListener('pointerup',()=>drag=null);p.addEventListener('pointercancel',()=>drag=null);
     render();return {getDraft:()=>clone(draft)};
   }
-  return {types,fits,choices,normalize,config,layout,resize,hardwareRows,hingeKit,ejector,mount,art};
+  return {types,fits,preset,choices,normalize,config,layout,resize,hardwareRows,hingeKit,ejector,mount,art};
 })();

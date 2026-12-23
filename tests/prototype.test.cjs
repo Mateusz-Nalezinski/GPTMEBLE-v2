@@ -869,3 +869,97 @@ test('Nóżka nad konfirmatem nie ukrywa mocowań dna ani nie wyświetla błędu
  assert.doesNotMatch(html,/Pominięto mocowania|Możliwe nakładanie punktów|mount-alert/);
  assert.ok(b.run('partsCSV()'));
 });
+
+function frontBench(){
+ const b=boot();
+ b.run(`globalThis.face=(key,w=600,h=720,d=500,extra={})=>{
+   const c=newCab(w,h,d),cfg=FrontUI.preset(key);
+   Object.assign(cfg.rows[0],extra);
+   return FrontUI.layout(cfg,frontContext(c,c.tree.id));
+ }`);
+ return expr=>JSON.parse(b.run('JSON.stringify('+expr+')'));
+}
+test('4A · para zachowuje szczelinę, a masa dotyczy jednego skrzydła',()=>{
+ const calc=frontBench(),l=calc('face("pair")');
+ assert.deepEqual(l.rows.map(d=>[d.x,d.w,d.h]),[[3,295.5,714],[301.5,295.5,714]]);
+ const p=calc('face("right").plans[0]');
+ assert.equal(p.kit.code,'71B3550');assert.equal(p.count,2);
+ assert.equal(p.mass,594*714*18*680/1e9);
+ assert.deepEqual(p.axes,[90,624]);assert.deepEqual(p.plateAxes,[75,609]);
+ assert.deepEqual(p.bore,{cup:21.5,plate:37});
+});
+test('4B · wpuszczane oraz dwie strony jednej przegrody',()=>{
+ const calc=frontBench(),l=calc('face("inset")');
+ assert.deepEqual([l.rows[0].w,l.rows[0].h,l.plans[0].kit.code],[558,678,'71B3750']);
+ assert.deepEqual(l.plans[0].bore,{cup:21.5,plate:56.5});
+ const plans=calc(`(()=>{const c=newCab(900,720,510);Object.assign(c.tree,{axis:'x',ratio:.5,a:leaf(),b:leaf()});
+ return [c.tree.a,c.tree.b].map((n,i)=>FrontUI.layout(FrontUI.preset(i?'left':'right'),frontContext(c,n.id)).plans[0])})()`);
+ for(const p of plans){assert.equal(p.kit.code,'71B3650');assert.equal(p.fa,7.5);assert.equal(p.bore.cup,23.5)}
+ assert.notDeepEqual(plans[0].axes,plans[1].axes);
+});
+test('4C · liczba zawiasów, duży kąt, granice masy i szerokości',()=>{
+ const calc=frontBench();
+ assert.equal(calc('face("wide").plans[0].kit.code'),'71B7550');
+ assert.deepEqual(calc('[720,1200,1800,2300].map(h=>face("left",450,h).plans[0].count)'),[2,3,4,5]);
+ for(const x of ['face("wide",607)','face("left",600,720,510,{massKg:22.01})','face("left",600,2507)'])
+   assert.ok(calc(x+'.plans[0]').reason);
+});
+test('4A · środkowy zawias omija półkę, paczki GTV liczone razem',()=>{
+ const calc=frontBench(),l=calc(`(()=>{const c=newCab(800,1200,500);Object.assign(c.tree,{axis:'y',ratio:.5,a:leaf(),b:leaf()});
+ const cfg=FrontUI.normalize({rows:[{},{}]}),l=FrontUI.layout(cfg,frontContext(c,c.tree.id));
+ return [l.plans[0],FrontUI.hardwareRows(cfg,l)]})()`);
+ assert.equal(l[0].count,3);assert.ok(Math.abs(l[0].axes[1]-597)>41);
+ assert.match(l[1][0][2],/6 zaw. · 3 kompl/);
+});
+test('4D · HF top liczy dwa panele i jeden uchwyt',()=>{
+ const calc=frontBench(),l=calc('face("fold",600,720,500,{handleG:100})');
+ assert.deepEqual(l.panels.map(d=>[d.w,d.h]),[[594,355.5],[594,355.5]]);
+ const p=l.plans[0];assert.equal(p.lf,720*(594*711*18*680/1e9+.1));
+ assert.equal(p.code,'22F2500');assert.ok(p.parts.includes('22F3500'));
+});
+test('4D · HK, HKi, HK-S, HK-XS, HL i HS według masy, głębokości i wysokości',()=>{
+ const calc=frontBench();
+ const plan=(system,massKg,h=400,d=320,key='lift')=>calc('face("'+key+'",600,'+h+','+d+',{system:"'+system+'",massKg:'+massKg+',handleG:100}).plans[0]');
+ const hk=plan('hk',4);assert.equal(hk.lf,1680);assert.equal(hk.code,'22K2500');
+ assert.equal(plan('hki',4).code,'24K2500');assert.ok(plan('hki',4,400,270).reason);
+ assert.equal(plan('hks',3).code,'20K2E00.06');assert.equal(plan('hkxs',5).qty,2);
+ const hl=plan('hl',4,400,320,'parallel');assert.equal(hl.kg,4.1);assert.ok(hl.parts.includes('22L3800'));
+ const hs=plan('hs',4,500,320,'over');assert.equal(hs.kg,4.2);assert.equal(hs.code,'22S2500');
+ assert.ok(plan('hk',4,601).reason);assert.ok(plan('hk',4,400,186).reason);
+});
+test('4D · GTV 90° według wysokości płyty',()=>{
+ const calc=frontBench();
+ const plan=(system,massKg)=>calc('face("lift",600,406,320,{brand:"GTV",system:"'+system+'",massKg:'+massKg+'}).plans[0]');
+ assert.equal(plan('gas',1.8).code,'PD-G0080-02-N02');assert.ok(plan('gas',3.3).reason);
+ assert.equal(plan('mechanical',5).qty,2);assert.ok(plan('mechanical',9).reason);
+});
+test('4 · kafelek, otwarcie 3D, montaż, zapis i cofnięcie',()=>{
+ const b=boot();b.click({act:'new'});b.choose('full');
+ b.run("selected=C().tree.id;selectionType='partition';view='plan'");
+ b.click({tool:'front'});b.drawerClick({instant:'pair'});
+ assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
+ assert.equal(b.run('C().reference'),undefined);
+ b.click({view:'iso'});assert.match(b.node('#views').innerHTML,/Otwórz fronty/);
+ b.click({act:'opening'});assert.equal(b.run('frontAngle'),1);
+ b.click({act:'opening'});assert.equal(b.run('frontAngle'),0);
+ b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/Puszka Ø35/);
+ assert.equal(boot(b.storage).run('frontGroups(C())[0].l.plans[1].kit.code'),'71B3550');
+ b.click({act:'undo'});assert.equal(b.run('C().reference'),'gtv18-v1');
+});
+test('4 · ruch zachowuje wymiary skrzydeł i obu części HF',()=>{
+ const b=boot();
+ for(const key of ['left','right','pair','wide','inset','fold','lift','parallel','over']){
+  const ok=b.run(`(()=>{const c=newCab(600,500,510),cfg=FrontUI.preset("${key}"),l=FrontUI.layout(cfg,frontContext(c,c.tree.id));
+   return l.panels.every(d=>[0,.5,1].every(t=>{
+    const v=movingFace(d,cfg,l,c,t),length=i=>Math.hypot(...v[i].map((x,j)=>x-v[0][j]));
+    return v.flat().every(Number.isFinite)&&Math.abs(length(1)-d.w)<1e-6&&Math.abs(length(3)-d.h)<1e-6&&Math.abs(length(4)-18)<1e-6;
+   }))})()`);
+  assert.ok(ok,key);
+ }
+});
+test('4 · edycja masy w zaawansowanych i ponowne otwarcie projektu',()=>{
+ const b=boot();b.click({act:'new'});b.choose('full');b.run("selected=C().tree.id;selectionType='partition';view='plan'");
+ b.click({tool:'front'});b.drawerClick({instant:'fold'});b.click({tool:'front'});
+ b.drawerClick({frontAdvanced:''});b.drawerChange('faceMass','5');b.drawerChange('handleG','100');b.drawerClick({frontApply:''});
+ assert.equal(boot(b.storage).run('frontGroups(C())[0].l.plans[0].lf'),720*5.1);
+});
