@@ -434,13 +434,13 @@ function changeField(b,field,value,min,max){b.listeners.get('change')({target:{d
 test('Kuchnia: dwa rzędy, osobne domyślne wymiary, prawdziwa wysokość i wspólny tył',()=>{
  const b=boot();kitchen(b);addRow(b);addRow(b,true);
  assert.equal(b.run('C().cabinetConfig.location'),'wall');assert.equal(b.run('C().d'),320);
- assert.deepEqual(JSON.parse(b.run('JSON.stringify(furnitureLayout(F()).items.map(a=>[a.row,a.x,a.y,a.z]))')),[['lower',0,0,100],['lower',600,0,100],['upper',0,190,1400]]);
+ assert.deepEqual(JSON.parse(b.run('JSON.stringify(furnitureLayout(F()).items.map(a=>[a.row,a.x,a.y,a.z]))')),[['lower',0,25,100],['lower',600,25,100],['upper',0,215,1400]]);
  assert.equal(b.run('furnitureWidth(F())'),1200);assert.equal(b.run('furnitureLayout(F()).height'),2120);
  changeField(b,'layout.upperHeight',1500,0,5000);changeField(b,'layout.upperOffset',300,0,10000);changeField(b,'cab.w',900,200,3000);
  assert.equal(b.run('furnitureLayout(F()).items[2].x'),300);assert.equal(b.run('furnitureLayout(F()).height'),2220);
  assert.equal(b.run('furnitureWidth(F())'),1200);
  b.click({view:'iso'});b.click({level:'room'});b.click({tool:'rotate'});b.click({view:'iso'});
- assert.deepEqual(JSON.parse(b.run('JSON.stringify(rotatePlan(F(),0,0))')),[510,0]);
+ assert.deepEqual(JSON.parse(b.run('JSON.stringify(rotatePlan(F(),0,0))')),[535,0]);
  assert.equal(boot(b.storage).run('F().layout.upperHeight'),1500);
 });
 test('Szczeliny frontów: tylko sąsiedzi w tym samym rzędzie',()=>{
@@ -471,4 +471,64 @@ test('Górna szafka: edycja wnętrza, powielenie, usuwanie i ostrzeżenie o koli
 test('Stary projekt bez layout pozostaje poprawny, niepoprawne parametry są odrzucane',()=>{
  const b=boot();assert.equal(b.run('validProject(project)'),true);assert.equal(b.run('F().layout'),undefined);assert.equal(b.run('furnitureWidth(F())'),1800);assert.equal(b.run('furnitureLayout(F()).height'),2100);
  assert.equal(b.run('F().layout={version:1,upperHeight:-1,upperOffset:0};validProject(project)'),false);
+});
+function pickExtra(b,type){b.click({tool:'addExtra'});b.choose(type)}
+test('Kuchnia demonstracyjna: prawdziwe wnęki, blat, cokół, blendy i fronty – bez fikcyjnych formatek',()=>{
+ const b=boot();b.click({act:'new'});b.choose('kitchenDemo');
+ assert.equal(b.run('level'),'furniture');assert.equal(b.run('validProject(project)'),true);
+ assert.equal(b.run('F().cabinets.length'),8);assert.equal(b.run('furnitureLayout(F()).width'),3100);
+ assert.equal(b.run('furnitureLayout(F()).worktops.length'),1);assert.equal(b.run('furnitureLayout(F()).worktops[0].w'),2450);
+ assert.equal(b.run('furnitureLayout(F()).worktops[0].z'),820);assert.equal(b.run('furnitureLayout(F()).plinths.length'),2);
+ assert.equal(b.run('furnitureLayout(F()).items.at(6).top'),2100);
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ assert.equal(b.run('parts().some(p=>p.name.includes("Zmywarka"))'),false);
+ assert.equal(b.run('parts().some(p=>p.name.includes("Blat"))'),false);
+ b.click({view:'iso'});b.click({level:'room'});b.click({tool:'rotate'});b.click({view:'iso'});
+});
+test('AGD jako niezależna wnęka między korpusami: geometria, szczeliny, cofanie i zapis',()=>{
+ const b=boot();kitchen(b);addRow(b);const id=b.run('F().cabinets[1].id');pickExtra(b,'dishwasher');
+ assert.equal(b.run('F().cabinets.length'),2);assert.equal(b.run('selectedExtra().type'),'dishwasher');assert.doesNotMatch(b.node('#properties').innerHTML,/Edytuj wnętrze/);
+ b.click({tool:'cabLeft'});assert.equal(b.run('slotEntries(F())[1].c.type'),'dishwasher');
+ assert.equal(b.run('drawerContext(F().cabinets[0],F().cabinets[0].tree.id).edge.r'),3);
+ assert.equal(b.run('furnitureLayout(F()).items.find(a=>a.c.id===F().cabinets[1].id).x'),1200);
+ assert.equal(b.run('furnitureLayout(F()).worktops[0].w'),1800);assert.equal(b.run('furnitureLayout(F()).plinths.length'),2);
+ changeField(b,'extra.w',450,100,3000);assert.equal(b.run('furnitureWidth(F())'),1650);assert.equal(b.run('furnitureLayout(F()).worktops[0].w'),1650);
+ let re=boot(b.storage);assert.equal(re.run('selectedExtra().w'),450);assert.equal(re.run('validProject(project)'),true);
+ b.click({act:'undo'});assert.equal(b.run('selectedExtra().w'),600);
+ b.click({tool:'delete'});assert.equal(b.run('F().cabinets.length'),2);assert.equal(b.run('furnitureWidth(F())'),1200);
+ b.click({act:'undo'});assert.equal(b.run('selectedExtra().type'),'dishwasher');
+});
+test('Wolna przestrzeń dzieli blat; świadome przykrycie łączy odcinki; zmiana poziomu ostrzega',()=>{
+ const b=boot();kitchen(b);addRow(b);pickExtra(b,'gap');b.click({tool:'cabLeft'});
+ assert.equal(b.run('furnitureLayout(F()).worktops.length'),2);b.click({act:'toggleCover'});
+ assert.equal(b.run('furnitureLayout(F()).worktops.length'),1);assert.equal(b.run('furnitureLayout(F()).worktops[0].w'),1500);
+ changeField(b,'extra.h',780,100,4000);assert.equal(b.run('furnitureLayout(F()).worktops.length'),2);assert.match(b.node('#panelHint').textContent,/Różne wysokości/);
+ b.click({act:'undo'});b.click({act:'toggleWorktop'});assert.equal(b.run('furnitureLayout(F()).worktops.length'),0);
+ b.click({act:'undo'});assert.equal(b.run('furnitureLayout(F()).worktops.length'),1);
+});
+test('Blenda dopasowuje się do sąsiada i ściany, nie zmienia szerokości korpusu; unieważnia za dużą resztę',()=>{
+ const b=boot();kitchen(b);addRow(b);b.click({tool:'addFiller'});assert.equal(b.run('selectedExtra().type'),'filler');
+ changeField(b,'layout.targetWidth',1320,100,20000);b.click({act:'fitFiller'});
+ assert.equal(b.run('selectedExtra().w'),120);assert.equal(b.run('furnitureWidth(F())'),1320);assert.equal(b.run('F().cabinets[1].w'),600);
+ assert.equal(b.run('furnitureLayout(F()).items.at(-1).top'),820);
+ changeField(b,'layout.targetWidth',2000,100,20000);b.click({act:'fitFiller'});assert.equal(b.run('selectedExtra().w'),120);
+ b.click({tool:'copy'});assert.equal(b.run('layoutConfig(F()).extras.length'),2);
+});
+test('Przeciąganie wnęki, przejście do korpusu i nowa szafka bez zgubienia kolejności',()=>{
+ const b=boot();kitchen(b);addRow(b);pickExtra(b,'washer');const id=b.run('selectedExtra().id');
+ const h=JSON.parse(b.run('JSON.stringify(hits.find(a=>a.type==="extra"))')),d=JSON.parse(b.run('JSON.stringify(hits.find(a=>a.i===0))'));
+ const x=h.x+h.w/2,y=h.y+h.h/2,dx=d.x+d.w/2-5;b.pointer('pointerdown',x,y);b.pointer('pointermove',dx,y);b.pointer('pointerup',dx,y);
+ assert.equal(b.run('slotEntries(F())[0].id'),id);assert.equal(b.run('selectedExtra().id'),id);
+ b.click({tool:'cabinet'});b.drawerClick({cabApply:'1'});assert.equal(b.run('level'),'cabinet');assert.equal(b.run('extraSelected'),null);b.click({level:'furniture'});
+ assert.equal(b.run('slotEntries(F())[0].id'),id);assert.equal(b.run('slotEntries(F())[1].id'),b.run('C().id'));
+ b.click({act:'editCabinet'});assert.equal(b.run('level'),'cabinet');
+});
+test('Walidacja układu: odrzuca zduplikowane identyfikatory, nieznane AGD i błędne wartości',()=>{
+ const b=boot();kitchen(b);pickExtra(b,'dishwasher');assert.equal(b.run('validProject(project)'),true);
+ assert.equal(b.run('selectedExtra().type="unknown";validProject(project)'),false);
+ assert.equal(b.run('selectedExtra().type="dishwasher";F().layout.order.push(F().layout.order[0]);validProject(project)'),false);
+ assert.equal(b.run('F().layout.order.pop();F().layout.overhang=-1;validProject(project)'),false);
+});
+test('Stary plik pozbawiony identyfikatorów korpusów zachowuje wszystkie elementy',()=>{
+ const b=boot();b.run('project.furniture[0].cabinets.forEach(c=>delete c.id);render()');assert.equal(b.run('furnitureLayout(F()).items.length'),3);assert.equal(b.run('new Set(F().cabinets.map(c=>c.id)).size'),3);
 });
