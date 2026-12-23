@@ -16,6 +16,14 @@ const CabinetUI=(()=>{
   function config(c){return c?.cabinetConfig?.version===1?normalize(c.cabinetConfig):null}
   function board(c,fallback){return config(c)?.board??fallback}
   // Dimensions are carcass outer dimensions, including back, excluding feet and fronts.
+  // The GTV sample is opt-in. Never infer it from dimensions or apply it to old files.
+  function sampleFit(c,cfg,t){
+    const n=c.tree;
+    return c.reference==='gtv18-v1'&&t===18&&cfg?.location==='counter'&&cfg.purpose==='general'&&
+      cfg.leg===100&&cfg.support==='legs'&&cfg.joinery==='screw'&&cfg.back==='overlay'&&
+      c.w>=200&&c.d>=200&&c.h>=200&&!c.filler&&n?.axis==='y'&&shelfSettings(n).kind==='adjustable'&&
+      [n,n.a,n.b].every(x=>x&&!x.front&&!x.frontConfig)&&[n.a,n.b].every(x=>!x.axis&&x.kind==='empty');
+  }
   function geometry(c,fallback){const cfg=config(c);if(!cfg)return null;const t=board(c,fallback),{w,h,d}=c,depth=d-(cfg.back==='overlay'?3:0),p=[],mat=colors[materials.indexOf(c.material)]||colors[0];
     const add=(name,x,y,z,w,d,h,kind='panel',color=mat,cut=null)=>{if(w>0&&d>0&&h>0)p.push({name,x,y,z,w,d,h,kind,color,cut})};
     const top=cfg.roof==='full'||cfg.roof==='rails'?t:0;
@@ -29,9 +37,10 @@ const CabinetUI=(()=>{
     if(cfg.back==='board')add('Plecy – płyta',t,d-t,t,w-2*t,t,h-t-top,'panel',mat,[w-2*t,h-t-top]);
     if(cfg.back==='partial'){const ph=cfg.purpose==='hob'?h-160:Math.min(116,h-4);add('Plecy częściowe (schemat)',2,d-3,2,w-4,3,ph,'hdf','#afc6b8',null)}
     if(['legs','plinth'].includes(cfg.support)){
-      const radius=16,side=Math.max(radius,t),front=Math.min(60,depth/3),count=Math.max(2,Math.ceil((w-2*side)/900)+1);
+      // GTV PDF 556: DAP77 plate 40 × 48. 44 mm is a layout choice, not a drilling datum.
+      const ref=sampleFit(c,cfg,t),halfX=ref?20:16,halfY=ref?24:16,side=ref?44:Math.max(halfX,t),front=Math.min(60,depth/3),count=Math.max(2,Math.ceil((w-2*side)/900)+1);
       const xs=Array.from({length:count},(_,i)=>side+i*(w-2*side)/(count-1));
-      for(const [i,x] of xs.entries())for(const [j,y] of [front,depth-front].entries()){add('Nóżka',x-radius,y-radius,-cfg.leg,32,32,cfg.leg,'support','#566761');p.at(-1).role='leg-'+(i===0?'left':i===xs.length-1?'right':'middle-'+i)+'-'+(j===0?'front':'rear')}
+      for(const [i,x] of xs.entries())for(const [j,y] of [front,depth-front].entries()){add('Nóżka',x-halfX,y-halfY,-cfg.leg,2*halfX,2*halfY,cfg.leg,'support','#566761');p.at(-1).role='leg-'+(i===0?'left':i===xs.length-1?'right':'middle-'+i)+'-'+(j===0?'front':'rear')}
       if(cfg.support==='plinth')add('Cokół',0,Math.max(0,front-20),-cfg.leg,w,t,cfg.leg-3,'panel',mat,[w,cfg.leg-3])
     }
     // Grey appliance envelopes are only placeholders, never cuts or parts.
@@ -49,12 +58,14 @@ const CabinetUI=(()=>{
   function shelfSettings(n){const s=n?.shelfConfig;return {version:1,kind:s?.version===1&&s.kind==='adjustable'?'adjustable':'fixed',front:s?.version===1&&Number.isFinite(s.front)?clamp(s.front,0,200):constructionPolicy.front,rear:constructionPolicy.rear}}
   function resolveConstruction(c,fallback){
     const t=board(c,fallback),cfg=config(c),policy=constructionPolicy,raw=geometry(c,fallback),warnings=[],interior=[],openings=[],connections=[],mounts=[],supportSites=[],blocked=[];
+    const reference=sampleFit(c,cfg,t);
     const issue=(id,message)=>{if(!warnings.some(w=>w.id===id&&w.message===message))warnings.push({id,message})};
     const shell=(raw||[]).map((p,i)=>({...p,id:c.id+'/shell/'+(p.name==='Nóżka'?p.role||'leg-'+i:({Dno:'bottom','Bok lewy':'left','Bok prawy':'right',Góra:'top','Pasek przedni':'front-rail','Pasek tylny':'rear-rail'}[p.name]||(p.name.startsWith('Plecy')?'back':p.name.startsWith('Pasek')?(p.name.includes('przedni')?'front-rail':'rear-rail'):'item-'+i)))}));
     const box=(id,name,x,y,z,w,d,h,cut,extra={})=>({...extra,id,name,x,y,z,w,d,h,cut,kind:'panel',color:colors[materials.indexOf(c.material)]||colors[0]});
     // Preserve the old shell and do not infer its assembly method.
     const expected=raw?shell.filter(p=>p.kind==='panel'&&p.name!=='Cokół'):[],rear=shell.find(p=>p.name.startsWith('Plecy'));
     const limit=rear?rear.y:raw?Math.min(c.d,...shell.filter(p=>p.name==='Bok lewy'||p.name==='Bok prawy').map(p=>p.d)):c.d-t;
+    if(c.reference==='gtv18-v1'&&!reference)issue('reference','Zmieniono konstrukcję wzorca. Sprawdź ponownie dobór okuć i podparcie.');
     if(!raw)issue('legacy','Starszy korpus: otwórz Ustawienia korpusu, aby wyznaczyć mocowania konstrukcji.');
     if(cfg?.back==='groove'||cfg?.back==='partial')issue('back','Plecy cofnięte lub częściowe: obróbka i mocowania wymagają osobnego potwierdzenia.');
     if(cfg?.location==='wall')issue('wall','Zawieszenie: pokazano strefy do doboru zawieszek, nie otwory ani kotwy. Wymaga właściwego systemu i oceny ściany oraz nośności.');
@@ -191,7 +202,7 @@ const CabinetUI=(()=>{
           if(!(hi>lo)){
             connections.push({id:h.id+'>'+p.id+'/depth',hostId:h.id,targetId:p.id,status:'missing',mountIds:[]});
             issue(p.id,'Brak wspólnej głębokości mocowania.');continue}
-          const point=[p.x+p.w/2,0,p.adjustable?p.z-policy.pinContact:p.z+p.h/2];
+          const point=[p.x+p.w/2,0,p.adjustable?p.z-(reference?7.5/2:policy.pinContact):p.z+p.h/2];
           if(p.adjustable&&!touches(h,p,i,sign,policy.sideClearance)){
             connections.push({id:h.id+'>'+p.id+'/support',hostId:h.id,targetId:p.id,status:'missing',mountIds:[]});
             issue(p.id,'Brak właściwego podparcia półki wyjmowanej.');continue}
@@ -218,7 +229,14 @@ const CabinetUI=(()=>{
           supportConflicts.push({siteId:site.id,mountId:m.id,hostId:site.hostId});
       }
     }
-    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,collisionReport:{blocked,supportConflicts,clashes,unresolved:connections.filter(c=>c.status!=='nominal').map(c=>c.id).concat(clashes.map(x=>x.id))},productionReady:false};
+    // GTV catalogue PL 2025, PDF 258, 274, 556. Quantities come from actual relations.
+    const kit=reference?[
+      ['confirmat','GTV WK-CF0750-01','Konfirmat 7 × 50 · imbus 4',274],
+      ['pin','GTV MR-ZSL011-01','Podpórka z nakładką · trzpień Ø5',258],
+      ['foot','GTV NM-DAP77-100','Nóżka DAP77 · 100 + 7 mm',556],
+      ['back','','Wkręt HDF 3 × 25 · do potwierdzenia',null]
+    ].map(([type,sku,label,page])=>({type,sku,label,page,count:(type==='foot'?supportSites:mounts).filter(m=>m.type===type).length})):null;
+    return {version:1,reference:!!reference,kit,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,collisionReport:{blocked,supportConflicts,clashes,unresolved:connections.filter(c=>c.status!=='nominal').map(c=>c.id).concat(clashes.map(x=>x.id))},productionReady:false};
   }
   // Derive two per-plate marking entries from each physical fastener. The
   // nominal diameter belongs to the fastener, never to a pilot/step drill.
@@ -263,6 +281,22 @@ const CabinetUI=(()=>{
     const step=(key,title,description,parts,add=true)=>{if(!parts.length&&key!=='square')return;const focus=parts.map(p=>p.id);if(add)assembled.push(...focus.filter(id=>!assembled.includes(id)));steps.push({key,title,description,focus,visible:add?[...assembled]:focus})};
     step('prepare','Przygotuj płyty','Porównaj oznaczenia i wymiary. Sprawdź sposób wiercenia dla wybranego łącznika.',sheets.map(s=>s.part),false);
     const overlay=back.filter(p=>p.name==='Plecy HDF 3 mm'),inside=back.filter(p=>!overlay.includes(p));
+    if(g.reference){
+      const bottom=shell.find(p=>p.id.endsWith('/bottom')),sides=shell.filter(p=>p.id.endsWith('/left')||p.id.endsWith('/right'));
+      const roof=shell.filter(p=>!sides.includes(p)&&p!==bottom);
+      const points=(parts,type)=>g.mounts.flatMap((m,i)=>m.type===type&&parts.some(p=>p.id===m.hostId)?['M'+String(i+1).padStart(2,'0')]:[]);
+      const marks=(parts,type)=>points(parts,type).join(', ');
+      const diag=Math.hypot(bottom.w,roof[0].z+roof[0].h).toFixed(1).replace('.',',');
+      step('test','Sprawdź na odpadzie','Zestaw dwie płyty 18 mm pod kątem prostym. Dobierz wiercenie do karty łącznika. Sprawdź połączenie, zagłębienie łba i osadzenie podpórki przed obróbką części.',[bottom,sides[0]],false);
+      step('pins','Oznacz wnętrze boków','Połóż boki lustrzanie. Zaznacz przód i dół. Sprawdź osie podpórek po wewnętrznej stronie: '+marks(sides,'pin')+'.',sides,false);
+      step('base','Połącz dno z bokami','Podeprzyj oba boki. Dno przykrywa ich dolne krawędzie. Sprawdź równość przodów. Konfirmaty od spodu: '+marks([bottom],'confirmat')+'.',[bottom,...sides]);
+      step('roof',roof.length===1?'Nałóż górę':'Nałóż oba paski',(roof.length===1?'Wyrównaj krawędzie z bokami.':'Jeden pasek z przodu, drugi z tyłu. Zostaw środek otwarty.')+' Konfirmaty od góry: '+marks(roof,'confirmat')+'.',roof);
+      step('square','Porównaj przekątne','Zmierz obie przekątne zewnętrzne. Każda powinna mieć około '+diag+' mm. Wyrównaj korpus przed zamocowaniem pleców.',[]);
+      step('back','Zamocuj plecy HDF','Połóż korpus przodem na zabezpieczonym podłożu. Wyśrodkuj HDF po 2 mm od krawędzi. Sprawdź przekątne ponownie. Punkty na obwodzie: '+points(overlay,'back').length+'.',overlay);
+      step('support','Przymierz nóżki','Sprawdź płytki na spodzie dna. Złote prostokąty to obrysy. Potwierdź nośność, wkręty i dostęp do konfirmatów przed montażem. Po ustawieniu wypoziomuj korpus.',support);
+      step('shelves','Włóż półkę','Osadź cztery podpórki. Sprawdź, czy półka opiera się na wszystkich i nie kołysze się. Cofnięcie od przodu: '+loose[0].y+' mm.',loose);
+      return steps;
+    }
     step('structure','Złóż konstrukcję','Złóż boki, dno i górę lub paski. Stałe podziały i plecy wewnętrzne dopasuj przed zamknięciem korpusu; sprawdź dostęp do łączników.',[...shell,...fixed,...inside]);
     step('square','Sprawdź przekątne',overlay.length?'Ustaw korpus bez przekoszenia, zanim zamocujesz plecy nakładane.':'Porównaj obie przekątne i wyrównaj korpus.',[],true);
     step('back','Zamocuj plecy nakładane','Sprawdź równe przekątne i punkty na tylnych krawędziach.',overlay);

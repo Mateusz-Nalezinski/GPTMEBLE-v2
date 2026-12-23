@@ -124,3 +124,9 @@ Dalszy etap dopiero po akceptacji: jeden przekrój funkcjonalny od początku do 
 - Dokładne wymiary części, wspólne obrysy i numeracja zgodna z wybranym korpusem. Eksport demonstracyjny używa tych samych wymiarów co tabela.
 - Dodatnia objętość przecięcia płyt, brak podpory lub znana niezgodność wyposażenia wymagają poprawy przed eksportem. Szkic pozostaje edytowalny. Strefy nóżek i zawieszek nadal wymagają doboru.
 - Weryfikacja obejmuje wybrane minima katalogowe i geometrię nominalną. Nie potwierdza SKU, wierceń, luzów roboczych ani ruchu okuć. Następny odbiór obejmuje fizyczną próbkę korpusu 18 mm z nakładanymi wieńcami, HDF i półką, po wyborze rzeczywistych mocowań.
+
+## Wzorce do próby montażowej
+- Nowy → Pełna góra albo Pod blat · dwa paski. Zapis zwykłego projektu z opcjonalnym oznaczeniem korpusu reference=gtv18-v1. Korpus 600 × 720 × 510 mm, t=18, szczelina projektu 3, HDF nakładane, luźna półka cofnięta 20, bez frontu i cokołu. Wysokość nie obejmuje nóżek. Wymiary są edytowalne.
+- Katalog GTV PL 2025, strony PDF 258 (MR-ZSL011-01, nakładka Ø7,5), 274 (WK-CF0750-01), 556 (NM-DAP77-100, płytka 40 × 48). Oś podpórki wynika z założenia styku z nakładką. Odległość środka płytki 44 mm od boku to wybór projektowy. Sprawdzić na próbce. Brak przypisania otworów do nóżek.
+- Warianty bazowe mają odpowiednio 6/7 formatek i 12/14 konfirmatów. Oba mają 22 nominalne wkręty HDF, cztery podpórki i cztery nóżki. Rozmieszczenie i ilości są przeliczane. Zmiana poza zakresem wycofuje zestaw, przejście do zwykłego projektu jest odwracalne.
+- Odbiór fizyczny pozostaje otwarty. Do potwierdzenia obróbka, wkręty pleców i nóżek, stateczność oraz nośność. Brak statusu produkcyjnego.

@@ -768,3 +768,35 @@ test('Zawias bliźniaczy dzieli tylko wspólną krawędź',()=>{
  assert.equal(b.run('equipmentProblems(C()).length'),0);
  b.run('C().tree.a.frontConfig.rows[0].side="left"');assert.equal(b.run('partsCSV()'),null);
 });
+
+for(const roof of ['full','rails'])test('Wzorzec GTV 18 mm · '+roof+' · części, punkty i montaż',()=>{
+ const b=boot();b.click({act:'new'});assert.match(b.node('#modalBody').innerHTML,/Pełna góra/);b.choose(roof);
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ assert.equal(g.reference,true);assert.equal(g.productionReady,false);
+ assert.equal(b.run('view'),'assembly');assert.equal(b.run('parts().length'),roof==='full'?6:7);
+ assert.deepEqual(g.interior[0].cut,[562,485]);assert.deepEqual(g.shell.find(p=>p.kind==='hdf').cut,[596,716]);
+ assert.deepEqual(g.kit.map(k=>k.count),[roof==='full'?12:14,4,4,22]);
+ assert.deepEqual(g.collisionReport.unresolved,[]);assert.deepEqual(g.collisionReport.supportConflicts,[]);
+ assert.deepEqual(g.supportSites.map(s=>s.point),[[44,60,0],[44,447,0],[556,60,0],[556,447,0]]);
+ assert.ok(g.supportSites.every(s=>s.region.join()==='40,48'&&s.drilling===null));
+ assert.ok(g.mounts.every(m=>m.drilling===null));
+ assert.ok(g.mounts.filter(m=>m.type==='pin').every(m=>m.local[2]===329.25));
+ const doc=b.node('#doc').innerHTML;
+ assert.match(doc,/937,2 mm/);assert.match(doc,/Spód dna/);assert.match(doc,/Tył korpusu/);
+ assert.equal((doc.match(/<figure class="assembly-card"/g)||[]).length,9);
+ assert.match(doc,/MR-ZSL011-01/);assert.match(doc,/NM-DAP77-100/);
+ b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/WK-CF0750-01/);
+ b.click({view:'iso'});b.click({view:'parts'});assert.ok(b.run('partsCSV()'));
+});
+test('Wzorzec zachowuje parametry po zmianie, przywróceniu i wyjściu',()=>{
+ const b=boot();b.click({act:'new'});b.choose('full');
+ b.run('commit(()=>{C().w=701;C().h=800;C().d=560})');
+ const other=boot(b.storage);assert.equal(other.run('C().reference'),'gtv18-v1');
+ assert.equal(other.run('CabinetUI.resolveConstruction(C(),18).interior[0].cut.join()'),'663,535');
+ other.run('commit(()=>{C().cabinetConfig.board=16})');
+ assert.equal(other.run('CabinetUI.resolveConstruction(C(),18).kit'),null);
+ assert.equal(other.run('partsCSV()'),null);
+ other.click({act:'undo'});assert.equal(other.run('CabinetUI.resolveConstruction(C(),18).reference'),true);
+ other.click({act:'leaveReference'});assert.equal(other.run('C().reference'),undefined);
+ other.click({act:'undo'});assert.equal(other.run('C().reference'),'gtv18-v1');
+});
