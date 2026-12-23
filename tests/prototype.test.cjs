@@ -536,3 +536,68 @@ test('Zmywarka wybrana z kreatora korpusu: bezpośrednie dodanie wnęki zamiast 
  const b=boot();kitchen(b);b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'dishwasher'});assert.match(b.node('#modalBody').innerHTML,/Dodaj miejsce na zmywarkę/);
  b.drawerClick({cabSpace:'1'});assert.equal(b.run('F().cabinets.length'),1);assert.equal(b.run('selectedExtra().type'),'dishwasher');assert.equal(b.run('level'),'furniture');assert.equal(b.node('#modal').hidden,true);
 });
+
+test('Konstrukcja: 18 mm, HDF nakładany, półka 562×485 i cztery podpórki, wspólne formatki',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ assert.deepEqual(g.interior[0].cut,[562,485]);assert.equal(g.interior[0].h,18);assert.equal(g.interior[0].y,20);assert.equal(g.interior[0].z,351);
+ assert.equal(g.mounts.filter(m=>m.type==='confirmat').length,14);assert.equal(g.mounts.filter(m=>m.type==='pin').length,4);assert.equal(g.mounts.filter(m=>m.type==='back').length,22);
+ assert.deepEqual(g.warnings,[]);assert.equal(g.productionReady,false);
+ assert.ok(g.mounts.every(m=>m.drilling===null));assert.ok(g.mounts.filter(m=>m.type==='pin').every(m=>m.point[2]===349));
+ assert.ok(g.mounts.filter(m=>m.type==='confirmat'&&m.hostId.endsWith('/bottom')).every(m=>m.axis[2]===1&&m.point[2]===0&&[9,591].includes(m.point[0])));
+ assert.ok(b.run('parts().some(p=>p.name.includes("Półka")&&p.w===562&&p.h===485)'));
+ assert.ok(b.run('hardware().some(r=>r[1].includes("Konfirmat")&&r[2]==="14 szt.")'));
+ b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/Punkty mocowań/);assert.match(b.node('#doc').innerHTML,/mount-diagrams/);
+ b.click({act:'toggleMounts'});assert.equal(b.run('view'),'iso');assert.equal(b.run('showMounts'),true);
+});
+test('Półka stała: wybór graficzny, cofnięcie i undo, zapis intencji bez współrzędnych',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+ const seg=JSON.parse(b.run('JSON.stringify(segments[0])'));b.pointer('pointerdown',seg.x+seg.w/2,seg.y);b.pointer('pointerup',seg.x+seg.w/2,seg.y);
+ b.click({tool:'shelfSettings'});assert.match(b.node('#modalBody').innerHTML,/Wyjmowana/);b.choose('fixed',[{name:'front',value:'30',type:'number'}]);
+ assert.equal(b.run('C().tree.shelfConfig.kind'),'fixed');assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).interior[0].w'),564);
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).interior[0].d'),475);assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).mounts.filter(m=>m.type==="pin").length'),0);
+ assert.equal(b.run('JSON.stringify(project).includes("mountIds")'),false);
+ b.click({act:'undo'});assert.equal(b.run('C().tree.shelfConfig.kind'),'adjustable');b.click({act:'redo'});
+ const re=boot(b.storage);assert.equal(re.run('C().tree.shelfConfig.front'),30);
+});
+test('Przegroda automatycznie usztywnia półkę; połączenia z oboma paskami są rzeczywiste',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});b.click({tool:'divider'});
+ assert.equal(b.run('C().tree.shelfConfig.kind'),'fixed');
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ const divider=g.interior.find(p=>p.axis==='x');assert.equal(divider.w,18);
+ assert.ok(g.connections.some(c=>c.targetId===divider.id&&c.hostId.endsWith('/front-rail')));
+ assert.ok(g.connections.some(c=>c.targetId===divider.id&&c.hostId.endsWith('/rear-rail')));
+ assert.ok(g.mounts.some(m=>m.targetId===divider.id&&m.hostId.endsWith('/front-rail')&&m.axis[2]===-1));
+ b.click({act:'undo'});assert.equal(b.run('C().tree.shelfConfig.kind'),'adjustable');
+});
+test('Po zmianie wymiaru punkty są deterministyczne, wewnątrz płyt, nie kupujemy mocowań dla innych grubości',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+ const key=b.run('CabinetUI.resolveConstruction(C(),18).interior[0].id');
+ b.listeners.get('change')({target:{dataset:{field:'cab.d'},type:'number',value:'600',min:'150',max:'1500'}});
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).interior[0].id'),key);
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).interior[0].d'),575);
+ assert.equal(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))===JSON.stringify(CabinetUI.resolveConstruction(C(),18))'),true);
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))')),parts=new Map([...g.shell,...g.interior].map(p=>[p.id,p]));
+ for(const m of g.mounts){const p=parts.get(m.hostId);assert.ok(p);assert.ok(m.local.every((v,i)=>v>=-1e-8&&v<=[p.w,p.d,p.h][i]+1e-8));assert.ok(parts.has(m.targetId))}
+ b.run('C().cabinetConfig.board=22');assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).mounts.length'),0);
+});
+test('Przeciwległe półki na wspólnej przegrodzie: brak fikcyjnych wkrętów w zablokowanym wejściu',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});
+ b.run('C().tree=split("x",split("y",leaf(),leaf()),split("y",leaf(),leaf()))');
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ const div=g.interior.find(p=>p.axis==='x');assert.ok(g.warnings.some(w=>w.message.includes('kolizja')||w.message.includes('punktu')));
+ assert.equal(g.mounts.filter(m=>m.hostId===div.id&&m.type==='confirmat').length,0);
+});
+test('Plecy i urządzenia: tylko nakładany pełny HDF ma punkty, nieznane obróbki pozostają jawne',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabKey:'purpose',cabValue:'sink'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).mounts.some(m=>m.type==="back")'),false);
+ assert.ok(b.run('CabinetUI.resolveConstruction(C(),18).warnings.some(w=>w.id==="appliance")'));
+ b.run('C().cabinetConfig=CabinetUI.defaults("wall")');assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).mounts.some(m=>m.type==="back")'),false);
+ assert.ok(b.run('CabinetUI.resolveConstruction(C(),18).warnings.some(w=>w.id==="wall")'));
+});
+test('Front wpuszczany zachowuje minimalną przestrzeń na płytę frontu przed półką',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+ b.run('C().tree.shelfConfig.front=0;C().tree.frontConfig=FrontUI.normalize({fit:"inset",type:"swing",rows:[{}]})');
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).interior[0].y'),20);
+ assert.equal(b.run('C().tree.shelfConfig.front'),0);
+});

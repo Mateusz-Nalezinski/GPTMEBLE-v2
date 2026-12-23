@@ -37,6 +37,120 @@ const CabinetUI=(()=>{
     if(cfg.purpose==='fridge')add('Lodówka',ax,8,t,aw,depth*.75,h-2*t,'appliance','#becac6');if(cfg.purpose==='hood')add('Okap',ax,10,t,aw,depth*.75,Math.min(110,h/3),'appliance','#9aacaa');
     return p;
   }
+  // Cabinet-local mm: X right, Y from front to back, Z up.
+  // Workshop positions only; fastener geometry is nominal, not a CNC program.
+  const constructionPolicy=Object.freeze({version:1,front:20,rear:2,sideClearance:1,longInset:50,shortInset:20,maxPitch:250,backPitch:150,pinInset:50,pinContact:2});
+  function partition(span,ratio,t){const offset=span*ratio,valid=Number.isFinite(offset)&&offset-t/2>=1&&span-offset-t/2>=1;return {offset,thickness:t,valid}}
+  function shelfSettings(n){const s=n?.shelfConfig;return {version:1,kind:s?.version===1&&s.kind==='adjustable'?'adjustable':'fixed',front:s?.version===1&&Number.isFinite(s.front)?clamp(s.front,0,200):constructionPolicy.front,rear:constructionPolicy.rear}}
+  function resolveConstruction(c,fallback){
+    const t=board(c,fallback),cfg=config(c),policy=constructionPolicy,raw=geometry(c,fallback),warnings=[],interior=[],openings=[],connections=[],mounts=[];
+    const issue=(id,message)=>{if(!warnings.some(w=>w.id===id&&w.message===message))warnings.push({id,message})};
+    const shell=(raw||[]).map((p,i)=>({...p,id:c.id+'/shell/'+(p.name==='Nóżka'?'leg-'+i:({Dno:'bottom','Bok lewy':'left','Bok prawy':'right',Góra:'top','Pasek przedni':'front-rail','Pasek tylny':'rear-rail'}[p.name]||(p.name.startsWith('Plecy')?'back':p.name.startsWith('Pasek')?(p.name.includes('przedni')?'front-rail':'rear-rail'):'item-'+i)))}));
+    const box=(id,name,x,y,z,w,d,h,cut,extra={})=>({...extra,id,name,x,y,z,w,d,h,cut,kind:'panel',color:colors[materials.indexOf(c.material)]||colors[0]});
+    // Preserve the old shell and do not infer its assembly method.
+    const expected=raw?shell.filter(p=>p.kind==='panel'&&p.name!=='Cokół'):[],rear=shell.find(p=>p.name.startsWith('Plecy'));
+    const limit=rear?rear.y:raw?Math.min(c.d,...shell.filter(p=>p.name==='Bok lewy'||p.name==='Bok prawy').map(p=>p.d)):c.d-t;
+    if(!raw)issue('legacy','Starszy korpus: otwórz Ustawienia korpusu, aby wyznaczyć mocowania konstrukcji.');
+    if(cfg?.back==='groove'||cfg?.back==='partial')issue('back','Plecy cofnięte lub częściowe: obróbka i mocowania wymagają osobnego potwierdzenia.');
+    if(cfg?.location==='wall')issue('wall','Zawieszenie na ścianie nie jest wyznaczone. Wymaga właściwego systemu i weryfikacji nośności.');
+    if(cfg&&!['general','open','cargo'].includes(cfg.purpose))issue('appliance','AGD/instalacje: przestrzeń i mocowania urządzenia nie są zweryfikowane.');
+    if(t!==18)issue('board','Profil mocowań dotyczy płyty 18 mm. Pozostałe grubości: tylko geometria.');
+    function walk(n,x,z,w,h,bounds,insetFront=false){
+      insetFront=insetFront||n.frontConfig?.fit==='inset'||n.front==='Wpuszczany';
+      if(!(w>0&&h>0)){issue(n.id,'Pole ma nieprawidłowy wymiar.');return}
+      openings.push({id:n.id,x,z,w,h});
+      if(!n.axis)return;
+      const isX=n.axis==='x',s=partition(isX?w:h,n.ratio,t);
+      if(!s.valid){issue(n.id,'Brak miejsca na płytę o zadanej grubości. Zmień podział.');return}
+      const id=c.id+'/interior/'+n.id,settings=shelfSettings(n),adjustable=!isX&&settings.kind==='adjustable',front=Math.max(isX?policy.front:settings.front,insetFront?t+2:0),y=front,depth=limit-y-(isX?policy.rear:settings.rear),side=adjustable?policy.sideClearance:0;
+      let p;
+      if(isX)p=box(id,'Przegroda',x+s.offset-t/2,y,z,t,depth,h,[h,depth],{nodeId:n.id,axis:'x',supports:[bounds.bottom,bounds.top]});
+      else p=box(id,adjustable?'Półka wyjmowana':'Półka stała',x+side,y,z+h-s.offset-t/2,w-2*side,depth,t,[w-2*side,depth],{nodeId:n.id,axis:'y',adjustable,supports:[bounds.left,bounds.right]});
+      if(p.w>0&&p.h>0&&p.d>0)interior.push(p);else issue(n.id,'Brak przestrzeni na półkę lub przegrodę przy wybranym cofnięciu.');
+      if(isX){walk(n.a,x,z,s.offset-t/2,h,{...bounds,right:id},insetFront);walk(n.b,x+s.offset+t/2,z,w-s.offset-t/2,h,{...bounds,left:id},insetFront)}
+      else{walk(n.a,x,z+h-s.offset+t/2,w,s.offset-t/2,{...bounds,bottom:id},insetFront);walk(n.b,x,z,w,h-s.offset-t/2,{...bounds,top:id},insetFront)}
+    }
+    const root=c.id+'/shell/';
+    walk(c.tree,t,t,c.w-2*t,c.h-2*t,{left:root+'left',right:root+'right',bottom:root+'bottom',top:root+'top'});
+    const panels=[...expected,...interior],byId=new Map(panels.map(p=>[p.id,p]));
+    // Bounds of nominal swept shaft. Exact drill geometry is intentionally absent.
+    function envelope(m){const r=m.diameter/2+.5,l=m.length??t;return m.point.map((v,i)=>[Math.min(v,v+m.axis[i]*l)-r,Math.max(v,v+m.axis[i]*l)+r])}
+    function collides(m){const a=envelope(m);if(mounts.some(q=>{const b=envelope(q);return a.every((r,i)=>r[0]<b[i][1]&&r[1]>b[i][0])}))return true;
+      // Do not pierce unrelated plates or enter through another board. Appliances
+      // remain unverified envelopes and are not treated as precision obstacles.
+      const shaft=m.point.map((v,i)=>{const end=v+m.axis[i]*(m.length??t),r=m.axis[i]?0:m.diameter/2+.5;return [Math.min(v,end)-r,Math.max(v,end)+r]});
+      const before=m.point.map((v,i)=>v-m.axis[i]*.5);
+      return panels.some(p=>{if(p.id===m.hostId||p.id===m.targetId)return false;const b=[p.x,p.y,p.z],e=[p.x+p.w,p.y+p.d,p.z+p.h];
+        return shaft.every((r,i)=>r[0]<e[i]-.01&&r[1]>b[i]+.01)||before.every((v,i)=>v>b[i]+.01&&v<e[i]-.01)});
+    }
+    function stations(lo,hi,inset,pitch){const length=hi-lo;if(length<2*inset+1)return [];const count=Math.max(2,Math.ceil((length-2*inset)/pitch)+1);return Array.from({length:count},(_,i)=>lo+inset+(length-2*inset)*i/(count-1))}
+    const actualOverlap=(p,q,axis)=>{const a=axis==='x'?'w':axis==='y'?'d':'h';return [Math.max(p[axis],q[axis]),Math.min(p[axis]+p[a],q[axis]+q[a])]};
+    const size=(p,i)=>p[['w','d','h'][i]],coords=p=>[p.x,p.y,p.z];
+    function touches(a,b,i,sign,gap=0){const u=coords(a),v=coords(b);return Math.abs((sign>0?u[i]+size(a,i)-v[i]:u[i]-v[i]-size(b,i)) + sign*gap)<.01}
+    function joint(host,target,i,sign,stationsAxis,center,lo,hi,type='confirmat',gap=0){
+      const id=host.id+'>'+target.id+'/'+i+'/'+sign,record={id,hostId:host.id,targetId:target.id,type,mountIds:[]};
+      connections.push(record);
+      if(t!==18){record.status='unsupported';return}
+      const isPin=type==='pin',isBack=type==='back',length=isPin?null:isBack?25:50,diameter=isPin?5:isBack?3:7,hostT=size(host,i);
+      if(host.adjustable||target.adjustable&&!isPin){issue(id,'Płyta wyjmowana nie może być podporą stałego połączenia. Zmień ją na stałą.');record.status='unresolved';return}
+      if(!isPin&&!touches(host,target,i,sign,gap)){issue(id,'Brak styku płyt w miejscu mocowania.');record.status='unresolved';return}
+      if(!isPin&&(length<=hostT||length-hostT>=size(target,i))){issue(id,'Łącznik nie mieści się w płytach.');record.status='unresolved';return}
+      const inset=isPin?policy.pinInset:hi-lo>=140?policy.longInset:policy.shortInset,n=isBack?policy.backPitch:isPin?1e6:policy.maxPitch;
+      const bases=stations(lo,hi,isBack?policy.shortInset:inset,n);
+      if(!bases.length){issue(id,'Za mało miejsca na bezpieczne rozmieszczenie punktów.');record.status='unresolved';return}
+      const a=coords(host),entry=isPin?(sign>0?a[i]+hostT:a[i]):(sign>0?a[i]:a[i]+hostT),axis=[0,0,0];axis[i]=isPin?-sign:sign;
+      const placed=[];
+      for(let index=0;index<bases.length;index++){
+        const point=[...center];point[i]=entry;
+        let found=null;
+        for(const shift of [0,32,-32,64,-64,96,-96]){
+          const v=bases[index]+shift;
+          if(v<lo+(isBack?policy.shortInset:inset)-.001||v>hi-(isBack?policy.shortInset:inset)+.001)continue;
+          if(placed.some(x=>Math.abs(x-v)<20))continue;
+          point[stationsAxis]=v;
+          const m={id:id+'/'+index,connectionId:id,hostId:host.id,targetId:target.id,type,point:[...point],axis:[...axis],diameter,length,source:'workshop@1',drilling:null,face:['X','Y','Z'][i]+(axis[i]>0?'-':'+'),local:point.map((v,k)=>v-a[k])};
+          // Point lies on the named plate's face, at the common contact.
+          if(point.some((q,k)=>k!==i&&(q<a[k]||q>a[k]+size(host,k))))continue;
+          if(!collides(m)){found=m;break}
+        }
+        if(found){mounts.push(found);record.mountIds.push(found.id);placed.push(found.point[stationsAxis])}else issue(id,'Możliwa kolizja łączników lub brak dostępnego punktu.');
+      }
+      record.status=record.mountIds.length===bases.length?'nominal':'unresolved';
+    }
+    // Shell: detect real contacts, not prescribed points for a nominal rectangle.
+    if(raw){
+      for(const side of expected.filter(p=>p.id===root+'left'||p.id===root+'right')){
+        for(const plate of expected.filter(p=>p!==side&&p.id!==root+'left'&&p.id!==root+'right'&&!p.name.startsWith('Plecy'))){
+          const zsign=touches(plate,side,2,1)?1:touches(plate,side,2,-1)?-1:0;
+          const [xl,xh]=actualOverlap(side,plate,'x'),[yl,yh]=actualOverlap(side,plate,'y'),[zl,zh]=actualOverlap(side,plate,'z');
+          if(zsign&&xh-xl>=t-.01&&yh>yl)joint(plate,side,2,zsign,1,[(xl+xh)/2,0,0],yl,yh);
+          else {const sign=touches(side,plate,0,1)?1:touches(side,plate,0,-1)?-1:0;
+            if(sign&&yh>yl&&zh>zl){const vertical=plate.h>plate.d; joint(side,plate,0,sign,vertical?2:1,[0,(yl+yh)/2,(zl+zh)/2],vertical?zl:yl,vertical?zh:yh)}}
+        }
+      }
+      // Full overlay HDF only. Screws enter from the rear and are centred on supporting rear edges.
+      if(cfg.back==='overlay'&&rear)for(const p of expected.filter(p=>Math.abs(p.y+p.d-rear.y)<.01)){
+        const [xl,xh]=actualOverlap(p,rear,'x'),[zl,zh]=actualOverlap(p,rear,'z');if(xh<=xl||zh<=zl)continue;
+        const vertical=p.h>p.w;
+        joint(rear,p,1,-1,vertical?2:0,[p.x+p.w/2,0,p.z+p.h/2],vertical?zl:xl,vertical?zh:xh,'back');
+      }
+    }
+    for(const p of interior){
+      for(let j=0;j<2;j++){
+        const i=p.axis==='y'?0:2,sign=j===0?1:-1,host=byId.get(p.supports[j]);
+        const hosts=host?[host]:p.supports[j]===root+'top'&&p.axis==='x'&&cfg?.roof==='rails'?expected.filter(q=>q.name.startsWith('Pasek')&&touches(q,p,2,-1)&&actualOverlap(q,p,'x')[1]>actualOverlap(q,p,'x')[0]):[];
+        if(!hosts.length){issue(p.id,'Brak rzeczywistej płyty podpierającej.');continue}
+        for(const h of hosts){
+          const [lo,hi]=actualOverlap(p,h,'y');
+          if(!(hi>lo)){issue(p.id,'Brak wspólnej głębokości mocowania.');continue}
+          const point=[p.x+p.w/2,0,p.adjustable?p.z-policy.pinContact:p.z+p.h/2];
+          if(p.adjustable&&!touches(h,p,i,sign,policy.sideClearance)){issue(p.id,'Brak właściwego podparcia półki wyjmowanej.');continue}
+          joint(h,p,i,sign,1,point,lo,hi,p.adjustable?'pin':'confirmat',p.adjustable?policy.sideClearance:0);
+        }
+      }
+    }
+    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,warnings,productionReady:false};
+  }
   function art(key){let shell='<path d="M16 20L37 10H92L71 20V75H16Z" fill="#dfc5a5"/><path d="M71 20L92 10V65L71 75Z" fill="#bba383"/><path d="M22 26H65V69H22Z" fill="#f0eee7"/><path d="M22 69L35 62H65V69Z" fill="#cbb393"/>';let mark='';
     if(key==='counter')mark='<path d="M12 17L37 5H96L71 17Z" fill="#7b8b83"/><path d="M23 75V84M64 75V84" stroke="#66756e" stroke-width="5"/>';
     if(key==='wall')mark='<path d="M7 8V86M7 27H16M7 56H16" stroke="#79a691" stroke-width="3"/>';
@@ -61,5 +175,5 @@ const CabinetUI=(()=>{
     el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.cabCancel!==undefined)return actions.cancel();if(x.cabSpace!==undefined&&cfg.purpose==='dishwasher'&&actions.addDishwasher)return actions.addDishwasher();if(x.cabApply!==undefined){if(valid())actions.apply(draft());return}if(x.cabMode!==undefined)advanced=x.cabMode==='1';if(x.cabRotate!==undefined)reverse=!reverse;if(x.cabExplode!==undefined)exploded=!exploded;const k=x.cabKey,v=x.cabValue;if(k==='location'&&Object.hasOwn(locations,v)){const b=cfg.board;cfg=defaults(v);cfg.board=b;[,w,h,d]=locations[v]}if(k==='purpose'&&purposes[cfg.location].some(p=>p[0]===v)){const b=cfg.board,l=cfg.leg;cfg=defaults(cfg.location,v);cfg.board=b;cfg.leg=l}if(['roof','back','support'].includes(k)&&options(cfg)[k].includes(v))cfg[k]=v;if(k==='board'&&[16,18,19,22,25].includes(+v))cfg.board=+v;if(k==='material'&&materials[+v])material=materials[+v];refresh()};
     el.onchange=null;el.oninput=e=>{const k=e.target.id?.replace('cab-',''),v=e.target.value===''?NaN:Number(e.target.value);if(k==='w')w=v;if(k==='h')h=v;if(k==='d')d=v;if(k==='leg')cfg.leg=v;const ok=valid();el.querySelector('#cabinetPreview').innerHTML=ok?preview(draft(),projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>';el.querySelector('[data-cab-apply]').disabled=!ok;el.querySelector('#cab-summary').innerHTML=`✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)&&ok?` · wysokość całkowita ${h+cfg.leg} mm`:''}`};refresh();
   }
-  return {mount,config,board,geometry,defaults,normalize,options,preview};
+  return {mount,config,board,geometry,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy};
 })();

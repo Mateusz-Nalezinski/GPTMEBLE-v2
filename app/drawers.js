@@ -86,9 +86,9 @@ const DrawerUI=(()=>{
   function cell(c,id,board,gap,neighbors={}){
     let result=null;
     function walk(n,x,y,w,h,ext,outer){
-      if(n.id===id){result={x,y,w,h,board,gap,ext,edge:{l:outer.l?(neighbors.left?gap/2:gap):gap/2,r:outer.r?(neighbors.right?gap/2:gap):gap/2,t:outer.t?gap:gap/2,b:outer.b?gap:gap/2}};return}
+      if(w<=0||h<=0)return;if(n.id===id){result={x,y,w,h,board,gap,ext,edge:{l:outer.l?(neighbors.left?gap/2:gap):gap/2,r:outer.r?(neighbors.right?gap/2:gap):gap/2,t:outer.t?gap:gap/2,b:outer.b?gap:gap/2}};return}
       if(!n.axis)return;
-      const span=n.axis==='x'?w:h,pp=Math.min(board,span*.05),cut=span*n.ratio;
+      const span=n.axis==='x'?w:h,division=CabinetUI.partition(span,n.ratio,board),pp=division.thickness,cut=division.offset;if(!division.valid)return;
       if(n.axis==='x'){walk(n.a,x,y,cut-pp/2,h,{...ext,r:pp/2},{...outer,r:false});walk(n.b,x+cut+pp/2,y,w-cut-pp/2,h,{...ext,l:pp/2},{...outer,l:false})}
       else {walk(n.a,x,y,w,cut-pp/2,{...ext,b:pp/2},{...outer,b:false});walk(n.b,x,y+cut+pp/2,w,h-cut-pp/2,{...ext,t:pp/2},{...outer,t:false})}
     }
