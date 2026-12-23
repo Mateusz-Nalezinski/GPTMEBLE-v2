@@ -223,7 +223,10 @@ const CabinetUI=(()=>{
     }
     // A support footprint is only a reservation: do not infer actual screw holes.
     const supportConflicts=[];
-    for(const site of supportSites){const i='XYZ'.indexOf(site.face[0]),axes=[0,1,2].filter(k=>k!==i);
+    for(const site of supportSites){
+      // A foot outline gives no screw positions. Keep its placement guide only.
+      if(site.type==='foot')continue;
+      const i='XYZ'.indexOf(site.face[0]),axes=[0,1,2].filter(k=>k!==i);
       for(const m of mounts){const a=envelope(m);
         if(site.point[i]>=a[i][0]&&site.point[i]<=a[i][1]&&axes.every((k,j)=>a[k][0]<site.point[k]+site.region[j]/2&&a[k][1]>site.point[k]-site.region[j]/2))
           supportConflicts.push({siteId:site.id,mountId:m.id,hostId:site.hostId});

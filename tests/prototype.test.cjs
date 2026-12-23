@@ -847,9 +847,25 @@ test('Stała półka i przegroda · wymiar osi od krawędzi płyty',()=>{
  const b=boot();b.click({act:'new'});b.choose('full');b.click({act:'leaveReference'});
  b.run('C().tree.shelfConfig.kind="fixed"');
  const lines=()=>b.run('simpleAssembly(CabinetUI.resolveConstruction(C(),18))');
- assert.doesNotMatch(lines(),/Dno · od spodu/);
+ assert.match(lines(),/Dno · od spodu.*konfirmaty po 3 szt/);
  assert.match(lines(),/Półka stała · <b>342 mm od dołu/);
  b.run('C().tree.axis="x";C().tree.ratio=0.25');
  assert.match(lines(),/Przegroda · <b>159 mm od lewej/);
  b.run('C().cabinetConfig.board=16');assert.equal(lines(),'');
+});
+
+test('Nóżka nad konfirmatem nie ukrywa mocowań dna ani nie wyświetla błędu',()=>{
+ const b=boot();b.click({act:'new'});b.choose('full');b.click({act:'leaveReference'});
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ const feet=g.supportSites.filter(s=>s.type==='foot');
+ assert.equal(feet.length,4);
+ assert.ok(feet.some(s=>g.mounts.some(m=>m.type==='confirmat'&&m.hostId===s.hostId&&
+   s.region.every((width,i)=>Math.abs(m.point[i]-s.point[i])<=width/2))));
+ assert.deepEqual(g.collisionReport.supportConflicts,[]);
+ assert.equal(g.mounts.filter(m=>m.type==='confirmat').length,12);
+ b.click({view:'assembly'});
+ const html=b.node('#doc').innerHTML;
+ assert.match(html,/Dno · od spodu.*konfirmaty po 3 szt/);
+ assert.doesNotMatch(html,/Pominięto mocowania|Możliwe nakładanie punktów|mount-alert/);
+ assert.ok(b.run('partsCSV()'));
 });
