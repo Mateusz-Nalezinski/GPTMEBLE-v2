@@ -253,6 +253,61 @@ function documentProblems(){
  }
  return errors;
 }
+// Nominal dimensions after edging. The cut shop must confirm its own allowances.
+function sampleCard(){
+ if(level!=='cabinet'||C()?.reference!=='gtv18-v1'||documentProblems().length)return null;
+ const c=C(),g=CabinetUI.resolveConstruction(c,project.board);
+ if(!g.reference||g.warnings.length||g.collisionReport.supportConflicts.length||
+    !['full','rails'].includes(c.cabinetConfig.roof)||!g.mounts.some(m=>m.type==='pin'))return null;
+ const sheets=CabinetUI.mountingPlan(g);
+ if(sheets.some(s=>!s.part.cut||s.part.cut.some(v=>!Number.isFinite(v)||v<=0)))return null;
+ const rows=sheets.map(({part:p,code})=>{
+   const [a,b]=p.cut,hdf=p.kind==='hdf',side=p.id.endsWith('/left')||p.id.endsWith('/right');
+   // Front is an A-length edge, including the vertical edges of both sides.
+   const band=!hdf&&!p.id.endsWith('/rear-rail');
+   return {code,name:p.name,a,b,material:hdf?'HDF':c.material,t:hdf?3:18,
+     grain:hdf?'—':side?'A · pion':'A · szerokość',band};
+ });
+ const total=rows.reduce((n,r)=>n+(r.band?r.a:0),0);
+ const points=sheets.flatMap(s=>s.faces.flatMap(f=>f.points.map(p=>[
+   s.code,p.code,f.label+' ('+f.face+')',p.role==='planning'?'Strefa płytki':mountLabels[p.type],
+   docMM(p.u),docMM(p.v),p.otherCode||'—',p.role==='planning'?'Brak otworów płytki':'Ø i głębokość do sprawdzenia'
+ ])));
+ return {rows,points,total,kit:g.kit,productionReady:false};
+}
+function sampleTable(card){
+ const head=['ID','Element','A × B [mm]','Materiał [mm]','Słoje','Obrzeże'];
+ const rows=card.rows.map(r=>[r.code,r.name,docMM(r.a)+' × '+docMM(r.b),r.material+' '+r.t,r.grain,r.band?'Przód · A':'—']);
+ return '<div class="trial-table"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+
+ '</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+
+ '</tbody></table></div>';
+}
+function sampleReview(card){
+ const c=C();
+ return '<section class="reference-guide trial"><h3>Karta kontroli · '+(c.cabinetConfig.roof==='full'?'Pełna góra':'Pod blat')+'</h3>'+
+ '<p>'+[c.w,c.h,c.d].map(docMM).join(' × ')+' mm bez nóżek · głębokość z HDF · po 1 szt. każdej części</p>'+
+ sampleTable(card)+'<p><b>'+docMM(card.total/1000)+' m obrzeża netto</b> · wariant minimalny na przednich krawędziach. Sprawdź widoczne boki, kolor i grubość taśmy. Wymiary po oklejeniu. Potwierdź z zakładem, kto odejmuje obrzeże.</p>'+
+ '<div class="trial-actions"><button class="primary" data-doc="trial">Karta kontroli CSV</button><button data-doc="points">Punkty kontrolne CSV</button><button data-doc="printTrial">Drukuj kartę</button></div>'+
+ '<details><summary>Kontrola na próbce</summary><p>'+card.kit.map(k=>k.count+' × '+esc(k.sku||k.label)).join(' · ')+'</p>'+
+ '<p>GTV · konfirmat 7 × 50, łeb Ø10. Podpórka MR-11 ma trzpień Ø5 długości 7,7 mm. To wymiary części. Sprawdź na odpadzie profil otworu i osadzenie podpórki. Przyłóż płytkę 40 × 48 mm i zmierz osie jej czterech otworów. Dobierz wkręty do dna i HDF. Sprawdź ich tor względem innych mocowań.</p>'+
+ '<p>Przekątna korpusu w widoku z przodu '+docMM(Math.round(Math.hypot(c.w,c.h)*10)/10)+' mm. Zmierz obie przed przykręceniem pleców.</p>'+
+ '<p>Przekątne ______ / ______ mm　 Luz półki L / P ______ / ______ mm</p>'+
+ '<p>□ Krawędzie i słoje　 □ Połączenia　 □ Plecy　 □ Nóżki　 □ Stateczność i zabezpieczenie</p>'+
+ '<p>Uwagi ______________________________________　 Data __________</p></details>'+
+ '<small>Próba · brak zatwierdzonych wierceń, mocowań i nośności. Nie używaj do zamówienia ani CNC.</small></section>';
+}
+function trialCSV(kind){
+ const card=sampleCard();
+ if(!card)return null;
+ const rows=kind==='points'?
+ [['Płyta','Punkt','Widok z zewnątrz','Rodzaj','U [mm] od lewej','V [mm] od dołu','Para','Weryfikacja'],...card.points]:
+ [['ID','Element','A gotowe [mm]','B gotowe [mm]','Szt.','Materiał','Grubość [mm]','Słoje','Przód A','Tył A','Początek B','Koniec B'],
+ ...card.rows.map(r=>[r.code,r.name,docMM(r.a),docMM(r.b),1,r.material,r.t,r.grain,r.band?'Propozycja':'—','—','—','—'])];
+ return rows.map((row,i)=>[...row,i?'PRÓBA · nie do produkcji':'Status'].map(x=>{
+   const s=String(x);
+   return '"'+(/^[\s]*[=+@-]/.test(s)?"'":'')+s.replaceAll('"','""')+'"';
+ }).join(';')).join('\r\n');
+}
 function partsCSV(){
  if(documentProblems().length)return null;
  const quote=x=>'"'+String(x).replaceAll('"','""')+'"';
@@ -353,6 +408,25 @@ function mountingDoc(){return activeCabs().map((c,i)=>{
 function renderDoc(){
  const problems=documentProblems(),shared=sharedParts();
  const summary=problems.length?'<div class="mount-status mount-alert" role="alert"><strong>Popraw projekt przed eksportem</strong><ul>'+problems.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
- let r=[...parts(),...shared],h=hardware(),area=r.reduce((a,b)=>a+b.w*b.h*b.n/1e6,0),edge=r.reduce((a,b)=>a+2*(b.w+b.h)*b.n/1000,0);let body='';if(view==='parts')body='<table><thead><tr><th>Element</th><th>Wymiary [mm]</th><th>Materiał</th><th>Ilość</th></tr></thead><tbody>'+r.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+docMM(p.w)+' × '+docMM(p.h)+'</td><td>'+esc(p.material)+'</td><td>'+p.n+'</td></tr>').join('')+'</tbody></table><button class="primary" data-doc="csv" '+(problems.length?'disabled':'')+'>Pobierz demonstracyjne CSV</button>';if(view==='hardware')body='<table><thead><tr><th>Element</th><th>Rodzina / system</th><th>Ilość</th></tr></thead><tbody>'+h.map(a=>'<tr>'+a.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(h.length?'':'<p>Dodaj front, szufladę lub drążek w edytorze.</p>');if(view==='assembly')body=mountingDoc()+(shared.length?'<h3>Elementy wspólne mebla</h3><p>Sprawdź oddzielnie mocowania i podparcie.</p>'+shared.map(p=>'<p>'+esc(p.name)+' · '+docMM(p.w)+' × '+docMM(p.h)+' mm</p>').join(''):'');if(view==='cost')body='<table><tr><td>Płyty ('+area.toFixed(2)+' m² × 70 zł)</td><td>'+(area*70).toFixed(2)+' zł</td></tr><tr><td>Obwód płyt, symulacja oklejania całości ('+edge.toFixed(1)+' mb × 8 zł)</td><td>'+(edge*8).toFixed(2)+' zł</td></tr><tr><td>Cięcie (przykładowo 4 zł/mb)</td><td>'+(edge*4).toFixed(2)+' zł</td></tr><tr><td>Okucia</td><td>Nie wyceniono</td></tr></table><div class="cost">'+(area*70+edge*12).toFixed(2)+' zł</div><p>Szacunkowo, bez okuć i robocizny. Stawki przykładowe.</p>';$('#doc').innerHTML='<article class="doc-inner"><h1>'+docTitles[view]+'</h1><p>'+esc(project.name)+' · '+t(labels[level])+' · '+activeCabs().length+' korpus(y)</p><div class="notice">Dane demonstracyjne. Nie używać do zamawiania materiałów, wiercenia ani produkcji. Plecy we frezie/częściowe i obróbka AGD wymagają osobnej weryfikacji; wymiary wspólnych części są poglądowe. Lista nie obejmuje skrzynek szuflad, wycięć ani kompletnego osprzętu.</div>'+summary+body+'</article>'}
-$('#doc').onclick=e=>{if(e.target.dataset.doc==='csv'){const csv=partsCSV();if(!csv)return notify('Najpierw popraw projekt.');let a=document.createElement('a');let u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download='formatki-DEMO.csv';a.click();URL.revokeObjectURL(u)}};
+ let r=[...parts(),...shared],h=hardware(),area=r.reduce((a,b)=>a+b.w*b.h*b.n/1e6,0),edge=r.reduce((a,b)=>a+2*(b.w+b.h)*b.n/1000,0);let body='';if(view==='parts')body='<table><thead><tr><th>Element</th><th>Wymiary [mm]</th><th>Materiał</th><th>Ilość</th></tr></thead><tbody>'+r.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+docMM(p.w)+' × '+docMM(p.h)+'</td><td>'+esc(p.material)+'</td><td>'+p.n+'</td></tr>').join('')+'</tbody></table><button class="primary" data-doc="csv" '+(problems.length?'disabled':'')+'>Pobierz demonstracyjne CSV</button>';if(view==='hardware')body='<table><thead><tr><th>Element</th><th>Rodzina / system</th><th>Ilość</th></tr></thead><tbody>'+h.map(a=>'<tr>'+a.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(h.length?'':'<p>Dodaj front, szufladę lub drążek w edytorze.</p>');if(view==='assembly'){
+ const card=sampleCard();
+ body=(card?sampleReview(card):'')+mountingDoc()+(shared.length?'<h3>Elementy wspólne mebla</h3><p>Sprawdź oddzielnie mocowania i podparcie.</p>'+shared.map(p=>'<p>'+esc(p.name)+' · '+docMM(p.w)+' × '+docMM(p.h)+' mm</p>').join(''):'');}if(view==='cost')body='<table><tr><td>Płyty ('+area.toFixed(2)+' m² × 70 zł)</td><td>'+(area*70).toFixed(2)+' zł</td></tr><tr><td>Obwód płyt, symulacja oklejania całości ('+edge.toFixed(1)+' mb × 8 zł)</td><td>'+(edge*8).toFixed(2)+' zł</td></tr><tr><td>Cięcie (przykładowo 4 zł/mb)</td><td>'+(edge*4).toFixed(2)+' zł</td></tr><tr><td>Okucia</td><td>Nie wyceniono</td></tr></table><div class="cost">'+(area*70+edge*12).toFixed(2)+' zł</div><p>Szacunkowo, bez okuć i robocizny. Stawki przykładowe.</p>';$('#doc').innerHTML='<article class="doc-inner"><h1>'+docTitles[view]+'</h1><p>'+esc(project.name)+' · '+t(labels[level])+' · '+activeCabs().length+' korpus(y)</p><div class="notice">Dane demonstracyjne. Nie używać do zamawiania materiałów, wiercenia ani produkcji. Plecy we frezie/częściowe i obróbka AGD wymagają osobnej weryfikacji; wymiary wspólnych części są poglądowe. Lista nie obejmuje skrzynek szuflad, wycięć ani kompletnego osprzętu.</div>'+summary+body+'</article>'}
+$('#doc').onclick=e=>{
+ const kind=e.target.dataset.doc;
+ if(kind==='printTrial'){
+   const details=$('#doc .trial details');
+   if(!details||!sampleCard())return;
+   const opened=details.open;
+   details.open=true;
+   document.body.classList.add('print-trial');
+   try{window.print()}finally{document.body.classList.remove('print-trial');details.open=opened}
+   return;
+ }
+ if(!['csv','trial','points'].includes(kind))return;
+ const csv=kind==='csv'?partsCSV():trialCSV(kind);
+ if(!csv)return notify('Najpierw popraw projekt.');
+ const a=document.createElement('a'),u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+ a.href=u;a.download=kind==='csv'?'formatki-DEMO.csv':(kind==='points'?'punkty':'karta')+'-'+C().cabinetConfig.roof+'-PROBA.csv';
+ a.click();URL.revokeObjectURL(u);
+};
 render();resize();

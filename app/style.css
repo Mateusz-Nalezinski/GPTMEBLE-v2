@@ -78,3 +78,16 @@
 .ref-kit{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:8px;margin:12px 0}
 .ref-kit div{padding:10px;border:1px solid #d5dfd9;background:white;border-radius:8px;font-size:13px}
 .ref-kit b,.ref-kit small{display:block;color:#235d50}.ref-kit small{margin-top:5px}
+
+.trial-table{overflow:auto}
+.trial-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.trial small{display:block;color:#71450c}
+@media print{
+ body.print-trial,body.print-trial :is(main,.workspace,#stage,#doc,.doc-inner,.trial,.trial-table,.trial details){
+   display:block!important;position:static!important;height:auto!important;max-height:none!important;
+   width:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:none!important
+ }
+ body.print-trial>:not(main),.print-trial main>:not(.workspace),.print-trial .workspace>:not(#stage),
+ .print-trial #stage>:not(#doc),.print-trial .doc-inner>:not(.trial),.print-trial .trial-actions{display:none!important}
+ .print-trial .trial :is(td,th,p,summary,small){font-size:10pt;padding:4px;color:#111;white-space:normal}
+}

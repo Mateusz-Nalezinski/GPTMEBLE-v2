@@ -130,3 +130,23 @@ Dalszy etap dopiero po akceptacji: jeden przekrój funkcjonalny od początku do 
 - Katalog GTV PL 2025, strony PDF 258 (MR-ZSL011-01, nakładka Ø7,5), 274 (WK-CF0750-01), 556 (NM-DAP77-100, płytka 40 × 48). Oś podpórki wynika z założenia styku z nakładką. Odległość środka płytki 44 mm od boku to wybór projektowy. Sprawdzić na próbce. Brak przypisania otworów do nóżek.
 - Warianty bazowe mają odpowiednio 6/7 formatek i 12/14 konfirmatów. Oba mają 22 nominalne wkręty HDF, cztery podpórki i cztery nóżki. Rozmieszczenie i ilości są przeliczane. Zmiana poza zakresem wycofuje zestaw, przejście do zwykłego projektu jest odwracalne.
 - Odbiór fizyczny pozostaje otwarty. Do potwierdzenia obróbka, wkręty pleców i nóżek, stateczność oraz nośność. Brak statusu produkcyjnego.
+
+## Karta kontroli wzorców 18 mm · 23.12.2026
+
+Wybierz Nowy → Pełna góra lub Pod blat → Korpus → Montaż. Karta i oba eksporty CSV dotyczą jednego zgodnego wzorca. Zmiana konstrukcji poza zakres, nierozwiązane kolizje lub problemy podparcia wycofują kartę. Wydruk służy do zanotowania wyników próby. Bez zmian JSON i bez automatycznego zatwierdzania obróbki.
+
+- Wymiary gotowe A × B po oklejeniu. Przyjęty kierunek dekoru biegnie wzdłuż A, na bokach pionowo, na elementach poziomych w poprzek korpusu. Sprawdź dekor z wykonawcą. W HDF nie przypisujemy kierunku. Wariant minimalny obejmuje po jednej przedniej krawędzi dna, obu boków, półki i góry albo przedniego paska. W bazie 600 + 2 × 684 + 562 + 600 = 3130 mm bez zapasu. Dodatkowe odsłonięte krawędzie, grubość i kolor taśmy oraz kompensacja zakładu wymagają uzgodnienia. Wycena nadal symuluje pełny obwód.
+- Dane kontrolne z tego samego modelu co rysunki. P oznacza formatkę, M łącznik, S strefę podparcia bez otworów. U/V rosną w prawo i w górę na widoku danej ściany od zewnątrz. Dwa wpisy z tym samym M opisują jeden łącznik. Podpórka ma wpis na boku. Dla wzorców odpowiednio 76 i 80 wpisów wraz ze strefami. Nie importować jako programu CNC.
+- Przed próbą potwierdź warianty okuć i wymiary na egzemplarzach. Osobno ustal przelot, pilot, pogłębienie, ograniczenie głębokości, grubość płytki i rzeczywiste wkręty do nóżek i HDF. Sprawdź przebicie i kolizje na rzeczywistych osiach. Zmierz przekątne, sprawdź luz wyjmowania półki i możliwość regulacji. Odbiór właściciela, nośność i próba fizyczna pozostają otwarte. Obowiązuje productionReady=false.
+
+### Reguły do sprawdzenia przy adaptacji szaf
+
+Wnioski z T. Wasiak, *Jak zrobić szafę na wymiar* (2022), strony drukowane. Poniższe przypadki są materiałem do przyszłych testów. Nie zmieniają konfiguracji obecnego korpusu.
+
+- Pomiar i obrys (s. 34–42, 275–276, 308). Rejestruj położenie pomiarów oraz stan wykończenia. Sprawdź pion, poziom, drogę montażu i dostęp do zaworów. Przyjmij ograniczenia dla obszaru zajętego przez element. W przykładzie głębokość 600 obejmuje dystans 7, HDF 3, korpus 570, luz 2 i front 18. W V2 wzorcowe 510 zawiera HDF, więc głębokość boku to 507.
+- Podziały i fronty (s. 118–120, 129). Przy n półkach podziel światło po odjęciu grubości półek przez n+1. Dla 984 i dwóch płyt 18 wynik to 316. Dla pola 2402 i czterech równych frontów z pięcioma luzami po 3 wynik to 596,75. Zaokrąglenie do 597 wymaga korekty luzów. Na wspólnej przegrodzie suma nałożeń i szczeliny ma dać grubość przegrody.
+- Oklejanie i rozpiska (s. 137–138, 155–160). Zachowaj orientację, krawędzie i stronę obróbki nawet dla identycznych wymiarów. Nie sortuj A i B po długości. Ustal sposób odliczania obrzeża tylko raz.
+- Szuflady (s. 147, 150, 166–169, 309). Dla przykładu z prowadnicami bocznymi 574 − 27 = 547 na zewnątrz skrzynki i 547 − 36 = 511 między bokami. W przykładzie TANDEM dwie szczeliny po 6,5 dają 13 (omyłka 11 na s. 147), a 580 − 25 − 3 daje 552 (omyłka 557 na s. 150). Wymagania potwierdź dla konkretnej prowadnicy.
+- Dostęp (s. 45–47, 228–239, 278). Sprawdź obrys wysuwu razem z uchwytem i wymaganym luzem w jednym osiągalnym prześwicie. W pokazanym układzie 1764 − 2 × 611 = 542. Przedział [9,533] mieści się w [0,542], a [25,549] już nie. Powtórz dla pantografu. Wymiary profili, zakładki i ruch zależą od systemu.
+
+Kontrola rysunków GTV 2025 (strony PDF 258, 274, 556). MR-11 z nakładką ma trzpień Ø5 o długości 7,7 i nakładkę Ø7,5. WK-CF0750-01 ma łeb Ø10 i imbus 4. DAP-77 ma cztery otwory w płytce 40 × 48. Na widoku płytki wymiar opisano symbolem Ø31. Nie przyjmować bez potwierdzenia kwadratowego rozstawu 31 × 31 ani nie wyznaczać współrzędnych ze skali ilustracji. Wymiary elementów nie określają parametrów wierteł.

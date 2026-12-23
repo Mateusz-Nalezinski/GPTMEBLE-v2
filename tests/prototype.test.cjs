@@ -800,3 +800,34 @@ test('Wzorzec zachowuje parametry po zmianie, przywróceniu i wyjściu',()=>{
  other.click({act:'leaveReference'});assert.equal(other.run('C().reference'),undefined);
  other.click({act:'undo'});assert.equal(other.run('C().reference'),'gtv18-v1');
 });
+
+for(const roof of ['full','rails'])test('Karta próbna • '+roof+' • wymiary gotowe i pary punktów',()=>{
+ const b=boot();b.click({act:'new'});b.choose(roof);
+ const card=JSON.parse(b.run('JSON.stringify(sampleCard())'));
+ assert.equal(card.productionReady,false);
+ assert.equal(card.rows.length,roof==='full'?6:7);
+ assert.equal(card.total,3130);
+ assert.equal(card.rows.filter(r=>r.band).length,5);
+ assert.ok(card.rows.filter(r=>!r.band).every(r=>r.t===3||r.name==='Pasek tylny'));
+ assert.deepEqual(card.rows.filter(r=>r.grain.includes('pion')).map(r=>[r.a,r.b]),[[684,507],[684,507]]);
+ assert.equal(card.points.length,roof==='full'?76:80);
+ assert.equal(card.points.filter(p=>p[1].startsWith('S')).length,4);
+ for(const [code,id,,,u,v,mate] of card.points){
+   assert.ok(u>=0&&v>=0);
+   if(mate!=='—'&&!card.points.find(p=>p[1]===id&&p[0]===mate&&p[6]===code))
+     assert.match(card.points.find(p=>p[1]===id)[3],/Podpórka/);
+ }
+ assert.match(b.node('#doc').innerHTML,/Drukuj kartę/);
+ assert.equal(b.run('trialCSV("points")').split('\r\n').length,card.points.length+1);
+ assert.match(b.run('trialCSV("trial")'),/"562";"485"/);
+ b.run('commit(()=>{C().w=700})');assert.equal(b.run('sampleCard().total'),3430);
+ b.click({act:'undo'});assert.equal(b.run('sampleCard().total'),3130);
+ b.click({act:'leaveReference'});assert.equal(b.run('trialCSV("trial")'),null);
+});
+test('Karta znika po zmianie grubości i nie miesza kilku korpusów',()=>{
+ const b=boot();b.click({act:'new'});b.choose('full');
+ b.run('commit(()=>{C().cabinetConfig.board=16})');
+ assert.equal(b.run('sampleCard()'),null);assert.doesNotMatch(b.node('#doc').innerHTML,/Drukuj kartę/);
+ b.click({act:'undo'});b.run("level='furniture'");
+ assert.equal(b.run('trialCSV("points")'),null);
+});
