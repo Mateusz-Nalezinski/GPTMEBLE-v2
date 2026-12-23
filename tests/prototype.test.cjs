@@ -601,3 +601,44 @@ test('Front wpuszczany zachowuje minimalną przestrzeń na płytę frontu przed 
  assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).interior[0].y'),20);
  assert.equal(b.run('C().tree.shelfConfig.front'),0);
 });
+
+test('Kołki: wybór zaawansowany, wspólne punkty obu płyt, BOM bez podwójnego liczenia, undo i zapis',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabMode:'1'});assert.match(b.node('#modalBody').innerHTML,/Niewidoczne/);
+ b.drawerClick({cabKey:'joinery',cabValue:'hidden'});b.drawerClick({cabApply:'1'});
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))')),ds=g.mounts.filter(m=>m.type==='dowel'),ps=new Map([...g.shell,...g.interior].map(p=>[p.id,p]));
+ assert.equal(ds.length,14);assert.equal(g.mounts.filter(m=>m.type==='confirmat').length,0);assert.equal(g.mounts.filter(m=>m.type==='back').length,22);
+ for(const m of ds){assert.equal(m.length,30);assert.equal(m.diameter,8);assert.equal(m.insertion.host+m.insertion.target,30);assert.equal(m.drilling,null);assert.deepEqual(m.point,m.mate.point);assert.notEqual(m.face,m.mate.face);const p=ps.get(m.mate.partId);assert.ok(m.mate.local.every((v,i)=>v>=-1e-8&&v<=[p.w,p.d,p.h][i]+1e-8))}
+ assert.ok(b.run('hardware().some(r=>r[1].includes("Kołek")&&r[2]==="14 szt.")'));assert.equal(b.run('JSON.stringify(project).includes("insertion")'),false);
+ b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/Kołek 8 × 30/);assert.match(b.node('#doc').innerHTML,/Złote strefy/);
+ b.click({act:'editConstruction'});b.drawerClick({cabMode:'1'});b.drawerClick({cabKey:'joinery',cabValue:'screw'});b.drawerClick({cabApply:'1'});assert.equal(b.run('C().cabinetConfig.joinery'),'screw');b.click({act:'undo'});assert.equal(b.run('C().cabinetConfig.joinery'),'hidden');assert.equal(boot(b.storage).run('C().cabinetConfig.joinery'),'hidden');
+});
+test('Kołki przeciwległych półek: przesunięcie stacji, brak przecięcia obwiedni, płyty bez zmian',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});
+ b.run('C().tree=split("x",split("y",leaf(),leaf()),split("y",leaf(),leaf()))');
+ const before=b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18).interior)');b.run('C().cabinetConfig.joinery="hidden"');
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))')),div=g.interior.find(p=>p.axis==='x');
+ const ds=g.mounts.filter(m=>m.type==='dowel'&&m.hostId===div.id);assert.equal(ds.length,6);
+ for(const a of ds)for(const d of ds)if(a.axis[0]!==d.axis[0])assert.ok(Math.abs(a.point[1]-d.point[1])>=9);
+ assert.equal(JSON.stringify(g.interior),before);assert.equal(g.warnings.length,0);
+});
+test('Nóżki: cztery strefy wąskiej szafki, podparcie boków, dodatkowa para po rozszerzeniu, stabilne identyfikatory',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});
+ let g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ assert.equal(g.supportSites.length,4);assert.deepEqual([...new Set(g.supportSites.map(m=>m.point[0]))],[18,582]);assert.deepEqual([...new Set(g.supportSites.map(m=>m.point[1]))],[60,447]);
+ assert.ok(g.supportSites.every(m=>m.face==='Z-'&&m.drilling===null&&m.status==='planning'));
+ const ids=g.supportSites.map(m=>m.id);b.run('C().w=1100');g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));
+ assert.equal(g.supportSites.length,6);assert.ok(ids.every(id=>g.supportSites.some(m=>m.id===id)));
+ assert.ok(g.supportSites.every(m=>g.shell.some(p=>p.id===m.targetId&&p.x+p.w/2===m.point[0]&&p.y+p.d/2===m.point[1])));
+ b.run('C().cabinetConfig={...CabinetUI.defaults("floor"),support:"floor"}');assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).supportSites.length'),0);
+});
+test('Szafka wisząca: dwie strefy na wewnętrznych bokach, bez fikcyjnego wiercenia i kotew',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabKey:'location',cabValue:'wall'});b.drawerClick({cabApply:'1'});
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));assert.equal(g.supportSites.length,2);
+ assert.deepEqual(g.supportSites.map(m=>m.face),['X+','X-']);assert.ok(g.supportSites.every(m=>m.type==='hanger'&&m.targetId===null&&m.drilling===null));assert.ok(g.warnings.some(w=>w.id==='wall'));
+ assert.equal(g.mounts.filter(m=>m.type==='hanger').length,0);b.click({view:'assembly'});assert.match(b.node('#doc').innerHTML,/2 miejsc podparcia/);
+});
+test('Plecy z płyty: styki rzeczywistych płyt, nie wkręty HDF; brak automatycznych wierceń',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabMode:'1'});b.drawerClick({cabKey:'back',cabValue:'board'});b.drawerClick({cabApply:'1'});
+ const g=JSON.parse(b.run('JSON.stringify(CabinetUI.resolveConstruction(C(),18))'));assert.equal(g.mounts.filter(m=>m.type==='back').length,0);
+ assert.ok(g.connections.some(m=>m.targetId.endsWith('/back')&&m.hostId.endsWith('/left')));assert.ok(g.connections.some(m=>m.targetId.endsWith('/back')&&m.hostId.endsWith('/bottom')));assert.ok(g.mounts.every(m=>m.drilling===null));
+});

@@ -9,10 +9,10 @@ const CabinetUI=(()=>{
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function defaults(location,purpose='general'){
     const special=['sink','fridge','hood','dishwasher'].includes(purpose);
-    return {version:1,location,purpose,back:special||purpose==='open'?'none':purpose==='oven'||purpose==='hob'?'partial':location==='wall'?'groove':'overlay',roof:purpose==='sink'?'vertical':purpose==='hob'?'lowered':['hood','dishwasher'].includes(purpose)||purpose==='oven'&&location==='counter'?'open':location==='counter'?'rails':'full',support:location==='wall'?'wall':['counter','built'].includes(location)?'plinth':'legs',leg:100,board:null};
+    return {version:1,location,purpose,back:special||purpose==='open'?'none':purpose==='oven'||purpose==='hob'?'partial':location==='wall'?'groove':'overlay',roof:purpose==='sink'?'vertical':purpose==='hob'?'lowered':['hood','dishwasher'].includes(purpose)||purpose==='oven'&&location==='counter'?'open':location==='counter'?'rails':'full',support:location==='wall'?'wall':['counter','built'].includes(location)?'plinth':'legs',leg:100,board:null,joinery:'screw'};
   }
   function options(c){const general=['general','cargo','open'].includes(c.purpose);return {roof:c.location==='counter'&&general?['rails','full']:[defaults(c.location,c.purpose).roof],back:general?(c.location==='wall'?['groove','board']:['overlay','groove','board','none']):[defaults(c.location,c.purpose).back],support:c.location==='wall'?['wall']:['counter','built'].includes(c.location)?['plinth','legs']:['legs','floor','plinth']}}
-  function normalize(raw={}){const loc=Object.hasOwn(locations,raw.location)?raw.location:'built',purpose=purposes[loc].some(([p])=>p===raw.purpose)?raw.purpose:'general',cfg=defaults(loc,purpose),allowed=options(cfg);for(const k of ['roof','back','support'])if(allowed[k].includes(raw[k]))cfg[k]=raw[k];if([16,18,19,22,25].includes(raw.board))cfg.board=raw.board;if(Number.isFinite(raw.leg))cfg.leg=clamp(raw.leg,50,300);return cfg}
+  function normalize(raw={}){const loc=Object.hasOwn(locations,raw.location)?raw.location:'built',purpose=purposes[loc].some(([p])=>p===raw.purpose)?raw.purpose:'general',cfg=defaults(loc,purpose),allowed=options(cfg);for(const k of ['roof','back','support'])if(allowed[k].includes(raw[k]))cfg[k]=raw[k];if([16,18,19,22,25].includes(raw.board))cfg.board=raw.board;if(Number.isFinite(raw.leg))cfg.leg=clamp(raw.leg,50,300);if(raw.joinery==='hidden')cfg.joinery='hidden';return cfg}
   function config(c){return c?.cabinetConfig?.version===1?normalize(c.cabinetConfig):null}
   function board(c,fallback){return config(c)?.board??fallback}
   // Dimensions are carcass outer dimensions, including back, excluding feet and fronts.
@@ -28,7 +28,12 @@ const CabinetUI=(()=>{
     if(cfg.back==='groove')add('Plecy HDF (frez do ustalenia)',t-3,d-23,t-3,w-2*t+6,3,h-2*t+6,'hdf','#afc6b8',null);
     if(cfg.back==='board')add('Plecy – płyta',t,d-t,t,w-2*t,t,h-t-top,'panel',mat,[w-2*t,h-t-top]);
     if(cfg.back==='partial'){const ph=cfg.purpose==='hob'?h-160:Math.min(116,h-4);add('Plecy częściowe (schemat)',2,d-3,2,w-4,3,ph,'hdf','#afc6b8',null)}
-    if(['legs','plinth'].includes(cfg.support)){const inset=Math.min(55,(w-32)/3,(depth-32)/3);for(const x of [inset,w-inset-32])for(const y of [inset,depth-inset-32])add('Nóżka',x,y,-cfg.leg,32,32,cfg.leg,'support','#566761');if(cfg.support==='plinth')add('Cokół',0,Math.max(0,inset-20),-cfg.leg,w,t,cfg.leg-3,'panel',mat,[w,cfg.leg-3])}
+    if(['legs','plinth'].includes(cfg.support)){
+      const radius=16,side=Math.max(radius,t),front=Math.min(60,depth/3),count=Math.max(2,Math.ceil((w-2*side)/900)+1);
+      const xs=Array.from({length:count},(_,i)=>side+i*(w-2*side)/(count-1));
+      for(const [i,x] of xs.entries())for(const [j,y] of [front,depth-front].entries()){add('Nóżka',x-radius,y-radius,-cfg.leg,32,32,cfg.leg,'support','#566761');p.at(-1).role='leg-'+(i===0?'left':i===xs.length-1?'right':'middle-'+i)+'-'+(j===0?'front':'rear')}
+      if(cfg.support==='plinth')add('Cokół',0,Math.max(0,front-20),-cfg.leg,w,t,cfg.leg-3,'panel',mat,[w,cfg.leg-3])
+    }
     // Grey appliance envelopes are only placeholders, never cuts or parts.
     const ax=t+Math.max(0,(w-2*t)*.08),aw=(w-2*t)*.84,ad=Math.min(depth*.6,depth-2*t);
     if(cfg.purpose==='sink'){const bowlH=Math.min(180,h*.32),z=h-bowlH,by=depth*.23,m=6,col='#b0c6c3';add('Dno komory zlewu',ax,by,z,aw,ad,m,'appliance',col);add('Komora zlewu – przód',ax,by,z+m,aw,m,bowlH-m,'appliance',col);add('Komora zlewu – tył',ax,by+ad-m,z+m,aw,m,bowlH-m,'appliance',col);for(const x of [ax,ax+aw-m])add('Komora zlewu – bok',x,by+m,z+m,m,ad-2*m,bowlH-m,'appliance',col);add('Odpływ',w/2-16,depth*.48,z-65,32,32,65,'appliance','#7e928c');add('Odpływ do tyłu',w/2-16,depth*.48,z-65,32,depth*.52,22,'appliance','#7e928c');add('Bateria',w/2-10,by+ad-18,h,20,20,105,'appliance','#a5b8b2');add('Wylewka',w/2-10,by+ad-78,h+85,20,80,20,'appliance','#a5b8b2')}
@@ -43,16 +48,16 @@ const CabinetUI=(()=>{
   function partition(span,ratio,t){const offset=span*ratio,valid=Number.isFinite(offset)&&offset-t/2>=1&&span-offset-t/2>=1;return {offset,thickness:t,valid}}
   function shelfSettings(n){const s=n?.shelfConfig;return {version:1,kind:s?.version===1&&s.kind==='adjustable'?'adjustable':'fixed',front:s?.version===1&&Number.isFinite(s.front)?clamp(s.front,0,200):constructionPolicy.front,rear:constructionPolicy.rear}}
   function resolveConstruction(c,fallback){
-    const t=board(c,fallback),cfg=config(c),policy=constructionPolicy,raw=geometry(c,fallback),warnings=[],interior=[],openings=[],connections=[],mounts=[];
+    const t=board(c,fallback),cfg=config(c),policy=constructionPolicy,raw=geometry(c,fallback),warnings=[],interior=[],openings=[],connections=[],mounts=[],supportSites=[];
     const issue=(id,message)=>{if(!warnings.some(w=>w.id===id&&w.message===message))warnings.push({id,message})};
-    const shell=(raw||[]).map((p,i)=>({...p,id:c.id+'/shell/'+(p.name==='Nóżka'?'leg-'+i:({Dno:'bottom','Bok lewy':'left','Bok prawy':'right',Góra:'top','Pasek przedni':'front-rail','Pasek tylny':'rear-rail'}[p.name]||(p.name.startsWith('Plecy')?'back':p.name.startsWith('Pasek')?(p.name.includes('przedni')?'front-rail':'rear-rail'):'item-'+i)))}));
+    const shell=(raw||[]).map((p,i)=>({...p,id:c.id+'/shell/'+(p.name==='Nóżka'?p.role||'leg-'+i:({Dno:'bottom','Bok lewy':'left','Bok prawy':'right',Góra:'top','Pasek przedni':'front-rail','Pasek tylny':'rear-rail'}[p.name]||(p.name.startsWith('Plecy')?'back':p.name.startsWith('Pasek')?(p.name.includes('przedni')?'front-rail':'rear-rail'):'item-'+i)))}));
     const box=(id,name,x,y,z,w,d,h,cut,extra={})=>({...extra,id,name,x,y,z,w,d,h,cut,kind:'panel',color:colors[materials.indexOf(c.material)]||colors[0]});
     // Preserve the old shell and do not infer its assembly method.
     const expected=raw?shell.filter(p=>p.kind==='panel'&&p.name!=='Cokół'):[],rear=shell.find(p=>p.name.startsWith('Plecy'));
     const limit=rear?rear.y:raw?Math.min(c.d,...shell.filter(p=>p.name==='Bok lewy'||p.name==='Bok prawy').map(p=>p.d)):c.d-t;
     if(!raw)issue('legacy','Starszy korpus: otwórz Ustawienia korpusu, aby wyznaczyć mocowania konstrukcji.');
     if(cfg?.back==='groove'||cfg?.back==='partial')issue('back','Plecy cofnięte lub częściowe: obróbka i mocowania wymagają osobnego potwierdzenia.');
-    if(cfg?.location==='wall')issue('wall','Zawieszenie na ścianie nie jest wyznaczone. Wymaga właściwego systemu i weryfikacji nośności.');
+    if(cfg?.location==='wall')issue('wall','Zawieszenie: pokazano strefy do doboru zawieszek, nie otwory ani kotwy. Wymaga właściwego systemu i oceny ściany oraz nośności.');
     if(cfg&&!['general','open','cargo'].includes(cfg.purpose))issue('appliance','AGD/instalacje: przestrzeń i mocowania urządzenia nie są zweryfikowane.');
     if(t!==18)issue('board','Profil mocowań dotyczy płyty 18 mm. Pozostałe grubości: tylko geometria.');
     function walk(n,x,z,w,h,bounds,insetFront=false){
@@ -74,31 +79,34 @@ const CabinetUI=(()=>{
     walk(c.tree,t,t,c.w-2*t,c.h-2*t,{left:root+'left',right:root+'right',bottom:root+'bottom',top:root+'top'});
     const panels=[...expected,...interior],byId=new Map(panels.map(p=>[p.id,p]));
     // Bounds of nominal swept shaft. Exact drill geometry is intentionally absent.
-    function envelope(m){const r=m.diameter/2+.5,l=m.length??t;return m.point.map((v,i)=>[Math.min(v,v+m.axis[i]*l)-r,Math.max(v,v+m.axis[i]*l)+r])}
+    function extent(m){const a=m.type==='dowel'?m.insertion.host:0,b=m.type==='dowel'?m.insertion.target:m.length??t;return [m.point.map((v,i)=>v-m.axis[i]*a),m.point.map((v,i)=>v+m.axis[i]*b)]}
+    function envelope(m){const r=m.diameter/2+.5,[a,b]=extent(m);return a.map((v,i)=>[Math.min(v,b[i])-r,Math.max(v,b[i])+r])}
     function collides(m){const a=envelope(m);if(mounts.some(q=>{const b=envelope(q);return a.every((r,i)=>r[0]<b[i][1]&&r[1]>b[i][0])}))return true;
       // Do not pierce unrelated plates or enter through another board. Appliances
       // remain unverified envelopes and are not treated as precision obstacles.
-      const shaft=m.point.map((v,i)=>{const end=v+m.axis[i]*(m.length??t),r=m.axis[i]?0:m.diameter/2+.5;return [Math.min(v,end)-r,Math.max(v,end)+r]});
+      const [start,end]=extent(m),shaft=start.map((v,i)=>{const r=m.axis[i]?0:m.diameter/2+.5;return [Math.min(v,end[i])-r,Math.max(v,end[i])+r]});
       const before=m.point.map((v,i)=>v-m.axis[i]*.5);
       return panels.some(p=>{if(p.id===m.hostId||p.id===m.targetId)return false;const b=[p.x,p.y,p.z],e=[p.x+p.w,p.y+p.d,p.z+p.h];
-        return shaft.every((r,i)=>r[0]<e[i]-.01&&r[1]>b[i]+.01)||before.every((v,i)=>v>b[i]+.01&&v<e[i]-.01)});
+        return shaft.every((r,i)=>r[0]<e[i]-.01&&r[1]>b[i]+.01)||m.type!=='dowel'&&before.every((v,i)=>v>b[i]+.01&&v<e[i]-.01)});
     }
     function stations(lo,hi,inset,pitch){const length=hi-lo;if(length<2*inset+1)return [];const count=Math.max(2,Math.ceil((length-2*inset)/pitch)+1);return Array.from({length:count},(_,i)=>lo+inset+(length-2*inset)*i/(count-1))}
     const actualOverlap=(p,q,axis)=>{const a=axis==='x'?'w':axis==='y'?'d':'h';return [Math.max(p[axis],q[axis]),Math.min(p[axis]+p[a],q[axis]+q[a])]};
     const size=(p,i)=>p[['w','d','h'][i]],coords=p=>[p.x,p.y,p.z];
     function touches(a,b,i,sign,gap=0){const u=coords(a),v=coords(b);return Math.abs((sign>0?u[i]+size(a,i)-v[i]:u[i]-v[i]-size(b,i)) + sign*gap)<.01}
     function joint(host,target,i,sign,stationsAxis,center,lo,hi,type='confirmat',gap=0){
+      if(type==='confirmat'&&cfg?.joinery==='hidden')type='dowel';
       const id=host.id+'>'+target.id+'/'+i+'/'+sign,record={id,hostId:host.id,targetId:target.id,type,mountIds:[]};
       connections.push(record);
       if(t!==18){record.status='unsupported';return}
-      const isPin=type==='pin',isBack=type==='back',length=isPin?null:isBack?25:50,diameter=isPin?5:isBack?3:7,hostT=size(host,i);
+      const isPin=type==='pin',isBack=type==='back',isDowel=type==='dowel',length=isPin?null:isBack?25:isDowel?30:50,diameter=isPin?5:isBack?3:isDowel?8:7,hostT=size(host,i);
       if(host.adjustable||target.adjustable&&!isPin){issue(id,'Płyta wyjmowana nie może być podporą stałego połączenia. Zmień ją na stałą.');record.status='unresolved';return}
       if(!isPin&&!touches(host,target,i,sign,gap)){issue(id,'Brak styku płyt w miejscu mocowania.');record.status='unresolved';return}
-      if(!isPin&&(length<=hostT||length-hostT>=size(target,i))){issue(id,'Łącznik nie mieści się w płytach.');record.status='unresolved';return}
+      if(isDowel&&(hostT<15||size(target,i)<21)){issue(id,'Za mało materiału na nominalne osadzenie kołka.');record.status='unresolved';return}
+      if(!isPin&&!isDowel&&(length<=hostT||length-hostT>=size(target,i))){issue(id,'Łącznik nie mieści się w płytach.');record.status='unresolved';return}
       const inset=isPin?policy.pinInset:hi-lo>=140?policy.longInset:policy.shortInset,n=isBack?policy.backPitch:isPin?1e6:policy.maxPitch;
       const bases=stations(lo,hi,isBack?policy.shortInset:inset,n);
       if(!bases.length){issue(id,'Za mało miejsca na bezpieczne rozmieszczenie punktów.');record.status='unresolved';return}
-      const a=coords(host),entry=isPin?(sign>0?a[i]+hostT:a[i]):(sign>0?a[i]:a[i]+hostT),axis=[0,0,0];axis[i]=isPin?-sign:sign;
+      const a=coords(host),entry=isPin||isDowel?(sign>0?a[i]+hostT:a[i]):(sign>0?a[i]:a[i]+hostT),axis=[0,0,0];axis[i]=isPin?-sign:sign;
       const placed=[];
       for(let index=0;index<bases.length;index++){
         const point=[...center];point[i]=entry;
@@ -108,7 +116,8 @@ const CabinetUI=(()=>{
           if(v<lo+(isBack?policy.shortInset:inset)-.001||v>hi-(isBack?policy.shortInset:inset)+.001)continue;
           if(placed.some(x=>Math.abs(x-v)<20))continue;
           point[stationsAxis]=v;
-          const m={id:id+'/'+index,connectionId:id,hostId:host.id,targetId:target.id,type,point:[...point],axis:[...axis],diameter,length,source:'workshop@1',drilling:null,face:['X','Y','Z'][i]+(axis[i]>0?'-':'+'),local:point.map((v,k)=>v-a[k])};
+          const m={id:id+'/'+index,connectionId:id,hostId:host.id,targetId:target.id,type,point:[...point],axis:[...axis],diameter,length,source:'workshop@1',drilling:null,face:['X','Y','Z'][i]+(isDowel?(sign>0?'+':'-'):(axis[i]>0?'-':'+')),local:point.map((v,k)=>v-a[k])};
+          if(isDowel){m.insertion={host:12,target:18,nominal:true};m.mate={partId:target.id,face:['X','Y','Z'][i]+(sign>0?'-':'+'),local:point.map((v,k)=>v-coords(target)[k]),point:[...point]};}
           // Point lies on the named plate's face, at the common contact.
           if(point.some((q,k)=>k!==i&&(q<a[k]||q>a[k]+size(host,k))))continue;
           if(!collides(m)){found=m;break}
@@ -116,6 +125,7 @@ const CabinetUI=(()=>{
         if(found){mounts.push(found);record.mountIds.push(found.id);placed.push(found.point[stationsAxis])}else issue(id,'Możliwa kolizja łączników lub brak dostępnego punktu.');
       }
       record.status=record.mountIds.length===bases.length?'nominal':'unresolved';
+      if(placed.slice().sort((a,b)=>a-b).some((v,i,a)=>i&&v-a[i-1]>n+.001)){issue(id,'Po ominięciu kolizji rozstaw punktów przekracza założenie warsztatowe.');record.status='unresolved';}
     }
     // Shell: detect real contacts, not prescribed points for a nominal rectangle.
     if(raw){
@@ -126,6 +136,19 @@ const CabinetUI=(()=>{
           if(zsign&&xh-xl>=t-.01&&yh>yl)joint(plate,side,2,zsign,1,[(xl+xh)/2,0,0],yl,yh);
           else {const sign=touches(side,plate,0,1)?1:touches(side,plate,0,-1)?-1:0;
             if(sign&&yh>yl&&zh>zl){const vertical=plate.h>plate.d; joint(side,plate,0,sign,vertical?2:1,[0,(yl+yh)/2,(zl+zh)/2],vertical?zl:yl,vertical?zh:yh)}}
+        }
+      }
+      // A board back touches the side faces and the upper/lower panels; use
+      // the same joint machinery for these real contacts, not HDF screws.
+      if(cfg.back==='board'&&rear){
+        for(const p of expected.filter(p=>p!==rear)){
+          if(p.id===root+'left'||p.id===root+'right'){
+            const sign=p.id===root+'left'?1:-1,[lo,hi]=actualOverlap(p,rear,'z'),[yl,yh]=actualOverlap(p,rear,'y');
+            if(hi>lo&&yh>yl&&touches(p,rear,0,sign))joint(p,rear,0,sign,2,[0,(yl+yh)/2,0],lo,hi);
+          }else{
+            const sign=touches(p,rear,2,1)?1:touches(p,rear,2,-1)?-1:0,[xl,xh]=actualOverlap(p,rear,'x'),[yl,yh]=actualOverlap(p,rear,'y');
+            if(sign&&xh>xl&&yh>yl)joint(p,rear,2,sign,0,[0,(yl+yh)/2,0],xl,xh);
+          }
         }
       }
       // Full overlay HDF only. Screws enter from the rear and are centred on supporting rear edges.
@@ -149,9 +172,21 @@ const CabinetUI=(()=>{
         }
       }
     }
-    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,warnings,productionReady:false};
+    // Positioning only: no fictitious hole patterns, screw lengths or wall rail.
+    const bottom=byId.get(root+'bottom');
+    if(bottom)for(const leg of shell.filter(p=>p.kind==='support')){const point=[leg.x+leg.w/2,leg.y+leg.d/2,bottom.z];supportSites.push({id:leg.id+'/site',hostId:bottom.id,targetId:leg.id,type:'foot',point,local:point.map((v,i)=>v-coords(bottom)[i]),face:'Z-',axis:[0,0,1],region:[leg.w,leg.d],status:'planning',drilling:null})}
+    if(cfg?.location==='wall'){
+      for(const side of expected.filter(p=>p.id===root+'left'||p.id===root+'right')){
+        const sign=side.id.endsWith('/left')?1:-1,backY=Math.min(side.y+side.d,limit),u=Math.min(60,backY-side.y),v=Math.min(60,side.h);
+        if(u<=0||v<=0)continue;
+        const point=[sign>0?side.x+side.w:side.x,backY-u/2,side.z+side.h-v/2];
+        supportSites.push({id:side.id+'/hanger-site',hostId:side.id,targetId:null,type:'hanger',point,local:point.map((x,i)=>x-coords(side)[i]),face:sign>0?'X+':'X-',axis:[-sign,0,0],region:[u,v],status:'planning',drilling:null});
+      }
+    }
+    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,productionReady:false};
   }
   function art(key){let shell='<path d="M16 20L37 10H92L71 20V75H16Z" fill="#dfc5a5"/><path d="M71 20L92 10V65L71 75Z" fill="#bba383"/><path d="M22 26H65V69H22Z" fill="#f0eee7"/><path d="M22 69L35 62H65V69Z" fill="#cbb393"/>';let mark='';
+    if(key==='screw'||key==='hidden'){return '<svg class="drawer-art" viewBox="0 0 108 88" aria-hidden="true"><rect x="14" y="12" width="80" height="18" rx="1" fill="#e1ceb2" stroke="#9e845e"/><rect x="44" y="30" width="20" height="46" fill="#e1ceb2" stroke="#9e845e"/>'+(key==='screw'?'<path d="M54 12V55" stroke="#596b75" stroke-width="5"/><path d="M48 13H60" stroke="#596b75" stroke-width="4"/>':'<rect x="50" y="18" width="8" height="30" rx="3" fill="#b18c52" stroke="#946c32"/>')+'</svg>'}
     if(key==='counter')mark='<path d="M12 17L37 5H96L71 17Z" fill="#7b8b83"/><path d="M23 75V84M64 75V84" stroke="#66756e" stroke-width="5"/>';
     if(key==='wall')mark='<path d="M7 8V86M7 27H16M7 56H16" stroke="#79a691" stroke-width="3"/>';
     if(key==='floor')mark='<path d="M23 75V84M64 75V84" stroke="#66756e" stroke-width="5"/>';if(key==='built')mark='<path d="M8 3H96V85H8Z" fill="none" stroke="#6e9a85" stroke-dasharray="3 3"/>';if(key==='fridge')mark='<path d="M8 3H96V85H8Z" fill="none" stroke="#6e9a85" stroke-dasharray="3 3"/><rect x="22" y="26" width="43" height="43" rx="2" fill="#bccac5"/><path d="M22 47H65M59 31V43M59 52V63" stroke="#61796d"/>';
@@ -171,8 +206,8 @@ const CabinetUI=(()=>{
     const cards=(id,choices,value,graphic=true)=>`<div class="drawer-cards cabinet-cards" id="${id}">${choices.map(([v,n])=>`<button type="button" class="drawer-card" data-cab-key="${id}" data-cab-value="${v}" aria-pressed="${v===value}">${graphic?art(v):''}<span>${esc(n)}</span></button>`).join('')}</div>`;
     const field=(id,n,v,min,max)=>`<label class="field">${n}<input type="number" id="cab-${id}" min="${min}" max="${max}" value="${Number.isFinite(v)?v:''}"></label>`;
     const fields=()=>`<div class="cabinet-dim">${field('w','Szer. [mm]',w,200,3000)}${field('h','Wys. [mm]',h,200,4000)}${field('d','Głęb. [mm]',d,150,1500)}</div>`;
-    function refresh(){const c=draft(),o=options(cfg),ok=valid(),t=cfg.board??projectBoard;el.innerHTML=`<div class="drawer-layout cabinet-layout"><div class="drawer-controls"><div class="drawer-brand">${['Prosty','Zaawansowany'].map((n,i)=>`<button data-cab-mode="${i}" aria-pressed="${advanced===!!i}">${n}</button>`).join('')}</div><div class="drawer-label">Gdzie będzie mebel?</div>${cards('location',Object.entries(locations).map(([v,n])=>[v,n[0]]),cfg.location)}${purposes[cfg.location].length>1?`<div class="drawer-label">Przeznaczenie</div>${cards('purpose',purposes[cfg.location],cfg.purpose)}`:''}${cfg.purpose==='dishwasher'?'<div class="drawer-warning">Zmywarka zajmuje miejsce między szafkami. Nie dodawaj korpusu. W widoku Mebel wybierz AGD / wnęka.</div>'+(actions.addDishwasher?'<button type="button" class="primary" data-cab-space="1">Dodaj miejsce na zmywarkę</button>':''):''}<div class="drawer-label">Wymiary korpusu</div>${fields()}<div class="drawer-note">Z plecami, bez frontu i nóżek.</div>${cfg.location==='floor'?`<div class="drawer-label">Jak ma stać?</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${advanced?`<div class="drawer-tech"><div class="drawer-label">Grubość płyty</div>${cards('board',[16,18,19,22,25].map(v=>[String(v),v+' mm']),String(t),false)}<div class="drawer-label">Materiał</div>${cards('material',materials.map((v,i)=>[String(i),v]),String(materials.indexOf(material)),false)}${o.roof.length>1?`<div class="drawer-label">Góra</div>${cards('roof',o.roof.map(v=>[v,label[v]]),cfg.roof)}`:''}${o.back.length>1?`<div class="drawer-label">Plecy</div>${cards('back',o.back.map(v=>[v,label[v]]),cfg.back)}`:''}${cfg.location!=='floor'&&o.support.length>1?`<div class="drawer-label">Podparcie</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${['legs','plinth'].includes(cfg.support)?field('leg','Wys. nóżek [mm]',cfg.leg,50,300):''}<div class="drawer-note">Wieńce nakładane; połączenia i nośność do weryfikacji.</div></div>`:''}</div><div class="drawer-preview"><div class="drawer-preview-head"><div><strong>Podgląd korpusu</strong><small>${esc(locations[cfg.location][0])} · ${esc(purposes[cfg.location].find(p=>p[0]===cfg.purpose)[1])}</small></div></div><div class="drawer-paper"><svg id="cabinetPreview" viewBox="0 0 360 320" width="100%" aria-label="Schemat przestrzenny korpusu">${ok?preview(c,projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>'}</svg></div><div class="drawer-brand"><button data-cab-rotate="1" aria-pressed="${reverse}">Obróć</button><button data-cab-explode="1" aria-pressed="${exploded}">Rozłóż</button></div><div class="drawer-summary" id="cab-summary">✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)?` · wysokość całkowita ${Number.isFinite(h)?h+cfg.leg:'–'} mm`:''}</div>${cfg.location==='wall'?'<div class="drawer-note">Dobór zawieszek wymaga nośności i rodzaju ściany.</div>':''}${!['general','cargo','open','dishwasher'].includes(cfg.purpose)?'<div class="drawer-warning">Urządzenie to schemat; potrzebne wymiary, wentylacja, mocowania i wymagania producenta. Nie generujemy wycięć.</div>':''}${cfg.purpose==='sink'?'<div class="drawer-note">Miejsce na komorę, syfon i instalacje. Brak pełnych pleców, pionowe paski; fronty i szuflady osobno.</div>':''}${cfg.purpose==='cargo'?'<div class="drawer-note">Dostępna przestrzeń i system cargo wymagają doboru okuć.</div>':''}${existing?'<div class="drawer-note">Dotychczasowe wyposażenie pozostaje. Kolizje wymagają sprawdzenia.</div>':''}</div></div><div class="drawer-footer"><span>Dane demonstracyjne</span><div class="actions"><button data-cab-cancel="1">Anuluj</button><button class="primary" data-cab-apply="1" ${ok?'':'disabled'}>${existing?'Zapisz zmiany':'Dodaj korpus'}</button></div></div>`;}
-    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.cabCancel!==undefined)return actions.cancel();if(x.cabSpace!==undefined&&cfg.purpose==='dishwasher'&&actions.addDishwasher)return actions.addDishwasher();if(x.cabApply!==undefined){if(valid())actions.apply(draft());return}if(x.cabMode!==undefined)advanced=x.cabMode==='1';if(x.cabRotate!==undefined)reverse=!reverse;if(x.cabExplode!==undefined)exploded=!exploded;const k=x.cabKey,v=x.cabValue;if(k==='location'&&Object.hasOwn(locations,v)){const b=cfg.board;cfg=defaults(v);cfg.board=b;[,w,h,d]=locations[v]}if(k==='purpose'&&purposes[cfg.location].some(p=>p[0]===v)){const b=cfg.board,l=cfg.leg;cfg=defaults(cfg.location,v);cfg.board=b;cfg.leg=l}if(['roof','back','support'].includes(k)&&options(cfg)[k].includes(v))cfg[k]=v;if(k==='board'&&[16,18,19,22,25].includes(+v))cfg.board=+v;if(k==='material'&&materials[+v])material=materials[+v];refresh()};
+    function refresh(){const c=draft(),o=options(cfg),ok=valid(),t=cfg.board??projectBoard;el.innerHTML=`<div class="drawer-layout cabinet-layout"><div class="drawer-controls"><div class="drawer-brand">${['Prosty','Zaawansowany'].map((n,i)=>`<button data-cab-mode="${i}" aria-pressed="${advanced===!!i}">${n}</button>`).join('')}</div><div class="drawer-label">Gdzie będzie mebel?</div>${cards('location',Object.entries(locations).map(([v,n])=>[v,n[0]]),cfg.location)}${purposes[cfg.location].length>1?`<div class="drawer-label">Przeznaczenie</div>${cards('purpose',purposes[cfg.location],cfg.purpose)}`:''}${cfg.purpose==='dishwasher'?'<div class="drawer-warning">Zmywarka zajmuje miejsce między szafkami. Nie dodawaj korpusu. W widoku Mebel wybierz AGD / wnęka.</div>'+(actions.addDishwasher?'<button type="button" class="primary" data-cab-space="1">Dodaj miejsce na zmywarkę</button>':''):''}<div class="drawer-label">Wymiary korpusu</div>${fields()}<div class="drawer-note">Z plecami, bez frontu i nóżek.</div>${cfg.location==='floor'?`<div class="drawer-label">Jak ma stać?</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${advanced?`<div class="drawer-tech"><div class="drawer-label">Grubość płyty</div>${cards('board',[16,18,19,22,25].map(v=>[String(v),v+' mm']),String(t),false)}<div class="drawer-label">Połączenia</div>${cards('joinery',[['screw','Skręcane'],['hidden','Niewidoczne (klejone)']],cfg.joinery)}${cfg.joinery==='hidden'?'<div class="drawer-note">Kołki Ø8 × 30 – połączenie klejone, bez potwierdzonych wierceń.</div>':''}<div class="drawer-label">Materiał</div>${cards('material',materials.map((v,i)=>[String(i),v]),String(materials.indexOf(material)),false)}${o.roof.length>1?`<div class="drawer-label">Góra</div>${cards('roof',o.roof.map(v=>[v,label[v]]),cfg.roof)}`:''}${o.back.length>1?`<div class="drawer-label">Plecy</div>${cards('back',o.back.map(v=>[v,label[v]]),cfg.back)}`:''}${cfg.location!=='floor'&&o.support.length>1?`<div class="drawer-label">Podparcie</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${['legs','plinth'].includes(cfg.support)?field('leg','Wys. nóżek [mm]',cfg.leg,50,300):''}<div class="drawer-note">Wieńce nakładane; połączenia i nośność do weryfikacji.</div></div>`:''}</div><div class="drawer-preview"><div class="drawer-preview-head"><div><strong>Podgląd korpusu</strong><small>${esc(locations[cfg.location][0])} · ${esc(purposes[cfg.location].find(p=>p[0]===cfg.purpose)[1])}</small></div></div><div class="drawer-paper"><svg id="cabinetPreview" viewBox="0 0 360 320" width="100%" aria-label="Schemat przestrzenny korpusu">${ok?preview(c,projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>'}</svg></div><div class="drawer-brand"><button data-cab-rotate="1" aria-pressed="${reverse}">Obróć</button><button data-cab-explode="1" aria-pressed="${exploded}">Rozłóż</button></div><div class="drawer-summary" id="cab-summary">✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)?` · wysokość całkowita ${Number.isFinite(h)?h+cfg.leg:'–'} mm`:''}</div>${cfg.location==='wall'?'<div class="drawer-note">Dobór zawieszek wymaga nośności i rodzaju ściany.</div>':''}${!['general','cargo','open','dishwasher'].includes(cfg.purpose)?'<div class="drawer-warning">Urządzenie to schemat; potrzebne wymiary, wentylacja, mocowania i wymagania producenta. Nie generujemy wycięć.</div>':''}${cfg.purpose==='sink'?'<div class="drawer-note">Miejsce na komorę, syfon i instalacje. Brak pełnych pleców, pionowe paski; fronty i szuflady osobno.</div>':''}${cfg.purpose==='cargo'?'<div class="drawer-note">Dostępna przestrzeń i system cargo wymagają doboru okuć.</div>':''}${existing?'<div class="drawer-note">Dotychczasowe wyposażenie pozostaje. Kolizje wymagają sprawdzenia.</div>':''}</div></div><div class="drawer-footer"><span>Dane demonstracyjne</span><div class="actions"><button data-cab-cancel="1">Anuluj</button><button class="primary" data-cab-apply="1" ${ok?'':'disabled'}>${existing?'Zapisz zmiany':'Dodaj korpus'}</button></div></div>`;}
+    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.cabCancel!==undefined)return actions.cancel();if(x.cabSpace!==undefined&&cfg.purpose==='dishwasher'&&actions.addDishwasher)return actions.addDishwasher();if(x.cabApply!==undefined){if(valid())actions.apply(draft());return}if(x.cabMode!==undefined)advanced=x.cabMode==='1';if(x.cabRotate!==undefined)reverse=!reverse;if(x.cabExplode!==undefined)exploded=!exploded;const k=x.cabKey,v=x.cabValue;if(k==='location'&&Object.hasOwn(locations,v)){const b=cfg.board,j=cfg.joinery;cfg=defaults(v);cfg.board=b;cfg.joinery=j;[,w,h,d]=locations[v]}if(k==='purpose'&&purposes[cfg.location].some(p=>p[0]===v)){const b=cfg.board,l=cfg.leg,j=cfg.joinery;cfg=defaults(cfg.location,v);cfg.board=b;cfg.leg=l;cfg.joinery=j}if(['roof','back','support'].includes(k)&&options(cfg)[k].includes(v))cfg[k]=v;if(k==='board'&&[16,18,19,22,25].includes(+v))cfg.board=+v;if(k==='joinery'&&['screw','hidden'].includes(v))cfg.joinery=v;if(k==='material'&&materials[+v])material=materials[+v];refresh()};
     el.onchange=null;el.oninput=e=>{const k=e.target.id?.replace('cab-',''),v=e.target.value===''?NaN:Number(e.target.value);if(k==='w')w=v;if(k==='h')h=v;if(k==='d')d=v;if(k==='leg')cfg.leg=v;const ok=valid();el.querySelector('#cabinetPreview').innerHTML=ok?preview(draft(),projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>';el.querySelector('[data-cab-apply]').disabled=!ok;el.querySelector('#cab-summary').innerHTML=`✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)&&ok?` · wysokość całkowita ${h+cfg.leg} mm`:''}`};refresh();
   }
   return {mount,config,board,geometry,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy};
