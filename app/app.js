@@ -320,9 +320,9 @@ function hardware(){let arr=[];for(let c of activeCabs()){const g=CabinetUI.reso
  arr.push([cabCode(c),'Wkręty do nóżek · rodzaj i długość do ustalenia','Sprawdź płytkę']);
  continue;
  }
- for(const [type,label] of [['confirmat','Konfirmat 7 × 50'],['dowel','Kołek klejony Ø8 × 30 (nominalnie)'],['pin','Podpórka Ø5 (typ do ustalenia)'],['back','Wkręt HDF 3 × 25']]){const n=g.mounts.filter(m=>m.type===type).length;if(n)arr.push(['Konstrukcja',label,n+' szt.'])}for(const [type,label] of [['foot','Nóżki – rozmieszczenie próbne'],['hanger','Zawieszki – strefy do doboru']]){const n=g.supportSites.filter(m=>m.type===type).length;if(n)arr.push(['Podparcie',label,n+' miejsc'])}for(const {cfg,l} of frontGroups(c))arr.push(...FrontUI.hardwareRows(cfg,l).map(r=>l.problems.length?[r[0],r[1],'Do poprawy']:r));visit(c.tree,n=>{if(n.axis)return;if(n.kind==='drawers')arr.push(...DrawerUI.hardwareRows(DrawerUI.config(n)).map(r=>drawerGeometry(c,n)?.problems.length===0?r:[r[0],r[1],'Do poprawy']));if(n.kind==='rail')arr.push(['Drążek','Drążek + wsporniki','1 zest.'])})}return arr}
+ for(const [type,label] of [['confirmat','Konfirmat 7 × 50'],['dowel','Kołek klejony Ø8 × 30 (nominalnie)'],['pin','Podpórka Ø5 (typ do ustalenia)'],['back','Wkręt HDF 3 × 16']]){const n=g.mounts.filter(m=>m.type===type).length;if(n)arr.push(['Konstrukcja',label,n+' szt.'])}for(const [type,label] of [['foot','Nóżki – rozmieszczenie próbne'],['hanger','Zawieszki – strefy do doboru']]){const n=g.supportSites.filter(m=>m.type===type).length;if(n)arr.push(['Podparcie',label,n+' miejsc'])}for(const {cfg,l} of frontGroups(c))arr.push(...FrontUI.hardwareRows(cfg,l).map(r=>l.problems.length?[r[0],r[1],'Do poprawy']:r));visit(c.tree,n=>{if(n.axis)return;if(n.kind==='drawers')arr.push(...DrawerUI.hardwareRows(DrawerUI.config(n)).map(r=>drawerGeometry(c,n)?.problems.length===0?r:[r[0],r[1],'Do poprawy']));if(n.kind==='rail')arr.push(['Drążek','Drążek + wsporniki','1 zest.'])})}return arr}
 const docTitles={parts:'Lista formatek',hardware:'Zestawienie okuć',assembly:'Instrukcja montażu',cost:'Szacunkowa wycena'};
-const mountLabels={confirmat:'Konfirmat 7 × 50',dowel:'Kołek 8 × 30',pin:'Podpórka Ø5',back:'Wkręt HDF 3 × 25',foot:'Nóżka',hanger:'Zawieszka'};
+const mountLabels={confirmat:'Konfirmat 7 × 50',dowel:'Kołek 8 × 30',pin:'Podpórka Ø5',back:'Wkręt HDF 3 × 16',foot:'Nóżka',hanger:'Zawieszka'};
 const mountColors={confirmat:'#344851',dowel:'#9c7139',pin:'#238875',back:'#506f9b',foot:'#bc8534',hanger:'#bc8534'};
 const docMM=v=>Number(v.toFixed(6));
 function faceDrawing(f){
@@ -391,7 +391,65 @@ function assemblySteps(c,g){
  const steps=CabinetUI.assemblyPlan(g),sheets=CabinetUI.mountingPlan(g),codes=new Map(sheets.map(s=>[s.part.id,s.code]));let equipped=false,front=false;
  visit(c.tree,n=>{if(['drawers','rail'].includes(n.kind))equipped=true;if(FrontUI.config(n))front=true});
  if(!steps.length)return '<p class="notice">Otwórz ustawienia korpusu, aby przygotować model montażu.</p>';
- return sampleGuide(g)+'<div class="assembly-steps">'+steps.map((step,i)=>'<figure class="assembly-card">'+assemblySketch(g,step)+'<figcaption><b>'+(i+1)+'. '+esc(step.title)+'</b><p>'+esc(step.description)+'</p><small>'+step.focus.map(id=>codes.get(id)).filter(Boolean).join(' · ')+'</small></figcaption></figure>').join('')+(equipped||front?'<p class="notice">Wyposażenie i fronty: zamontuj według instrukcji wybranego systemu. Ich punkty wiercenia i kolizje nie są jeszcze obliczane.</p>':'')+'</div>';
+ return '<div class="assembly-steps">'+steps.map((step,i)=>'<figure class="assembly-card">'+assemblySketch(g,step)+'<figcaption><b>'+(i+1)+'. '+esc(step.title)+'</b><p>'+esc(step.description)+'</p><small>'+step.focus.map(id=>codes.get(id)).filter(Boolean).join(' · ')+'</small></figcaption></figure>').join('')+(equipped||front?'<p class="notice">Wyposażenie i fronty: zamontuj według instrukcji wybranego systemu. Ich punkty wiercenia i kolizje nie są jeszcze obliczane.</p>':'')+'</div>';
+}
+// One line per joint. Measure on the entry plate in cabinet orientation.
+function simpleAssembly(g){
+ const r=g.collisionReport;
+ if(!g.mounts.length||r.unresolved.length||g.warnings.length)return '';
+ const blocked=new Set(r.supportConflicts.map(x=>x.mountId));
+ const sheets=CabinetUI.mountingPlan(g);
+ const parts=new Map(sheets.map(s=>[s.part.id,s.part]));
+ const groups=new Map();
+ for(const m of g.mounts){
+   if(!groups.has(m.connectionId))groups.set(m.connectionId,[]);
+   groups.get(m.connectionId).push(m);
+ }
+ const mm=v=>String(docMM(v)).replace('.',',');
+ const face={'X-':'od lewej','X+':'od prawej','Z-':'od spodu','Z+':'od góry','Y+':'od tyłu','Y-':'od przodu'};
+ const rows=new Map();
+ for(const group of groups.values()){
+   const m=group[0],p=parts.get(m.hostId),q=parts.get(m.targetId);
+   if(!p||!q||group.some(x=>blocked.has(x.id)))continue;
+   const i=[0,1,2].find(k=>!m.axis[k]&&k!==m.stationsAxis);
+   const length=[p.w,p.d,p.h][i],at=m.local[i];
+   // Left and right refer to the assembled cabinet viewed from the front.
+   const reverse=(i!==2||m.type==='back')&&at>length/2;
+   const edge=(reverse?['prawej','tyłu','góry']:['lewej','przodu','dołu'])[i];
+   const offset=mm(reverse?length-at:at)+' mm od '+edge;
+   const pins=m.type==='pin',paired=m.type==='dowel';
+   const what=pins?'podpórki':paired?'kołki':m.type==='back'?'wkręty 16 mm':'konfirmaty';
+   const where=pins?'od środka':face[m.face];
+   const extra=pins||paired?' · '+group.map(x=>mm(x.local[m.stationsAxis])).join(' i ')+' mm od '+['lewej','przodu','dołu'][m.stationsAxis]:'';
+   const key=p.id+'|'+where;
+   if(!rows.has(key))rows.set(key,{title:p.name+' · '+where,items:[],pin:pins});
+   const items=rows.get(key).items;
+   const prev=items.at(-1);
+   const count=group.length;
+   if(q.name==='Bok prawy'&&prev?.name==='Bok lewy'&&prev.count===count&&
+      prev.edge==='lewej'&&edge==='prawej'&&prev.distance===length-at&&prev.what===what&&!paired){
+     prev.line='Oba boki · <b>'+mm(prev.distance)+' mm od każdej strony</b> · '+what+' po '+count+' szt.';
+   }else{
+     items.push({name:q.name,edge,count,what,distance:at,
+       line:esc(q.name)+' · <b>'+offset+'</b>'+extra+' · '+what+' × '+count});
+   }
+ }
+ if(!rows.size)return '';
+ const notes=[];
+ if(g.mounts.some(m=>m.type==='confirmat'))notes.push('Konfirmat 7 × 50 przechodzi przez pierwszą płytę w drugą.');
+ if(g.mounts.some(m=>m.type==='pin'))notes.push('Podpórki osadź bez przebijania boku.');
+ if(g.mounts.some(m=>m.type==='back'))notes.push('Wkręt 16 mm przez HDF w krawędź płyty (do próby).');
+ if(g.mounts.some(m=>m.type==='dowel'))notes.push('Otwory pod kołki przenieś na drugą płytę.');
+ const list=[...rows.values()];
+ const left=list.find(r=>r.pin&&r.title==='Bok lewy · od środka');
+ const right=list.find(r=>r.pin&&r.title==='Bok prawy · od środka');
+ if(left&&right&&left.items.map(x=>x.line).join()===right.items.map(x=>x.line).join()){
+   left.title='Oba boki · od środka, na każdym';
+   list.splice(list.indexOf(right),1);
+ }
+ return '<div class="simple-assembly"><p>Mierz jak od frontu. Rozłóż wkręty i konfirmaty równomiernie na styku płyt, omijając okucia.</p>'+
+ list.map(row=>'<div><strong>'+esc(row.title)+'</strong><ul>'+row.items.map(x=>'<li>'+x.line+'</li>').join('')+'</ul></div>').join('')+
+ '<p>'+notes.join(' ')+'</p></div>';
 }
 function mountingDoc(){return activeCabs().map((c,i)=>{
  let g=CabinetUI.resolveConstruction(c,project.board);
@@ -403,14 +461,20 @@ function mountingDoc(){return activeCabs().map((c,i)=>{
  const labels=new Map([...g.shell,...g.interior].map(p=>[p.id,p.name])),r=g.collisionReport,sheets=CabinetUI.mountingPlan(g),codes=new Map(sheets.map(s=>[s.part.id,s.code])),label=id=>esc((codes.get(id)||'')+' '+(labels.get(id)||id)),n=docMM;
  const conflicts=r.blocked.map(m=>'<li>'+label(m.hostId)+' ↔ '+label(m.targetId)+' · '+(m.reasons.length?m.reasons.map(x=>x.kind==='fastener'?'inny łącznik':x.kind==='edge'?'za blisko krawędzi':'przeszkoda: '+label(x.id)).join(', '):'brak miejsca')+'</li>').join('');
  const rows=g.mounts.map(m=>'<tr><td>'+label(m.hostId)+' · '+m.face+'</td><td>'+label(m.targetId)+(m.mate?' · '+esc(m.mate.face)+' ('+m.mate.local.map(n).join(' / ')+')':'')+'</td><td>'+esc(mountLabels[m.type])+'</td><td>'+m.point.map(n).join(' / ')+'</td><td>'+m.local.map(n).join(' / ')+'</td><td>'+m.axis.join(' / ')+'</td></tr>').join('');
- return '<section><h2>Korpus '+cabNumber(c)+' · '+cabCode(c)+' · '+c.w+' × '+c.h+' × '+c.d+' mm</h2><div class="mount-status '+(r.unresolved.length||g.warnings.length||r.supportConflicts.length||equipmentProblems(c).length?'mount-alert':'')+'"><strong>'+(r.unresolved.length?'Sprawdź konstrukcję: '+r.unresolved.length+' nierozwiązanych':g.mounts.length?'Punkty konstrukcji: '+g.mounts.length+' · sprawdź przed montażem':'Brak wyznaczonych połączeń')+'</strong><small>Sprawdzenie nominalnych punktów, nie pełna kontrola montażu.</small></div>'+g.warnings.map(w=>'<p class="notice">'+esc(w.message)+'</p>').join('')+(conflicts?'<details><summary>Przyczyny pominiętych punktów ('+r.blocked.length+')</summary><ul>'+conflicts+'</ul></details>':'')+(g.supportSites.length?'<p class="subtle">Złote strefy: '+g.supportSites.length+' miejsc podparcia do dopasowania konkretnego okucia; nie są otworami.</p>':'')+(r.supportConflicts.length?'<p class="notice">Możliwe nakładanie punktów i stref podparcia ('+r.supportConflicts.length+' par). Dopasuj konkretne okucia przed wierceniem; nie przesunięto płyt ani nóżek.</p>':'')+'<h3>Składanie korpusu</h3>'+assemblySteps(c,g)+'<h3>Rysunki otworowania</h3><p class="subtle">Otwórz płytę. Patrz na wskazaną stronę z zewnątrz; U w prawo, V w górę, od zielonego narożnika. M to ten sam łącznik na obu płytach. Średnica łącznika nie jest średnicą wiertła.</p>'+mountingDiagram(g)+'<details><summary>Punkty mocowań (XYZ, mm)</summary><p>Od lewego dolnego przedniego narożnika: X w prawo, Y do tyłu, Z w górę. Lokalne XYZ od narożnika formatki. Kołek: nominalny podział osadzenia 12/18 mm, nie głębokości wierceń. Brak danych wiercenia CNC.</p><table><thead><tr><th>Płyta wejścia</th><th>Łączona płyta</th><th>Łącznik</th><th>X / Y / Z</th><th>XYZ lokalnie</th><th>Kierunek</th></tr></thead><tbody>'+rows+'</tbody></table></details></section>'
+ return '<section><h2>Korpus '+cabNumber(c)+' · '+cabCode(c)+' · '+c.w+' × '+c.h+' × '+c.d+' mm</h2>'+
+ (r.unresolved.length||g.warnings.length?'<p class="notice">Sprawdź połączenia przed montażem.</p>':r.supportConflicts.length?'<p class="notice">Pominięto mocowania, które mogą kolidować z podparciem. Sprawdź szczegóły techniczne.</p>':'')+
+ g.warnings.map(w=>'<p class="notice">'+esc(w.message)+'</p>').join('')+
+ simpleAssembly(g)+
+ '<details><summary>Składanie korpusu krok po kroku</summary>'+assemblySteps(c,g)+'</details>'+
+ '<details><summary>Wkręt 16 czy 30 mm?</summary><p>16 mm · do cienkiego okucia na płycie 18 mm, jeśli pasuje do okucia. Nie przebijaj płyty.<br>30 mm · do dwóch płyt 18 mm złożonych płasko. Przejdź przez pierwszą, zatrzymaj się w drugiej. Przy łączeniu prostopadłym użyj wskazanego łącznika.</p></details>'+
+ '<details><summary>Szczegóły techniczne</summary>'+sampleGuide(g)+'<div class="mount-status '+(r.unresolved.length||g.warnings.length||r.supportConflicts.length||equipmentProblems(c).length?'mount-alert':'')+'"><strong>'+(r.unresolved.length?'Sprawdź konstrukcję: '+r.unresolved.length+' nierozwiązanych':g.mounts.length?'Punkty konstrukcji: '+g.mounts.length+' · sprawdź przed montażem':'Brak wyznaczonych połączeń')+'</strong><small>Sprawdzenie nominalnych punktów, nie pełna kontrola montażu.</small></div>'+(conflicts?'<details><summary>Przyczyny pominiętych punktów ('+r.blocked.length+')</summary><ul>'+conflicts+'</ul></details>':'')+(g.supportSites.length?'<p class="subtle">Złote strefy: '+g.supportSites.length+' miejsc podparcia do dopasowania konkretnego okucia; nie są otworami.</p>':'')+(r.supportConflicts.length?'<p class="notice">Możliwe nakładanie punktów i stref podparcia ('+r.supportConflicts.length+' par). Dopasuj konkretne okucia przed wierceniem; nie przesunięto płyt ani nóżek.</p>':'')+'<h3>Rysunki otworowania</h3><p class="subtle">Otwórz płytę. Patrz na wskazaną stronę z zewnątrz; U w prawo, V w górę, od zielonego narożnika. M to ten sam łącznik na obu płytach. Średnica łącznika nie jest średnicą wiertła.</p>'+mountingDiagram(g)+'<details><summary>Punkty mocowań (XYZ, mm)</summary><p>Od lewego dolnego przedniego narożnika: X w prawo, Y do tyłu, Z w górę. Lokalne XYZ od narożnika formatki. Kołek: nominalny podział osadzenia 12/18 mm, nie głębokości wierceń. Brak danych wiercenia CNC.</p><table><thead><tr><th>Płyta wejścia</th><th>Łączona płyta</th><th>Łącznik</th><th>X / Y / Z</th><th>XYZ lokalnie</th><th>Kierunek</th></tr></thead><tbody>'+rows+'</tbody></table></details></details></section>'
  }).join('')}
 function renderDoc(){
  const problems=documentProblems(),shared=sharedParts();
  const summary=problems.length?'<div class="mount-status mount-alert" role="alert"><strong>Popraw projekt przed eksportem</strong><ul>'+problems.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
  let r=[...parts(),...shared],h=hardware(),area=r.reduce((a,b)=>a+b.w*b.h*b.n/1e6,0),edge=r.reduce((a,b)=>a+2*(b.w+b.h)*b.n/1000,0);let body='';if(view==='parts')body='<table><thead><tr><th>Element</th><th>Wymiary [mm]</th><th>Materiał</th><th>Ilość</th></tr></thead><tbody>'+r.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+docMM(p.w)+' × '+docMM(p.h)+'</td><td>'+esc(p.material)+'</td><td>'+p.n+'</td></tr>').join('')+'</tbody></table><button class="primary" data-doc="csv" '+(problems.length?'disabled':'')+'>Pobierz demonstracyjne CSV</button>';if(view==='hardware')body='<table><thead><tr><th>Element</th><th>Rodzina / system</th><th>Ilość</th></tr></thead><tbody>'+h.map(a=>'<tr>'+a.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+(h.length?'':'<p>Dodaj front, szufladę lub drążek w edytorze.</p>');if(view==='assembly'){
  const card=sampleCard();
- body=(card?sampleReview(card):'')+mountingDoc()+(shared.length?'<h3>Elementy wspólne mebla</h3><p>Sprawdź oddzielnie mocowania i podparcie.</p>'+shared.map(p=>'<p>'+esc(p.name)+' · '+docMM(p.w)+' × '+docMM(p.h)+' mm</p>').join(''):'');}if(view==='cost')body='<table><tr><td>Płyty ('+area.toFixed(2)+' m² × 70 zł)</td><td>'+(area*70).toFixed(2)+' zł</td></tr><tr><td>Obwód płyt, symulacja oklejania całości ('+edge.toFixed(1)+' mb × 8 zł)</td><td>'+(edge*8).toFixed(2)+' zł</td></tr><tr><td>Cięcie (przykładowo 4 zł/mb)</td><td>'+(edge*4).toFixed(2)+' zł</td></tr><tr><td>Okucia</td><td>Nie wyceniono</td></tr></table><div class="cost">'+(area*70+edge*12).toFixed(2)+' zł</div><p>Szacunkowo, bez okuć i robocizny. Stawki przykładowe.</p>';$('#doc').innerHTML='<article class="doc-inner"><h1>'+docTitles[view]+'</h1><p>'+esc(project.name)+' · '+t(labels[level])+' · '+activeCabs().length+' korpus(y)</p><div class="notice">Dane demonstracyjne. Nie używać do zamawiania materiałów, wiercenia ani produkcji. Plecy we frezie/częściowe i obróbka AGD wymagają osobnej weryfikacji; wymiary wspólnych części są poglądowe. Lista nie obejmuje skrzynek szuflad, wycięć ani kompletnego osprzętu.</div>'+summary+body+'</article>'}
+ body=mountingDoc()+(card?'<details class="review-wrap"><summary>Formatki, druk i CSV</summary>'+sampleReview(card)+'</details>':'')+(shared.length?'<h3>Elementy wspólne mebla</h3><p>Sprawdź oddzielnie mocowania i podparcie.</p>'+shared.map(p=>'<p>'+esc(p.name)+' · '+docMM(p.w)+' × '+docMM(p.h)+' mm</p>').join(''):'');}if(view==='cost')body='<table><tr><td>Płyty ('+area.toFixed(2)+' m² × 70 zł)</td><td>'+(area*70).toFixed(2)+' zł</td></tr><tr><td>Obwód płyt, symulacja oklejania całości ('+edge.toFixed(1)+' mb × 8 zł)</td><td>'+(edge*8).toFixed(2)+' zł</td></tr><tr><td>Cięcie (przykładowo 4 zł/mb)</td><td>'+(edge*4).toFixed(2)+' zł</td></tr><tr><td>Okucia</td><td>Nie wyceniono</td></tr></table><div class="cost">'+(area*70+edge*12).toFixed(2)+' zł</div><p>Szacunkowo, bez okuć i robocizny. Stawki przykładowe.</p>';$('#doc').innerHTML='<article class="doc-inner"><h1>'+docTitles[view]+'</h1><p>'+esc(project.name)+' · '+t(labels[level])+' · '+activeCabs().length+' korpus(y)</p>'+(view==='assembly'?'<p class="subtle">Dane demonstracyjne · sprawdź na odpadzie.</p>':'<div class="notice">Dane demonstracyjne. Nie używać do zamawiania materiałów, wiercenia ani produkcji. Plecy we frezie/częściowe i obróbka AGD wymagają osobnej weryfikacji; wymiary wspólnych części są poglądowe. Lista nie obejmuje skrzynek szuflad, wycięć ani kompletnego osprzętu.</div>')+summary+body+'</article>'}
 $('#doc').onclick=e=>{
  const kind=e.target.dataset.doc;
  if(kind==='printTrial'){

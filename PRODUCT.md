@@ -2,6 +2,14 @@
 
 Wersja robocza: v0.1.0-ui-prototype. Status: do odbioru właściciela; test techniczny nie jest akceptacją produktu.
 
+## Zasada nadrzędna właściciela · 23.12.2026
+
+Laik ma zaprojektować i złożyć mebel przy użyciu prostych narzędzi. Pokazuj minimum potrzebne w bieżącym kroku.
+
+- Przy skręcaniu podaj stronę płyty, odległość do środka łączonej krawędzi i liczbę mocowań. Rozstaw wzdłuż styku użytkownik dobiera sam, omijając okucia. Dla półki stałej liczy się wysokość, dla przegrody położenie w poziomie. Podpórki, kołki i okucia wymagające dopasowania zachowują dokładne punkty tam, gdzie są znane.
+- Wyjaśnij tylko, czy przejść do drugiej płyty. Warianty podstawowe to konfirmat, wkręt 16 mm do zgodnego okucia na płycie 18 mm oraz 30 mm do dwóch płyt 18 mm złożonych płasko. Wkręt HDF 3 × 16 przyjęty do próby zastępuje wcześniejszy 3 × 25 w obliczeniach i wykazie. Mocowania specjalne według producenta.
+- Kontrole kolizji pozostają w modelu. Ręczna zmiana rozstawu wymaga sprawdzenia na miejscu. Przy konflikcie podparcia pomiń sporne połączenie i pokaż ostrzeżenie. Współrzędne, rysunki techniczne, kartę prób i CSV pokazuj na życzenie. Zasada ma pierwszeństwo przed wcześniejszymi opisami interfejsu.
+
 ## Cel
 W zwykłej przeglądarce osoba bez doświadczenia stolarskiego projektuje pomieszczenie i meble, a po wdrożeniu i zweryfikowaniu silników uzyskuje dokumentację wykonawczą. Prostota wygrywa z liczbą funkcji.
 

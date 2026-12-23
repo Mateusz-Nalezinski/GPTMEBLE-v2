@@ -1,6 +1,8 @@
 # Obowiązkowe zasady GPTMEBLE V2
 Przeczytaj README.md i PRODUCT.md przed każdą pracą. PRODUCT.md jest jednym źródłem prawdy o produkcie, nie mnożymy rejestrów i planów.
 
+Najważniejsza zasada właściciela (23.12.2026) — laik projektuje i składa meble prostymi narzędziami. Pokazuj tylko potrzebne informacje. W montażu podaj płytę, stronę, linię i liczbę mocowań. Dokładne punkty tylko tam, gdzie decydują o dopasowaniu. Zasady w PRODUCT.md.
+
 1. Priorytet: prostota obsługi; UI First. Nie implementuj silnika produkcyjnego przed odbiorem UI.
 2. Jedno małe zadanie na raz. Podaj zakres, kryterium odbioru, zmienione pliki i wynik testów. Nie poszerzaj zakresu bez decyzji właściciela.
 3. Nie kopiuj masowo starego GPTMEBLE. Odzyskuj tylko potrzebny fragment po audycie, z podaniem źródła i ograniczeń; nie zmieniaj starego repozytorium.

@@ -831,3 +831,25 @@ test('Karta znika po zmianie grubości i nie miesza kilku korpusów',()=>{
  b.click({act:'undo'});b.run("level='furniture'");
  assert.equal(b.run('trialCSV("points")'),null);
 });
+for(const roof of ['full','rails'])test('Prosty montaż · '+roof+' · linie zamiast tabeli punktów',()=>{
+ const b=boot();b.click({act:'new'});b.choose(roof);
+ const doc=b.node('#doc').innerHTML,first=doc.split('<details>')[0];
+ assert.match(first,/9 mm od każdej strony.*konfirmaty po 3 szt/);
+ assert.match(first,/7 mm od góry.*wkręty 16 mm × 5/);
+ assert.match(first,/329,25 mm od dołu.*70 i 455 mm od przodu/);
+ assert.doesNotMatch(first,/XYZ|CSV|M01|głębokoś|<table/);
+ assert.match(doc,/<details><summary>Wkręt 16 czy 30 mm/);
+ assert.match(doc,/<details><summary>Szczegóły techniczne/);
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).mounts.filter(m=>m.type==="back"&&m.length===16).length'),22);
+ if(roof==='rails')assert.match(first,/Pasek przedni.*konfirmaty po 2 szt/);
+});
+test('Stała półka i przegroda · wymiar osi od krawędzi płyty',()=>{
+ const b=boot();b.click({act:'new'});b.choose('full');b.click({act:'leaveReference'});
+ b.run('C().tree.shelfConfig.kind="fixed"');
+ const lines=()=>b.run('simpleAssembly(CabinetUI.resolveConstruction(C(),18))');
+ assert.doesNotMatch(lines(),/Dno · od spodu/);
+ assert.match(lines(),/Półka stała · <b>342 mm od dołu/);
+ b.run('C().tree.axis="x";C().tree.ratio=0.25');
+ assert.match(lines(),/Przegroda · <b>159 mm od lewej/);
+ b.run('C().cabinetConfig.board=16');assert.equal(lines(),'');
+});

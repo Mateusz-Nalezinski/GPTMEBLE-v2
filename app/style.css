@@ -88,6 +88,9 @@
    width:auto!important;overflow:visible!important;margin:0!important;padding:0!important;border:none!important
  }
  body.print-trial>:not(main),.print-trial main>:not(.workspace),.print-trial .workspace>:not(#stage),
- .print-trial #stage>:not(#doc),.print-trial .doc-inner>:not(.trial),.print-trial .trial-actions{display:none!important}
+ .print-trial #stage>:not(#doc),.print-trial .doc-inner>:not(.review-wrap),.print-trial .review-wrap>summary,.print-trial .trial-actions{display:none!important}
  .print-trial .trial :is(td,th,p,summary,small){font-size:10pt;padding:4px;color:#111;white-space:normal}
 }
+.simple-assembly>div{border-left:3px solid #43816c;background:#f3f8f5;margin:8px 0;padding:10px 14px}
+.simple-assembly ul{list-style:none;padding:0;margin:4px 0 0;line-height:1.55}
+.simple-assembly b{color:#145944}

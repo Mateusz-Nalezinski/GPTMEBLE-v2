@@ -125,7 +125,7 @@ const CabinetUI=(()=>{
       const id=host.id+'>'+target.id+'/'+i+'/'+sign,record={id,hostId:host.id,targetId:target.id,type,mountIds:[]};
       connections.push(record);
       if(t!==18){record.status='unsupported';return}
-      const isPin=type==='pin',isBack=type==='back',isDowel=type==='dowel',length=isPin?null:isBack?25:isDowel?30:50,diameter=isPin?5:isBack?3:isDowel?8:7,hostT=size(host,i);
+      const isPin=type==='pin',isBack=type==='back',isDowel=type==='dowel',length=isPin?null:isBack?16:isDowel?30:50,diameter=isPin?5:isBack?3:isDowel?8:7,hostT=size(host,i);
       if(host.adjustable||target.adjustable&&!isPin){issue(id,'Płyta wyjmowana nie może być podporą stałego połączenia. Zmień ją na stałą.');record.status='unresolved';return}
       if(!isPin&&!touches(host,target,i,sign,gap)){issue(id,'Brak styku płyt w miejscu mocowania.');record.status='unresolved';return}
       if(isDowel&&(hostT<15||size(target,i)<21)){issue(id,'Za mało materiału na nominalne osadzenie kołka.');record.status='unresolved';return}
@@ -143,7 +143,7 @@ const CabinetUI=(()=>{
           if(v<lo+(isBack?policy.shortInset:inset)-.001||v>hi-(isBack?policy.shortInset:inset)+.001)continue;
           if(placed.some(x=>Math.abs(x-v)<20))continue;
           point[stationsAxis]=v;
-          const m={id:id+'/'+index,connectionId:id,hostId:host.id,targetId:target.id,type,point:[...point],axis:[...axis],diameter,length,source:'workshop@1',drilling:null,face:['X','Y','Z'][i]+(isDowel?(sign>0?'+':'-'):(axis[i]>0?'-':'+')),local:point.map((v,k)=>v-a[k])};
+          const m={id:id+'/'+index,connectionId:id,hostId:host.id,targetId:target.id,type,stationsAxis,point:[...point],axis:[...axis],diameter,length,source:'workshop@1',drilling:null,face:['X','Y','Z'][i]+(isDowel?(sign>0?'+':'-'):(axis[i]>0?'-':'+')),local:point.map((v,k)=>v-a[k])};
           if(isDowel){m.insertion={host:12,target:18,nominal:true};m.mate={partId:target.id,face:['X','Y','Z'][i]+(sign>0?'-':'+'),local:point.map((v,k)=>v-coords(target)[k]),point:[...point]};}
           // Point lies on the named plate's face, at the common contact.
           if(point.some((q,k)=>k!==i&&(q<a[k]||q>a[k]+size(host,k))))continue;
@@ -234,7 +234,7 @@ const CabinetUI=(()=>{
       ['confirmat','GTV WK-CF0750-01','Konfirmat 7 × 50 · imbus 4',274],
       ['pin','GTV MR-ZSL011-01','Podpórka z nakładką · trzpień Ø5',258],
       ['foot','GTV NM-DAP77-100','Nóżka DAP77 · 100 + 7 mm',556],
-      ['back','','Wkręt HDF 3 × 25 · do potwierdzenia',null]
+      ['back','','Wkręt HDF 3 × 16 · do potwierdzenia',null]
     ].map(([type,sku,label,page])=>({type,sku,label,page,count:(type==='foot'?supportSites:mounts).filter(m=>m.type===type).length})):null;
     return {version:1,reference:!!reference,kit,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,collisionReport:{blocked,supportConflicts,clashes,unresolved:connections.filter(c=>c.status!=='nominal').map(c=>c.id).concat(clashes.map(x=>x.id))},productionReady:false};
   }
@@ -284,15 +284,13 @@ const CabinetUI=(()=>{
     if(g.reference){
       const bottom=shell.find(p=>p.id.endsWith('/bottom')),sides=shell.filter(p=>p.id.endsWith('/left')||p.id.endsWith('/right'));
       const roof=shell.filter(p=>!sides.includes(p)&&p!==bottom);
-      const points=(parts,type)=>g.mounts.flatMap((m,i)=>m.type===type&&parts.some(p=>p.id===m.hostId)?['M'+String(i+1).padStart(2,'0')]:[]);
-      const marks=(parts,type)=>points(parts,type).join(', ');
       const diag=Math.hypot(bottom.w,roof[0].z+roof[0].h).toFixed(1).replace('.',',');
       step('test','Sprawdź na odpadzie','Zestaw dwie płyty 18 mm pod kątem prostym. Dobierz wiercenie do karty łącznika. Sprawdź połączenie, zagłębienie łba i osadzenie podpórki przed obróbką części.',[bottom,sides[0]],false);
-      step('pins','Oznacz wnętrze boków','Połóż boki lustrzanie. Zaznacz przód i dół. Sprawdź osie podpórek po wewnętrznej stronie: '+marks(sides,'pin')+'.',sides,false);
-      step('base','Połącz dno z bokami','Podeprzyj oba boki. Dno przykrywa ich dolne krawędzie. Sprawdź równość przodów. Konfirmaty od spodu: '+marks([bottom],'confirmat')+'.',[bottom,...sides]);
-      step('roof',roof.length===1?'Nałóż górę':'Nałóż oba paski',(roof.length===1?'Wyrównaj krawędzie z bokami.':'Jeden pasek z przodu, drugi z tyłu. Zostaw środek otwarty.')+' Konfirmaty od góry: '+marks(roof,'confirmat')+'.',roof);
+      step('pins','Oznacz wnętrze boków','Połóż boki lustrzanie. Zaznacz przód i dół. Zaznacz podpórki od środka.',sides,false);
+      step('base','Połącz dno z bokami','Podeprzyj oba boki. Dno przykrywa ich dolne krawędzie. Sprawdź równość przodów. Wkręć konfirmaty od spodu.',[bottom,...sides]);
+      step('roof',roof.length===1?'Nałóż górę':'Nałóż oba paski',(roof.length===1?'Wyrównaj krawędzie z bokami.':'Jeden pasek z przodu, drugi z tyłu. Zostaw środek otwarty.')+' Wkręć konfirmaty od góry.',roof);
       step('square','Porównaj przekątne','Zmierz obie przekątne zewnętrzne. Każda powinna mieć około '+diag+' mm. Wyrównaj korpus przed zamocowaniem pleców.',[]);
-      step('back','Zamocuj plecy HDF','Połóż korpus przodem na zabezpieczonym podłożu. Wyśrodkuj HDF po 2 mm od krawędzi. Sprawdź przekątne ponownie. Punkty na obwodzie: '+points(overlay,'back').length+'.',overlay);
+      step('back','Zamocuj plecy HDF','Połóż korpus przodem na zabezpieczonym podłożu. Wyśrodkuj HDF po 2 mm od krawędzi. Sprawdź przekątne ponownie.',overlay);
       step('support','Przymierz nóżki','Sprawdź płytki na spodzie dna. Złote prostokąty to obrysy. Potwierdź nośność, wkręty i dostęp do konfirmatów przed montażem. Po ustawieniu wypoziomuj korpus.',support);
       step('shelves','Włóż półkę','Osadź cztery podpórki. Sprawdź, czy półka opiera się na wszystkich i nie kołysze się. Cofnięcie od przodu: '+loose[0].y+' mm.',loose);
       return steps;
