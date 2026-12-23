@@ -109,7 +109,21 @@ const DrawerUI=(()=>{
       const start=y;y+=gaps[i]+h;
       return {x:e.x+e.edge.l,y:start+gaps[i],w:Math.max(0,width),h,gap:gaps[i],end:y,index:i,slot:Math.max(0,Math.min(c.y+c.h,y)-Math.max(c.y,start)),row:r};
     });
-    return {envelope:e,rows,space,width,ok};
+    const problems=ok?[]:['Za mało miejsca na podział szuflad.'];
+    const depth=c.depth-(cfg.fit==='overlay'?0:c.board)-(cfg.fit==='internal'?c.behind||0:0);
+    rows.forEach(({row,slot},i)=>{
+      const v=variants(row,cfg.fit).find(v=>v.id===row.variant);
+      const kind=catalogue[row.brand][row.system].kind;
+      const required=Math.max((cfg.fit==='internal'?v.inside:v.min)||0,
+        kind==='wood'?row.boxHeight:row.system==='metal'?v.h:0);
+      const label='Szuflada '+(i+1)+': ';
+      if(slot+.000001<required)problems.push(label+'potrzeba '+mm(required)+' mm wysokości, dostępne '+mm(slot)+' mm.');
+      // Minimum runner length is a lower bound, never a guaranteed fit.
+      const shortest=row.system==='movento'||v.series?parseInt(runnerLengths(row,v)):
+        row.system==='axis'&&v.id==='H69'?450:parseInt(v.lengths);
+      if(depth<shortest)problems.push(label+'najkrótsza prowadnica ma '+shortest+' mm, dostępne '+mm(depth)+' mm.');
+    });
+    return {envelope:e,rows,space,width,ok,problems};
   }
   function setHeights(cfg,cell,heights){
     const L=layout(cfg,cell);if(!L.ok||heights.length!==cfg.rows.length)return false;
@@ -272,12 +286,9 @@ const DrawerUI=(()=>{
       preview.innerHTML=svg;drawPreview.scale=s;
       const total=l.rows.reduce((a,r)=>a+r.h,0);
       $('#drawerSummary').innerHTML='<strong>'+mm(l.width)+' mm</strong> szerokości frontu <span>·</span> '+mm(total)+' mm sumy wysokości frontów <span>·</span> '+mm(e.h-total)+' mm przerw'+(active>=0?'<br><b>Szuflada '+(active+1)+'</b>: '+mm(l.rows[active].h)+' mm, szczelina nad nią '+mm(l.rows[active].gap)+' mm':'');
-      const warning=[];
-      if(!l.ok)warning.push('Za mało miejsca na poprawny podział demonstracyjny.');
-      l.rows.forEach((a,i)=>{const v=variants(a.row,draft.fit).find(v=>v.id===a.row.variant),min=draft.fit==='internal'?v?.inside:v?.min;const sys=catalogue[a.row.brand][a.row.system],boxMin=sys.kind==='wood'?a.row.boxHeight:a.row.brand==='GTV'&&a.row.system==='metal'?v.h:0;if(boxMin>a.slot+.01)warning.push('Szuflada '+(i+1)+': bok skrzynki jest wyższy niż przydzielone miejsce.');if(min&&a.slot+0.01<min)warning.push('Szuflada '+(i+1)+': przydzielono mniej niż '+mm(min)+' mm wymaganego miejsca (katalog).')});
-      $('#drawerWarning').textContent=warning.join(' ');
+      $('#drawerWarning').textContent=l.problems.join(' ');
       $('#drawerNotice').textContent=notice;
-      $('[data-drawer-apply]').disabled=!l.ok;
+      $('[data-drawer-apply]').disabled=!l.ok;$('[data-drawer-apply]').textContent=l.problems.length?'Zapisz szkic':'Zatwierdź';
       if(active>=0&&!$('#drawerHeightWrap').hidden)$('#drawerHeight').value=Math.round(l.rows[active].h*10)/10;
     }
     function sync(){

@@ -706,3 +706,65 @@ test('Otworowanie aktualizuje się po wymiarze, cofnięciu i zapisie; nie zapisu
  assert.ok(!b.run('JSON.stringify(project).includes("collisionReport")||JSON.stringify(project).includes("drilling")'));
  b.run('C().cabinetConfig.board=22');assert.equal(b.run('CabinetUI.mountingPlan(CabinetUI.resolveConstruction(C(),18)).flatMap(s=>s.faces).flatMap(f=>f.points).filter(p=>p.role!=="planning").length'),0);
 });
+
+function auditCabinet(){
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});
+ b.run('Object.assign(C(),{w:600,h:720,d:510,tree:leaf()});selected=C().tree.id');
+ return b;
+}
+test('Rozkrój zachowuje połówki i poprawnie cytuje pola CSV',()=>{
+ const b=auditCabinet();
+ b.run('C().w=601;C().h=721;C().tree=split("x",split("y",leaf(),leaf()),split("y",leaf(),leaf(),.35));C().material=\'A;"B"\'');
+ assert.equal(b.run('parts().filter(p=>p.name.includes("Półka")).reduce((v,p)=>v+p.w,54)'),601);
+ const csv=b.run('partsCSV()');
+ assert.match(csv,/273\.5/);assert.match(csv,/"A;""B"""/);assert.match(csv,/DEMO/);
+});
+test('Zlew: styk to nie przenikanie, konflikt blokuje CSV do poprawki',()=>{
+ const b=auditCabinet();
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).collisionReport.clashes.length'),0);
+ b.run('C().cabinetConfig=CabinetUI.defaults("counter","sink");C().tree=split("y",leaf(),leaf(),.1)');
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).collisionReport.clashes.filter(x=>!x.appliance).map(x=>x.size[1]).sort((a,b)=>a-b).join()'),'1,16');
+ assert.equal(b.run('partsCSV()'),null);
+ b.click({view:'parts'});assert.match(b.node('#doc').innerHTML,/Płyty nachodzą/);
+ b.run('C().tree=leaf()');assert.ok(b.run('partsCSV()'));
+ assert.doesNotMatch(b.run('CabinetUI.assemblyPlan(CabinetUI.resolveConstruction(C(),18)).find(s=>s.key==="square").description'),/plecy/);
+});
+test('Brak podparcia figuruje w raporcie piekarnika',()=>{
+ const b=auditCabinet();
+ b.run('C().cabinetConfig=CabinetUI.defaults("counter","oven");C().tree=split("x",leaf(),leaf())');
+ assert.ok(b.run('CabinetUI.resolveConstruction(C(),18).collisionReport.unresolved.some(x=>x.includes("/missing/"))'));
+ assert.equal(b.run('partsCSV()'),null);
+});
+test('HF, LEGRABOX i MOVENTO ponownie sprawdzane przy zmianie wymiaru',()=>{
+ const b=auditCabinet();
+ b.run('C().h=300;C().d=200;C().tree.frontConfig={type:"fold",rows:[{brand:"Blum"}]}');
+ assert.match(b.run('equipmentProblems(C()).join()'),/480.*264/);
+ assert.equal(b.run('partsCSV()'),null);
+ b.run('C().h=480;C().d=267');assert.equal(b.run('equipmentProblems(C()).length'),0);
+ b.run('C().tree=leaf("drawers");C().h=300;C().tree.drawerConfig={rows:Array(3).fill({brand:"Blum",system:"legra",variant:"F"})}');
+ assert.equal(b.run('equipmentProblems(C()).filter(x=>x.includes("257")).length'),3);
+ b.run('C().h=720;C().d=320;C().tree.drawerConfig={rows:[{brand:"Blum",system:"movento",variant:"load60"}]}');
+ assert.match(b.run('equipmentProblems(C()).join()'),/700/);
+ assert.equal(b.run('partsCSV()'),null);
+});
+test('Równe pola uwzględniają wszystkie grubości i wadliwy import nie przechodzi',()=>{
+ const b=auditCabinet();b.run('addSplit("x",3)');
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).openings.filter(x=>x.w===176).length'),3);
+ assert.equal(b.run('C().tree.frontConfig={type:"swing",rows:[null]};validProject(project)'),false);
+});
+test('Dokumentacja zachowuje K5 i wykazuje blat i cokół jednokrotnie',()=>{
+ const b=auditCabinet();
+ b.run('const base=clone(C());F().cabinets=Array.from({length:5},(_,i)=>({...clone(base),id:"c"+i}));ci=4;render()');
+ assert.match(b.run('parts()[0].name'),/^K5/);assert.match(b.run('mountingDoc()'),/Korpus 5/);
+ b.run('F().cabinets.length=2;ci=0;level="furniture";setLayout(F(),{continuousPlinth:true,worktop:true})');
+ assert.equal(b.run('sharedParts().map(p=>[p.w,p.h].join("x")).join()'),'1200x535,1200x97');
+ assert.equal(b.run('parts().filter(p=>p.name.includes("Cokół")).length'),0);
+ assert.equal(b.run('furnitureLayout(F()).plinths[0].y-furnitureLayout(F()).items[0].y'),40);
+});
+test('Zawias bliźniaczy dzieli tylko wspólną krawędź',()=>{
+ const b=auditCabinet();
+ b.run('C().tree=split("x",leaf(),leaf());C().tree.a.frontConfig={fit:"half",rows:[{side:"right"}]};C().tree.b.frontConfig={fit:"half",rows:[{side:"left"}]}');
+ assert.equal(b.run('frontGroups(C()).map(g=>g.l.rows[0].w).join()'),'295.5,295.5');
+ assert.equal(b.run('equipmentProblems(C()).length'),0);
+ b.run('C().tree.a.frontConfig.rows[0].side="left"');assert.equal(b.run('partsCSV()'),null);
+});

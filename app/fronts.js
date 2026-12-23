@@ -49,14 +49,32 @@ const FrontUI=(()=>{
   }
   function config(n){if(n.frontConfig)return normalize(n.frontConfig);const f=n.front;if(!f)return null;return normalize({type:f==='Klapa górna'?'lift':f==='Łamany'?'fold':f==='Przesuwny'?'slide':'swing',fit:f==='Wpuszczany'?'inset':f==='Półnakładany'?'half':'overlay'})}
   function layout(cfg,c){
-    const ext=cfg.fit==='inset'?{l:0,r:0,t:0,b:0}:Object.fromEntries(Object.entries(c.ext).map(([k,v])=>[k,cfg.fit==='half'&&['l','r'].includes(k)?Math.min(v,c.board/2):v]));
+    const ext=cfg.fit==='inset'?{l:0,r:0,t:0,b:0}:c.ext;
     const edge=cfg.fit==='inset'?{l:c.gap,r:c.gap,t:c.gap,b:c.gap}:c.edge;
     const e={x:c.x-ext.l,y:c.y-ext.t,w:c.w+ext.l+ext.r,h:c.h+ext.t+ext.b};
     const space=e.w-edge.l-edge.r-c.gap*(cfg.rows.length-1),sum=cfg.rows.reduce((a,r)=>a+r.weight,0);let x=e.x+edge.l;
     const rows=cfg.rows.map((r,i)=>{const w=space*r.weight/sum,grip=r.method==='grip'?Math.max(0,r.grip-edge.t):0,h=e.h-edge.t-edge.b-grip,y=e.y+edge.t+grip;const d={x,y,w,h,row:r,index:i};x+=w+c.gap;return d});
     const ok=rows.every(d=>d.w>=45&&d.h>=45&&(cfg.type!=='fold'||d.h>=93));
     const panels=cfg.type==='fold'?rows.flatMap(d=>[{...d,h:(d.h-c.gap)/2,panel:0},{...d,y:d.y+(d.h+c.gap)/2,h:(d.h-c.gap)/2,panel:1}]):rows;
-    return {envelope:e,rows,panels,space,ok};
+    const problems=[];
+    if(!ok)problems.push('Brak miejsca na poprawny podział.');
+    // cell.ext already halves only the edges shared with another opening.
+    if(cfg.fit==='half'&&rows.some(({row})=>c.ext[row.side==='left'?'l':'r']!==c.board/2))
+      problems.push('Zawias bliźniaczy wymaga wspólnej przegrody po stronie zawiasu.');
+    if(cfg.type==='swing'&&rows.length>2)problems.push('Podziel wnętrze. Środkowe drzwi potrzebują boku do zawiasów.');
+    if(cfg.type!=='swing'&&cfg.fit!=='overlay')problems.push('Ten front wymaga osadzenia nakładanego.');
+    // Blum PL, PDF 10, 18, 30, 36, 42, 52, 58. Necessary limits only.
+    const limits={hf:[480,1200,264],hs:[350,800,264],hl:[300,580,264],hk:[205,600],hki:[0,600],hks:[0,600],hkxs:[240,600,125]};
+    for(const {row} of rows){
+      const range=limits[row.system];
+      if(row.brand!=='Blum'||!range)continue;
+      const [min,max,depth]=range, name=family(cfg,row);
+      if(e.h<min||e.h>max)problems.push(name+' – wysokość '+(min?min+'–':'do ')+max+' mm.');
+      if(depth&&c.depth<depth)problems.push(name+' wymaga minimum '+depth+' mm głębokości wewnętrznej.');
+      if(['hf','hs','hl','hk','hki'].includes(row.system)&&e.w>1800)problems.push(name+' – maksymalna szerokość 1800 mm.');
+      if(row.system==='hki'&&(c.board<16||c.board>25))problems.push('HKi wymaga boków 16–25 mm.');
+    }
+    return {envelope:e,rows,panels,space,ok,problems};
   }
   function resize(cfg,c,i,w){const l=layout(cfg,c),n=cfg.rows.length;if(n<2||!l.ok)return false;const j=i===n-1?i-1:i+1,total=l.rows[i].w+l.rows[j].w;const widths=l.rows.map(d=>d.w);widths[i]=clamp(num(w,widths[i]),45,total-45);widths[j]=total-widths[i];cfg.rows.forEach((r,k)=>r.weight=widths[k]);return true}
   const family=(cfg,r)=>families[cfg.type]?.[r.brand]?.find(s=>s[0]===r.system)?.[1]||'Do doboru';
@@ -181,7 +199,7 @@ const FrontUI=(()=>{
       $('#frontTechNote').textContent=draft.type==='swing'?kitDescription(draft,r,l.rows[active<0?0:active]?.h)+'. Liczba kompletów do doboru.':draft.type==='slide'?'System przesuwny do późniejszego doboru; pokazano tylko schemat podziału.':family(draft,r)+' · rodzina okuć, dobór wymiarowy planowany.'+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
       $('#frontRemove').hidden=!scopes[scope].config;$('#frontAdvanced').hidden=!advanced;$('#frontWidthWrap').hidden=active<0||draft.rows.length<2;$('#frontWidth').value=active<0?'':mm(l.rows[active]?.w||0);
       $('#frontSummary').innerHTML='<strong>'+types[draft.type]+'</strong> · '+fits[draft.fit]+' · '+l.panels.length+' front(y)<br>Płyta '+c().board+' mm · szczelina '+c().gap+' mm';
-      $('#frontWarning').textContent=!l.ok?'Brak miejsca na poprawny podział.':scopes[scope].warning||'';$('#frontNotice').textContent=notice;draw();
+      $('[data-front-apply]').disabled=!l.ok;$('[data-front-apply]').textContent=l.problems.length?'Zapisz szkic':'Zatwierdź';$('#frontWarning').textContent=[...l.problems,scopes[scope].warning].filter(Boolean).join(' ');$('#frontNotice').textContent=notice;draw();
     }
     root.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;notice='';
       if('frontCancel'in d)return cancel();if('frontRemove'in d)return remove(scopes[scope].id);if('frontApply'in d){if(L().ok)apply(clone(draft),scopes[scope].id);return}

@@ -78,6 +78,21 @@ const CabinetUI=(()=>{
     const root=c.id+'/shell/';
     walk(c.tree,t,t,c.w-2*t,c.h-2*t,{left:root+'left',right:root+'right',bottom:root+'bottom',top:root+'top'});
     const panels=[...expected,...interior],byId=new Map(panels.map(p=>[p.id,p]));
+    // A shared face is intentional. Only positive volume on all axes is a clash.
+    const clashes=[];
+    function checkPair(a,b,appliance=false){
+      const size=['x','y','z'].map((k,i)=>{
+        const d=['w','d','h'][i];
+        return Math.min(a[k]+a[d],b[k]+b[d])-Math.max(a[k],b[k]);
+      });
+      if(size.some(v=>v<=.001))return;
+      const id=a.id+'>'+b.id;
+      clashes.push({id,parts:[a.id,b.id],size,appliance});
+      issue(id,appliance?a.name+' wchodzi w obszar AGD ('+b.name+'). Sprawdź wymiary urządzenia.':
+        'Płyty nachodzą na siebie: '+a.name+' i '+b.name+'. Zmień podział.');
+    }
+    panels.forEach((a,i)=>{for(let j=0;j<i;j++)checkPair(a,panels[j])});
+    for(const a of interior)for(const b of shell)if(b.kind==='appliance')checkPair(a,b,true);
     // Bounds of nominal swept shaft. Exact drill geometry is intentionally absent.
     function extent(m){const a=m.type==='dowel'?m.insertion.host:0,b=m.type==='dowel'?m.insertion.target:m.length??t;return [m.point.map((v,i)=>v-m.axis[i]*a),m.point.map((v,i)=>v+m.axis[i]*b)]}
     function envelope(m){const r=m.diameter/2+.5,[a,b]=extent(m);return a.map((v,i)=>[Math.min(v,b[i])-r,Math.max(v,b[i])+r])}
@@ -168,12 +183,18 @@ const CabinetUI=(()=>{
       for(let j=0;j<2;j++){
         const i=p.axis==='y'?0:2,sign=j===0?1:-1,host=byId.get(p.supports[j]);
         const hosts=host?[host]:p.supports[j]===root+'top'&&p.axis==='x'&&cfg?.roof==='rails'?expected.filter(q=>q.name.startsWith('Pasek')&&touches(q,p,2,-1)&&actualOverlap(q,p,'x')[1]>actualOverlap(q,p,'x')[0]):[];
-        if(!hosts.length){issue(p.id,'Brak rzeczywistej płyty podpierającej.');continue}
+        if(!hosts.length){
+          connections.push({id:p.id+'/missing/'+j,hostId:p.supports[j],targetId:p.id,status:'missing',mountIds:[]});
+          issue(p.id,'Brak rzeczywistej płyty podpierającej.');continue}
         for(const h of hosts){
           const [lo,hi]=actualOverlap(p,h,'y');
-          if(!(hi>lo)){issue(p.id,'Brak wspólnej głębokości mocowania.');continue}
+          if(!(hi>lo)){
+            connections.push({id:h.id+'>'+p.id+'/depth',hostId:h.id,targetId:p.id,status:'missing',mountIds:[]});
+            issue(p.id,'Brak wspólnej głębokości mocowania.');continue}
           const point=[p.x+p.w/2,0,p.adjustable?p.z-policy.pinContact:p.z+p.h/2];
-          if(p.adjustable&&!touches(h,p,i,sign,policy.sideClearance)){issue(p.id,'Brak właściwego podparcia półki wyjmowanej.');continue}
+          if(p.adjustable&&!touches(h,p,i,sign,policy.sideClearance)){
+            connections.push({id:h.id+'>'+p.id+'/support',hostId:h.id,targetId:p.id,status:'missing',mountIds:[]});
+            issue(p.id,'Brak właściwego podparcia półki wyjmowanej.');continue}
           joint(h,p,i,sign,1,point,lo,hi,p.adjustable?'pin':'confirmat',p.adjustable?policy.sideClearance:0);
         }
       }
@@ -197,13 +218,13 @@ const CabinetUI=(()=>{
           supportConflicts.push({siteId:site.id,mountId:m.id,hostId:site.hostId});
       }
     }
-    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,collisionReport:{blocked,supportConflicts,unresolved:connections.filter(c=>c.status!=='nominal').map(c=>c.id)},productionReady:false};
+    return {version:1,policy:'workshop@1',shell,interior,openings,connections,mounts,supportSites,warnings,collisionReport:{blocked,supportConflicts,clashes,unresolved:connections.filter(c=>c.status!=='nominal').map(c=>c.id).concat(clashes.map(x=>x.id))},productionReady:false};
   }
   // Derive two per-plate marking entries from each physical fastener. The
   // nominal diameter belongs to the fastener, never to a pilot/step drill.
   function mountingPlan(g){
     const panels=[...g.shell,...g.interior].filter(p=>p.kind==='panel'||p.kind==='hdf');
-    const sheets=panels.map((part,i)=>({part,code:'P'+String(i+1).padStart(2,'0'),faces:[]}));
+    const sheets=panels.map((part,i)=>({part,code:'P'+String(i+1).padStart(2,'0'),faces:[]})).filter(s=>!s.part.shared);
     const index=new Map(sheets.map(s=>[s.part.id,s]));
     const dims=p=>[p.w,p.d,p.h],origin=p=>[p.x,p.y,p.z];
     const faceNames={'X-':'Lewa','X+':'Prawa','Y-':'Przednia','Y+':'Tylna','Z-':'Dolna','Z+':'Górna'};
@@ -236,14 +257,14 @@ const CabinetUI=(()=>{
   // tool-access or load-bearing assembly sequence. Fixed partitions belong
   // to the open structure; recessed backs cannot be added like overlay HDF.
   function assemblyPlan(g){
-    const sheets=mountingPlan(g),shell=g.shell.filter(p=>p.kind==='panel'&&!p.name.startsWith('Plecy')&&p.name!=='Cokół'),back=g.shell.filter(p=>p.name.startsWith('Plecy')),fixed=g.interior.filter(p=>!p.adjustable),loose=g.interior.filter(p=>p.adjustable),support=g.shell.filter(p=>p.kind==='support'||p.name==='Cokół');
+    const sheets=mountingPlan(g),shell=g.shell.filter(p=>p.kind==='panel'&&!p.name.startsWith('Plecy')&&p.name!=='Cokół'),back=g.shell.filter(p=>p.name.startsWith('Plecy')),fixed=g.interior.filter(p=>!p.adjustable),loose=g.interior.filter(p=>p.adjustable),support=g.shell.filter(p=>p.kind==='support'||p.name==='Cokół'&&!p.shared);
     if(!shell.length)return [];
     const steps=[],assembled=[];
     const step=(key,title,description,parts,add=true)=>{if(!parts.length&&key!=='square')return;const focus=parts.map(p=>p.id);if(add)assembled.push(...focus.filter(id=>!assembled.includes(id)));steps.push({key,title,description,focus,visible:add?[...assembled]:focus})};
     step('prepare','Przygotuj płyty','Porównaj oznaczenia i wymiary. Sprawdź sposób wiercenia dla wybranego łącznika.',sheets.map(s=>s.part),false);
     const overlay=back.filter(p=>p.name==='Plecy HDF 3 mm'),inside=back.filter(p=>!overlay.includes(p));
     step('structure','Złóż konstrukcję','Złóż boki, dno i górę lub paski. Stałe podziały i plecy wewnętrzne dopasuj przed zamknięciem korpusu; sprawdź dostęp do łączników.',[...shell,...fixed,...inside]);
-    step('square','Sprawdź przekątne','Ustaw korpus bez przekoszenia, zanim zamocujesz plecy nakładane.',[],true);
+    step('square','Sprawdź przekątne',overlay.length?'Ustaw korpus bez przekoszenia, zanim zamocujesz plecy nakładane.':'Porównaj obie przekątne i wyrównaj korpus.',[],true);
     step('back','Zamocuj plecy nakładane','Sprawdź równe przekątne i punkty na tylnych krawędziach.',overlay);
     step('support','Zaplanuj podparcie','Złote strefy nie są rozstawem otworów. Dobierz rzeczywiste okucia i sprawdź nośność.',support.length?support:g.supportSites.length?shell.filter(p=>g.supportSites.some(m=>m.hostId===p.id)):[]);
     step('shelves','Włóż półki wyjmowane','Dopiero po zamknięciu konstrukcji włóż podpórki i dopasuj półki.',loose);
