@@ -532,3 +532,7 @@ test('Walidacja układu: odrzuca zduplikowane identyfikatory, nieznane AGD i bł
 test('Stary plik pozbawiony identyfikatorów korpusów zachowuje wszystkie elementy',()=>{
  const b=boot();b.run('project.furniture[0].cabinets.forEach(c=>delete c.id);render()');assert.equal(b.run('furnitureLayout(F()).items.length'),3);assert.equal(b.run('new Set(F().cabinets.map(c=>c.id)).size'),3);
 });
+test('Zmywarka wybrana z kreatora korpusu: bezpośrednie dodanie wnęki zamiast korpusu',()=>{
+ const b=boot();kitchen(b);b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'dishwasher'});assert.match(b.node('#modalBody').innerHTML,/Dodaj miejsce na zmywarkę/);
+ b.drawerClick({cabSpace:'1'});assert.equal(b.run('F().cabinets.length'),1);assert.equal(b.run('selectedExtra().type'),'dishwasher');assert.equal(b.run('level'),'furniture');assert.equal(b.node('#modal').hidden,true);
+});
