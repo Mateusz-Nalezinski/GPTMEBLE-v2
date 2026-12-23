@@ -69,6 +69,12 @@ Nie traktować szkiców, podglądów, przykładowych obliczeń ani pozycji katal
 - Lokalny autozapis ostatniego zatwierdzonego projektu (localStorage w tej samej przeglądarce), także po przesunięciu, undo/redo; ponowne otwarcie strony przywraca kopię. Anulowanie kreatora nie zapisuje zmian; błąd zapisu widoczny, ręczny JSON nadal działa. Nowy projekt lub otwarcie pliku zastępuje lokalną kopię; nie jest to synchronizacja, archiwum wielu projektów ani kopia w chmurze. Na małym ekranie ostrzeżenie o kolizjach AGD pozostaje widoczne.
 - Status: zaimplementowano, 37 testów Node, w tym 8 regresji etapu 1. Odbiór wizualny właściciela nadal wymagany; zaawansowane reguły produkcyjne i pełna kinematyka poza zakresem.
 
+## Układ zabudowy — etap 2A/2B (23.12.2026)
+- Nowy → Zabudowa kuchni rozpoczyna od kreatora pierwszej szafki i otwiera widok mebla. Kafelki Korpus dolny + / Korpus górny + otwierają dotychczasowy kreator z właściwym ustawieniem domyślnym; po dodaniu można od razu wyposażyć wnętrze. W widoku mebla widoczne wymiary wybranego korpusu oraz wysokość dolnej krawędzi i odsunięcie całego górnego rzędu od lewej.
+- Jeden model V2: płaska tablica korpusów zachowana, typ wiszący należy do górnego rzędu; pozostałe do dolnego. Opcjonalne `furniture.layout={version:1,upperHeight:1400,upperOffset:0}` (mm). Starszy zapis bez tego pola jest nadal poprawny. Rzędy niezależnie dosuwają się do siebie, wspólny tył; przeciąganie w obrębie rzędu albo kafelki W lewo/W prawo, powielenie obok, usuwanie i undo/redo. Nóżki liczone pod korpusem. Podgląd elewacji, rzutu i aksonometrii korzysta z tych samych położeń; szczeliny sąsiednich frontów wyłącznie w jednym rzędzie z nakładaniem wysokości.
+- Proste ostrzeżenie o nakładaniu się dolnych i górnych obrysów; nie jest to pełna walidacja kolizji, urządzeń, ścian ani montażu. Jeden prosty odcinek, wspólna wysokość górnych korpusów i wspólne odsunięcie; indywidualne przesuwanie w pionie, wnęki, narożniki, wspólny blat i cokół oraz produkcja pozostają poza tym etapem.
+- Status: zaimplementowano i sprawdzono 42 testami Node, w tym 5 nowych regresji układu, zapisu, kolejności, frontów i kolizji. Odbiór wizualny właściciela nadal wymagany.
+
 ## Odbiór UI (przed pracą nad silnikiem)
 - [ ] Utworzyć korpus od zera, przełączyć tryb prosty/zaawansowany, sprawdzić zlew, płytę, wiszący, zmywarkę (bez korpusu), edycję i cofanie.
 - [ ] Utworzyć pomieszczenie, zmienić wymiary, dodać drzwi/okno i umieścić mebel.

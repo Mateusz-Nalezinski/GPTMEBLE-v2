@@ -428,3 +428,47 @@ test('Mobile: przycisk frontów nie jest częścią ukrywanego zoomu, ostrzeżen
   assert.match(css,/#panelHint\.appliance-warning\{display:block/);
   assert.match(html,/id="draftStatus"/);
 });
+function kitchen(b){b.click({act:'new'});b.choose('kitchen');b.drawerClick({cabApply:'1'});assert.equal(b.run('level'),'furniture')}
+function addRow(b,upper=false){b.click({tool:upper?'upperCabinet':'cabinet'});b.drawerClick({cabApply:'1'});b.click({level:'furniture'})}
+function changeField(b,field,value,min,max){b.listeners.get('change')({target:{dataset:{field},type:'number',value:String(value),min:String(min),max:String(max)}})}
+test('Kuchnia: dwa rzędy, osobne domyślne wymiary, prawdziwa wysokość i wspólny tył',()=>{
+ const b=boot();kitchen(b);addRow(b);addRow(b,true);
+ assert.equal(b.run('C().cabinetConfig.location'),'wall');assert.equal(b.run('C().d'),320);
+ assert.deepEqual(JSON.parse(b.run('JSON.stringify(furnitureLayout(F()).items.map(a=>[a.row,a.x,a.y,a.z]))')),[['lower',0,0,100],['lower',600,0,100],['upper',0,190,1400]]);
+ assert.equal(b.run('furnitureWidth(F())'),1200);assert.equal(b.run('furnitureLayout(F()).height'),2120);
+ changeField(b,'layout.upperHeight',1500,0,5000);changeField(b,'layout.upperOffset',300,0,10000);changeField(b,'cab.w',900,200,3000);
+ assert.equal(b.run('furnitureLayout(F()).items[2].x'),300);assert.equal(b.run('furnitureLayout(F()).height'),2220);
+ assert.equal(b.run('furnitureWidth(F())'),1200);
+ b.click({view:'iso'});b.click({level:'room'});b.click({tool:'rotate'});b.click({view:'iso'});
+ assert.deepEqual(JSON.parse(b.run('JSON.stringify(rotatePlan(F(),0,0))')),[510,0]);
+ assert.equal(boot(b.storage).run('F().layout.upperHeight'),1500);
+});
+test('Szczeliny frontów: tylko sąsiedzi w tym samym rzędzie',()=>{
+ const b=boot();kitchen(b);addRow(b,true);assert.equal(b.run('drawerContext(F().cabinets[0],F().cabinets[0].tree.id).edge.r'),3);
+ addRow(b);assert.equal(b.run('drawerContext(F().cabinets[0],F().cabinets[0].tree.id).edge.r'),1.5);
+ assert.equal(b.run('drawerContext(F().cabinets[1],F().cabinets[1].tree.id).edge.l'),3);
+ addRow(b,true);assert.equal(b.run('drawerContext(F().cabinets[1],F().cabinets[1].tree.id).edge.r'),1.5);
+});
+test('Dwa rzędy: niezależna zmiana kolejności, przeciąganie, anulowanie, undo',()=>{
+ const b=boot();kitchen(b);addRow(b,true);addRow(b);addRow(b,true);
+ const orig=b.run('JSON.stringify(F().cabinets.map(c=>c.id))'),upper=b.run('C().id');
+ b.click({tool:'cabLeft'});assert.equal(b.run('F().cabinets[1].id'),upper);assert.equal(b.run('ci'),1);
+ b.click({act:'undo'});assert.equal(b.run('JSON.stringify(F().cabinets.map(c=>c.id))'),orig);
+ const h=JSON.parse(b.run('JSON.stringify(hits.find(a=>a.i===3))')),dest=JSON.parse(b.run('JSON.stringify(hits.find(a=>a.i===1))'));
+ const x=h.x+h.w/2,y=h.y+h.h/2,dx=dest.x+dest.w/2-5;
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',dx,y);b.pointer('pointercancel',dx,y);assert.equal(b.run('JSON.stringify(F().cabinets.map(c=>c.id))'),orig);
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',dx,y);b.pointer('pointerup',dx,y);
+ assert.equal(b.run('F().cabinets[1].id'),upper);assert.equal(b.run('ci'),1);
+ b.click({act:'undo'});assert.equal(b.run('JSON.stringify(F().cabinets.map(c=>c.id))'),orig);
+});
+test('Górna szafka: edycja wnętrza, powielenie, usuwanie i ostrzeżenie o kolizji',()=>{
+ const b=boot();kitchen(b);addRow(b,true);b.click({act:'editCabinet'});b.click({tool:'shelf'});b.click({tool:'front'});b.drawerClick({frontApply:''});b.click({level:'furniture'});
+ b.click({tool:'copy'});assert.equal(b.run('cabRow(C())'),'upper');assert.equal(b.run('frontGroups(C()).length'),1);assert.equal(b.run('F().cabinets.length'),3);
+ b.click({tool:'delete'});assert.equal(b.run('F().cabinets.length'),2);
+ changeField(b,'layout.upperHeight',500,0,5000);assert.equal(b.run('furnitureLayout(F()).collision'),true);assert.match(b.node('#panelHint').textContent,/nachodzą/);
+ b.click({act:'undo'});assert.equal(b.run('furnitureLayout(F()).collision'),false);
+});
+test('Stary projekt bez layout pozostaje poprawny, niepoprawne parametry są odrzucane',()=>{
+ const b=boot();assert.equal(b.run('validProject(project)'),true);assert.equal(b.run('F().layout'),undefined);assert.equal(b.run('furnitureWidth(F())'),1800);assert.equal(b.run('furnitureLayout(F()).height'),2100);
+ assert.equal(b.run('F().layout={version:1,upperHeight:-1,upperOffset:0};validProject(project)'),false);
+});
