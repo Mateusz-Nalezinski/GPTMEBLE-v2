@@ -205,3 +205,8 @@ Three.js 0.187.0 z OrbitControls jest ładowany lokalnie dopiero po wejściu w 3
 - Własny model V2 ma dwa prostopadłe plecy z płyty, pełne dno i górę, półki o dopasowanym obrysie i osobny blat w dolnym rzędzie przy włączonej automatyce. Wymiary formatek określają prostokąt przed wycięciem, opis podaje wycięcie lub skos. Obwód i obrzeże liczone są po obrysie. Czerwone krawędzie pokazują miejsca bez okleiny.
 - Zamiast półek można wybrać karuzelę ¾. Dolna ślepa przewiduje również nerkę lub kosze wysuwane. Karuzela jest statyczna, ruch drzwi i koszy poglądowy. Okucia, luzy i wiercenia trzeba dobrać według konkretnego systemu. Rzut montażowy służy do planowania. Edytor nadal prowadzi prosty rząd, bez automatycznego skrętu sąsiednich szafek.
 - Źródło wariantów i przykładowych wymiarów – Tomasz Wasiak „Jak zrobić meble kuchenne na wymiar” v.2, strony PDF 47–48, 59–60, 86–96, 170–172, 183–184. Uproszczona konstrukcja V2 różni się od przykładów z HDF.
+
+### Połączenie narożnika ze zlewem · 24.12.2026
+
+- Blenda za narożnikiem korzysta z głębokości boku. Dla narożnika 860 × 860 mm, boku 510 mm, blendy 50 mm i zlewu 600 × 510 mm blat prosty ma 650 × 535 mm przy wysuwie 25 mm. Dwa odcinki stykają się bez uskoku. Cokół narożnika L jest cofnięty o 40 mm tak jak prosty.
+- Oklejamy również krótkie końce dna i góry narożnika oraz wychodzące na te końce krawędzie pleców. Półki mają obrzeże od frontu. Pod zlewem dochodzą boczne krawędzie dna i górne krawędzie boków. Te same długości obowiązują w podglądzie, formatkach i wycenie.

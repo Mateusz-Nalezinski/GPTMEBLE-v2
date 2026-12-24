@@ -172,14 +172,19 @@ function furnitureLayout(f){
  const l=layoutConfig(f),raw=slotEntries(f),offset={lower:0,upper:l.upperOffset},items=raw.map((a,i)=>{let c=a.c,z=a.row==='upper'?l.upperHeight:a.extra?0:supportHeight(c);if(a.extra&&c.type==='filler'){const peers=raw.filter(b=>b.row===a.row),j=peers.indexOf(a),near=[...peers.slice(0,j).reverse(),...peers.slice(j+1)].find(b=>!b.extra||!['gap','filler'].includes(b.c.type));if(near){
  const panel=near.extra?extraPanel(near.c):null;
  z=a.row==='upper'?l.upperHeight:near.extra?(panel?Math.max(0,panel.z-project.gap):0):supportHeight(near.c);
- c={...c,h:panel?near.c.h-z:near.c.h,d:near.c.d}
+ // A filler on the outgoing arm follows its front, not the corner's bounding box.
+ const outgoing=CornerUI.has(near.c)&&peers.indexOf(near)<j;
+ const d=outgoing?CornerUI.settings(near.c.cabinetConfig).arm:near.c.d;
+ c={...c,h:panel?near.c.h-z:near.c.h,d}
 }}const x=offset[a.row];offset[a.row]+=c.w;return {...a,c,x,z,top:z+c.h}});
  const lower=items.filter(a=>a.row==='lower'),upper=items.filter(a=>a.row==='upper'),notes=[],tops=[],kicks=[];let run=null;
- const base=a=>!a.extra&&!CornerUI.has(a.c)&&CabinetUI.config(a.c)?.location==='counter';
- for(const a of lower){const adjacent=a.c.type==='filler'&&lower.some(b=>base(b)&&b.top===a.top&&(b.x+b.c.w===a.x||a.x+a.c.w===b.x)),eligible=base(a)||a.extra&&(['dishwasher','washer'].includes(a.c.type)||a.c.type==='gap'&&a.c.cover||adjacent);
- if(!eligible){run=null;continue}if(!run||run.z!==a.top){if(run&&l.worktop)notes.push('Różne wysokości – blat rozdzielony.');run={x:a.x,w:a.c.w,z:a.top,d:a.c.d,hasCab:base(a),members:[a]};tops.push(run)}else{run.w+=a.c.w;run.d=Math.max(run.d,a.c.d);run.hasCab||=base(a);run.members.push(a)}}
+ const counter=a=>!a.extra&&CabinetUI.config(a.c)?.location==='counter';
+ const base=a=>counter(a)&&!CornerUI.has(a.c);
+ const cornerFiller=(a,kick=false)=>a.c.type==='filler'&&lower.some(b=>counter(b)&&CornerUI.has(b.c)&&b.top===a.top&&b.x+b.c.w===a.x&&(!kick||CabinetUI.config(b.c).support==='plinth'));
+ for(const a of lower){const adjacent=a.c.type==='filler'&&lower.some(b=>base(b)&&b.top===a.top&&(b.x+b.c.w===a.x||a.x+a.c.w===b.x)),eligible=base(a)||cornerFiller(a)||a.extra&&(['dishwasher','washer'].includes(a.c.type)||a.c.type==='gap'&&a.c.cover||adjacent);
+ if(!eligible){run=null;continue}if(!run||run.z!==a.top){if(run&&l.worktop)notes.push('Różne wysokości – blat rozdzielony.');run={x:a.x,w:a.c.w,z:a.top,d:a.c.d,hasCab:base(a)||cornerFiller(a),members:[a]};tops.push(run)}else{run.w+=a.c.w;run.d=Math.max(run.d,a.c.d);run.hasCab||=base(a);run.members.push(a)}}
  const worktops=l.worktop?tops.filter(t=>t.hasCab).map(t=>({...t,d:t.d+l.overhang,h:l.topThickness})):[];if(l.worktop&&tops.some(t=>!t.hasCab))notes.push('Wnęka bez podparcia blatu.');if(l.worktop&&worktops.some(t=>!base(t.members[0])&&t.members[0].c.type!=='filler'||!base(t.members.at(-1))&&t.members.at(-1).c.type!=='filler'))notes.push('Sprawdź podparcie końca blatu.');
- run=null;for(const a of lower){const cfg=!a.extra&&CabinetUI.config(a.c),ok=base(a)&&cfg?.support==='plinth'||a.extra&&a.c.type==='filler'&&a.z>0&&lower.some(b=>base(b)&&b.z===a.z&&(b.x+b.c.w===a.x||a.x+a.c.w===b.x));if(!ok){run=null;continue}if(!run||run.h!==a.z||run.d!==a.c.d){run={x:a.x,w:a.c.w,h:a.z,d:a.c.d};kicks.push(run)}else run.w+=a.c.w}
+ run=null;for(const a of lower){const cfg=!a.extra&&CabinetUI.config(a.c),ok=base(a)&&cfg?.support==='plinth'||cornerFiller(a,true)&&a.z>0||a.extra&&a.c.type==='filler'&&a.z>0&&lower.some(b=>base(b)&&b.z===a.z&&(b.x+b.c.w===a.x||a.x+a.c.w===b.x));if(!ok){run=null;continue}if(!run||run.h!==a.z||run.d!==a.c.d){run={x:a.x,w:a.c.w,h:a.z,d:a.c.d};kicks.push(run)}else run.w+=a.c.w}
  if(l.worktop)for(const a of lower){
    if(!CornerUI.has(a.c)||a.c.cabinetConfig.location!=='counter')continue;
    const m=cornerModel(a.c);if(m.error)continue;
@@ -192,7 +197,7 @@ function furnitureLayout(f){
  for(const a of items)a.y=depth-a.c.d;for(const t of worktops)t.y=depth-t.d;for(const t of plinths){
  const member=lower.find(a=>!a.extra&&a.x>=t.x&&a.x<t.x+t.w);
  const panel=member&&CabinetUI.geometry(member.c,project.board)?.find(p=>p.name==='Cokół');
- t.y=depth-t.d+(panel?.y??25);t.d=panel?.d??18;t.z=0;t.h=panel?.h??t.h;
+ t.y=depth-t.d+(panel?.y??40);t.d=panel?.d??18;t.z=0;t.h=panel?.h??t.h;
 }
  const width=Math.max(1,offset.lower,upper.length?offset.upper:0),height=Math.max(1,...items.map(a=>a.top),...worktops.map(t=>t.z+t.h));
  const collision=lower.some(a=>a.c.type!=='gap'&&upper.some(b=>b.c.type!=='gap'&&a.x<b.x+b.c.w&&b.x<a.x+a.c.w&&a.top>b.z&&b.top>a.z))||worktops.some(a=>upper.some(b=>b.c.type!=='gap'&&a.x<b.x+b.c.w&&b.x<a.x+a.w&&a.z+a.h>b.z&&b.top>a.z));

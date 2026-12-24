@@ -91,7 +91,11 @@ const CabinetUI=(()=>{
     if(p.kind!=='panel')return null;
     const flat=p.axis==='y'||(!p.axis&&p.h<=Math.min(p.w,p.d));
     const edges=flat?[0,1,4,5]:p.d<p.h&&p.d<p.w?[0,1,2,3]:[2,3,4,5];
-    const covered=c.allEdges||!edges.includes(4)?edges:p.name.startsWith('Pasek tylny')?[]:[4];
+    const sink=c.cabinetConfig?.purpose==='sink';
+    const covered=c.allEdges||!edges.includes(4)?edges:
+      sink&&p.name==='Dno'?[0,1,4]:
+      sink&&p.name.startsWith('Bok ')?[2,4]:
+      p.name.startsWith('Pasek tylny')?[]:[4];
     const length=i=>i<2?(flat?p.d:p.h):i<4?(edges.includes(4)?p.d:p.w):(flat?p.w:p.h);
     return {edges,raw:edges.filter(i=>!covered.includes(i)),covered,mm:covered.reduce((n,i)=>n+length(i),0)};
   }

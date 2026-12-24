@@ -1135,7 +1135,7 @@ test('Narożna L · dwa różne ramiona, wycięcie i długość obrzeża',()=>{
  assert.equal(kitchenKit('cornerL','built').run('furnitureLayout(F()).worktops.length'),0);
  const b=kitchenKit('cornerL','counter');b.run('C().d=730;C().w=878');
  const a=b.run('cornerModel(C()).pieces[0]');
- assert.equal(a.area,878*730-368*220);assert.equal(a.band,368+220);
+ assert.equal(a.area,878*730-368*220);assert.equal(a.band,368+220+2*510);
  assert.equal(a.cutLength,2*(878+730));
  assert.equal(b.run('kitFaces(C()).map(v=>v.w).join()'),'197.5,345.5');
  assert.equal(b.run('furnitureLayout(F()).worktops[0].contour.area'),878*730-(368-25)*(220-25));
@@ -1148,7 +1148,7 @@ test('Narożna 45° · przekątna, lewa i prawa strona, kontrola ramion',()=>{
  const b=kitchenKit('corner45');const diagonal=Math.hypot(390,390);
  assert.equal(b.run('kitFaces(C())[0].w'),diagonal-6);
  assert.equal(b.run('cornerModel(C()).pieces[0].area'),900**2-390**2/2);
- assert.equal(b.run('cornerModel(C()).pieces[0].band'),diagonal);
+ assert.equal(b.run('cornerModel(C()).pieces[0].band'),diagonal+2*510);
  const pose=()=>b.run('(()=>{const m=cornerModel(C());return CornerUI.pose(m,m.faces[0],0)})()');
  const a=pose();b.run("C().cabinetConfig.hand='right'");const other=pose();
  assert.ok(Math.hypot(a.x-other.x,a.y-other.y)<1e-6);
@@ -1187,4 +1187,32 @@ test('Ślepa · zamiana fabrycznej półki na kosze i z powrotem',()=>{
   assert.equal(b.run('C().tree.axis==="y"'),v==='shelf');
   assert.equal(b.run('hasBaskets(C())'),v!=='shelf');
  }
+});
+test('Narożnik → blenda → zlew · wspólna linia frontów, blatu i cokołu',()=>{
+ for(const purpose of ['cornerL','cornerFold','corner45']){
+  const b=kitchenKit(purpose,'counter');
+  b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'sink'});b.drawerClick({cabApply:'1'});
+  b.click({level:'furniture'});b.run('ci=0');b.click({tool:'addFiller'});
+  for(const overhang of [25,0,50]){
+   b.run('setLayout(F(),{overhang:'+overhang+'})');
+   const l=b.run('furnitureLayout(F())'),[corner,filler,sink]=l.items;
+   assert.equal(filler.c.type,'filler');assert.equal(filler.c.d,510);assert.equal(filler.y,sink.y);
+   const end=l.worktops.find(t=>t.contour),straight=l.worktops.find(t=>!t.contour);
+   assert.equal(end.x+end.w,straight.x);assert.equal(end.z,straight.z);
+   assert.equal(straight.d,510+overhang);assert.equal(straight.w,sink.c.w+filler.c.w);
+   assert.equal(straight.y,end.y+end.contour.points.at(-2)[1]);
+   assert.equal(l.plinths[0].x,corner.c.w);assert.equal(l.plinths[0].y,sink.y+40);
+  }
+  assert.equal(b.run('parts().find(p=>p.name.endsWith("Dno")).band'),1620);
+  assert.equal(b.run('parts().find(p=>p.name.endsWith("Bok prawy")).band'),720-18+510);
+ }
+});
+test('Narożnik · oba końce wieńców i pleców oklejone, półki zachowują obrzeża od przodu',()=>{
+ const b=kitchenKit('cornerL','counter'),p=b.run('cornerModel(C()).pieces');
+ for(const a of p.slice(0,2)){
+  assert.equal(a.raw.join(), '0,5');assert.equal(a.band,1720);
+  assert.equal(b.run('parts().find(p=>p.name.includes('+JSON.stringify(a.name)+')).band'),a.band);
+ }
+ assert.equal(p[2].raw.includes(4),false);assert.equal(p[3].raw.includes(0),false);
+ assert.equal(p.find(a=>a.name.startsWith('Półka')).band,2*(350-18));
 });

@@ -50,7 +50,7 @@ const CornerUI=(()=>{
     const board=(label,inset,z)=>{
       const p=outline(inset);
       const note=title+' '+(w-inset-a)+' × '+(b-inset);
-      pieces.push(slab(label+' · '+note,p,z,t,edges,all));
+      pieces.push(slab(label+' · '+note,p,z,t,inset?edges:[1,...edges,p.length-2],all));
     };
     board('Dno',0,0);board('Góra',0,h-t);
     // Two perpendicular structural backs, neither occupies the same corner twice.
@@ -59,7 +59,7 @@ const CornerUI=(()=>{
       pieces.push({name,x,y,w:width,d:depth,h:h-2*t,z:t,kind:'wall',raw:all?[]:raw,
         cut:[h-2*t,Math.max(width,depth)],band:all?2*(h-2*t+Math.max(width,depth)):edge==null?0:h-2*t});
     };
-    side('Plecy A',0,0,t,d,null);side('Plecy B',t,d-t,w-t,t,null);
+    side('Plecy A',0,0,t,d,4);side('Plecy B',t,d-t,w-t,t,0);
     side('Bok A',t,0,a-t,t,0);side('Bok B',w-t,b,t,a-t,4);
     if(k.carousel){
       const r=Math.min(a-t-16,w-a-t-10,b-t-10);
@@ -83,7 +83,7 @@ const CornerUI=(()=>{
         if(diag){
           const n=Math.hypot(w-a,b);
           pieces.push({name:'Cokół skośny',x:(a+w)/2-25,y:b/2+25,z:-leg,w:n,d:t,h:leg-3,angle:Math.PI/4,kind:'toe',cut:[n,leg-3],band:2*(n+leg-3)});
-        }else{toe(a-45-t,0,t,b+45);toe(a-45-t,b+45,w-a+45+t,t)}
+        }else{toe(a-40-t,0,t,b+40);toe(a-40-t,b+40,w-a+40+t,t)}
       }
     }
     const door=(name,x,y,angle,width,index)=>faces.push({name,x,y,angle,w:width,d:t,h:h-2*gap,z:gap,index,action:'swing'});
