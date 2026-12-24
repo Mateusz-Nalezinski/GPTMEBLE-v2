@@ -1,18 +1,23 @@
 'use strict';
 // Cabinet UI intent and shared, deliberately non-production envelope illustration.
 const CabinetUI=(()=>{
-  const locations={counter:['Pod blatem',600,720,510],wall:['Na ścianie',600,720,320],floor:['Na podłodze',800,800,450],built:['W zabudowie',600,2100,580]};
-  const purposes={counter:[['general','Zwykła'],['sink','Pod zlew'],['hob','Pod płytę'],['oven','Pod piekarnik'],['cargo','Cargo'],['dishwasher','Zmywarka']],wall:[['general','Zwykła'],['hood','Pod okap'],['microwave','Pod mikrofalę']],floor:[['general','Zwykła'],['open','Otwarty regał']],built:[['general','Zwykła'],['fridge','Pod lodówkę'],['oven','Pod piekarnik'],['microwave','Pod mikrofalę'],['cargo','Cargo']]};
+  const locations={counter:['Pod blatem',600,720,510],wall:['Na ścianie',600,720,320],floor:['Na podłodze',800,800,450],built:['Słupek / zabudowa',600,2100,580]};
+  const purposes={counter:[['general','Zwykła'],['sink','Pod zlew'],['hob','Pod płytę'],['oven','Pod piekarnik'],['cargo','Cargo'],['dishwasher','Zmywarka do zabudowy'],['corner','Narożna ślepa']],wall:[['general','Zwykła'],['hood','Pod okap'],['microwave','Pod mikrofalę']],floor:[['general','Zwykła'],['open','Otwarty regał']],built:[['general','Zwykła'],['fridge','Lodówka do zabudowy'],['stack','Piekarnik + mikrofala'],['oven','Pod piekarnik'],['microwave','Pod mikrofalę'],['cargo','Cargo']]};
   const materials=['Dąb naturalny','Biały','Krem','Grafit'], colors=['#cfb58f','#e9e9e3','#e6ddc9','#687571'];
   const label={overlay:'HDF nakładany',groove:'HDF cofnięty',board:'Płyta',none:'Bez pleców',partial:'Plecy częściowe',rails:'Otwarta góra',full:'Pełna góra',vertical:'Pionowe wzmocnienia',lowered:'Obniżone wzmocnienia',open:'Otwarta góra',plinth:'Nóżki + cokół',legs:'Nóżki',floor:'Bez nóżek',wall:'Do ściany'};
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function defaults(location,purpose='general'){
-    const special=['sink','fridge','hood','dishwasher'].includes(purpose);
+    const special=['sink','fridge','hood','dishwasher','stack'].includes(purpose);
     return {version:1,location,purpose,back:special||purpose==='open'?'none':purpose==='oven'||purpose==='hob'?'partial':location==='wall'?'groove':'overlay',roof:purpose==='sink'?'vertical':purpose==='hob'?'lowered':['hood','dishwasher'].includes(purpose)||purpose==='oven'&&location==='counter'?'open':location==='counter'?'rails':'full',support:location==='wall'?'wall':['counter','built'].includes(location)?'plinth':'legs',leg:100,board:null,joinery:'screw'};
   }
   function options(c){const general=['general','cargo','open'].includes(c.purpose);return {roof:c.location==='counter'&&general?['rails','full']:[defaults(c.location,c.purpose).roof],back:general?(c.location==='wall'?['groove','board']:['overlay','groove','board','none']):[defaults(c.location,c.purpose).back],support:c.location==='wall'?['wall']:['counter','built'].includes(c.location)?['plinth','legs']:['legs','floor','plinth']}}
-  function normalize(raw={}){const loc=Object.hasOwn(locations,raw.location)?raw.location:'built',purpose=purposes[loc].some(([p])=>p===raw.purpose)?raw.purpose:'general',cfg=defaults(loc,purpose),allowed=options(cfg);for(const k of ['roof','back','support'])if(allowed[k].includes(raw[k]))cfg[k]=raw[k];if([16,18,19,22,25].includes(raw.board))cfg.board=raw.board;if(Number.isFinite(raw.leg))cfg.leg=clamp(raw.leg,50,300);if(raw.joinery==='hidden')cfg.joinery='hidden';return cfg}
+  function normalize(raw={}){const loc=Object.hasOwn(locations,raw.location)?raw.location:'built',purpose=purposes[loc].some(([p])=>p===raw.purpose)?raw.purpose:'general',cfg=defaults(loc,purpose),allowed=options(cfg);for(const k of ['roof','back','support'])if(allowed[k].includes(raw[k]))cfg[k]=raw[k];if([16,18,19,22,25].includes(raw.board))cfg.board=raw.board;if(Number.isFinite(raw.leg))cfg.leg=clamp(raw.leg,50,300);if(raw.kit===true&&(loc==='built'&&['fridge','cargo','stack'].includes(purpose)||loc==='counter'&&purpose==='corner')){
+      cfg.kit=true;cfg.hand=raw.hand==='right'?'right':'left';
+      for(const [key,value] of Object.entries({sill:720,ovenH:600,microH:380,niche:1780,splitHeight:720,blind:580}))
+        cfg[key]=Number.isFinite(raw[key])?raw[key]:value;
+    }
+    if(raw.joinery==='hidden')cfg.joinery='hidden';return cfg}
   function config(c){return c?.cabinetConfig?.version===1?normalize(c.cabinetConfig):null}
   function board(c,fallback){return config(c)?.board??fallback}
   // Dimensions are carcass outer dimensions, including back, excluding feet and fronts.
@@ -23,6 +28,65 @@ const CabinetUI=(()=>{
       cfg.leg===100&&cfg.support==='legs'&&cfg.joinery==='screw'&&cfg.back==='overlay'&&
       c.w>=200&&c.d>=200&&c.h>=200&&!c.filler&&n?.axis==='y'&&shelfSettings(n).kind==='adjustable'&&
       [n,n.a,n.b].every(x=>x&&!x.front&&!x.frontConfig)&&[n.a,n.b].every(x=>!x.axis&&x.kind==='empty');
+  }
+  // Optional kitchen presets. Old projects retain their original free-form interiors.
+  function kitError(c,t,gap=3){
+    const k=c.cabinetConfig;if(!k?.kit)return '';
+    if(k.purpose==='stack'&&(!(k.sill>=2*t&&k.ovenH>=200&&k.microH>=200)||c.h<k.sill+k.ovenH+k.microH+3*t+60))
+      return 'Sprawdź wysokość słupka i obu wnęk.';
+    if(k.purpose==='corner'&&(!(k.blind>=100)||c.w-k.blind-1.5*gap<200))
+      return 'Zostaw co najmniej 200 mm na drzwi narożne.';
+    if(k.purpose==='fridge'&&(!(k.niche>=400&&k.splitHeight>=100)||k.niche+2*t>c.h||k.splitHeight>=k.niche-80))
+      return 'Sprawdź wysokość wnęki i podział drzwi lodówki.';
+    if(c.d<160||c.w<150||c.h<200||c.w<=2*t+40||c.w<=2*gap||c.h<=2*gap)return 'Brak miejsca na wyposażenie.';
+    return '';
+  }
+  function kitchen(c,fallback,gap=3){
+    const k=config(c),t=board(c,fallback),{w,h,d}=c;
+    const faces=[],inside=[],name=k?.purpose,side=k?.hand||'left';
+    const result={faces,inside};
+    if(!k?.kit||kitError(c,t,gap))return result;
+    function occupied(n){return n&&(n.front||n.frontConfig||n.kind==='drawers'||occupied(n.a)||occupied(n.b))}
+    const manual=occupied(c.tree);
+    const face=(label,z,end,x=gap,width=w-2*gap,action='swing',hand=side)=>{
+      if(!manual&&end-z>gap&&width>0)faces.push({name:label,x,y:-t,z,w:width,d:t,h:end-z,action,hand});
+    };
+    const part=(name,z,height,kind='panel',depth=d-50)=>{
+      inside.push({name,x:t,y:0,z,w:w-2*t,d:depth,h:height,kind});
+    };
+    if(name==='stack'){
+      const a=k.sill,b=a+k.ovenH+t,top=b+k.microH;
+      for(const z of [a-t,b-t,top])part('Podpora wnęki',z,t);
+      part('Piekarnik',a,k.ovenH,'appliance',d-35);
+      part('Mikrofala',b,k.microH,'appliance',d-35);
+      face('Front pod piekarnikiem',gap,a-gap);
+      face('Front nad mikrofalą',top+gap,h-gap);
+    }
+    if(name==='fridge'){
+      const end=t+k.niche,split=k.splitHeight;
+      part('Lodówka',t,k.niche,'appliance',d-45);
+      if(h-end>=2*t+60)part('Półka nad lodówką',end,t);
+      face('Front zamrażarki',gap,split-gap/2);
+      const above=h-end>=2*t+60;
+      face('Front lodówki',split+gap/2,above?end+t/2-gap/2:h-gap);
+      if(above)face('Front nad lodówką',end+t/2+gap/2,h-gap);
+    }
+    if(name==='cargo')face('Front cargo',gap,h-gap,gap,w-2*gap,'pull');
+    if(name==='corner'){
+      const left=side==='left',blind=k.blind;
+      face('Front ślepy',gap,h-gap,left?gap:w-blind+gap/2,blind-1.5*gap,'fixed');
+      face('Drzwi narożne',gap,h-gap,left?blind+gap/2:gap,w-blind-1.5*gap,'swing',left?'right':'left');
+    }
+    return result;
+  }
+  // Faces in BoxGeometry order: right, left, top, bottom, front, rear.
+  function edging(p,c){
+    if(p.kind!=='panel')return null;
+    const flat=p.axis==='y'||(!p.axis&&p.h<=Math.min(p.w,p.d));
+    const edges=flat?[0,1,4,5]:p.d<p.h&&p.d<p.w?[0,1,2,3]:[2,3,4,5];
+    const covered=c.allEdges||!edges.includes(4)?edges:p.name.startsWith('Pasek tylny')?[]:[4];
+    const length=i=>i<2?(flat?p.d:p.h):i<4?(edges.includes(4)?p.d:p.w):(flat?p.w:p.h);
+    return {edges,raw:edges.filter(i=>!covered.includes(i)),covered,mm:covered.reduce((n,i)=>n+length(i),0)};
   }
   function geometry(c,fallback){const cfg=config(c);if(!cfg)return null;const t=board(c,fallback),{w,h,d}=c,depth=d-(cfg.back==='overlay'?3:0),p=[],mat=colors[materials.indexOf(c.material)]||colors[0];
     const add=(name,x,y,z,w,d,h,kind='panel',color=mat,cut=null)=>{if(w>0&&d>0&&h>0)p.push({name,x,y,z,w,d,h,kind,color,cut})};
@@ -48,7 +112,9 @@ const CabinetUI=(()=>{
     if(cfg.purpose==='sink'){const bowlH=Math.min(180,h*.32),z=h-bowlH,by=depth*.23,m=6,col='#b0c6c3';add('Dno komory zlewu',ax,by,z,aw,ad,m,'appliance',col);add('Komora zlewu – przód',ax,by,z+m,aw,m,bowlH-m,'appliance',col);add('Komora zlewu – tył',ax,by+ad-m,z+m,aw,m,bowlH-m,'appliance',col);for(const x of [ax,ax+aw-m])add('Komora zlewu – bok',x,by+m,z+m,m,ad-2*m,bowlH-m,'appliance',col);add('Odpływ',w/2-16,depth*.48,z-65,32,32,65,'appliance','#7e928c');add('Odpływ do tyłu',w/2-16,depth*.48,z-65,32,depth*.52,22,'appliance','#7e928c');add('Bateria',w/2-10,by+ad-18,h,20,20,105,'appliance','#a5b8b2');add('Wylewka',w/2-10,by+ad-78,h+85,20,80,20,'appliance','#a5b8b2')}
     if(cfg.purpose==='hob')add('Płyta grzewcza',ax,depth*.17,h-25,aw,ad,28,'appliance','#536661');
     if(['oven','microwave'].includes(cfg.purpose)){const z=cfg.location==='built'?h*.42:Math.min(120,h*.15);add('Podparcie urządzenia (schemat)',t,0,Math.max(t,z-t),w-2*t,depth*.8,t,'reference',mat);add('Urządzenie',ax,8,z,aw,depth*.7,Math.min(cfg.purpose==='oven'?590:350,h-z-40),'appliance','#889c98')}
-    if(cfg.purpose==='fridge')add('Lodówka',ax,8,t,aw,depth*.75,h-2*t,'appliance','#becac6');if(cfg.purpose==='hood')add('Okap',ax,10,t,aw,depth*.75,Math.min(110,h/3),'appliance','#9aacaa');
+    if(cfg.kit)for(const a of kitchen(c,fallback).inside)
+      add(a.name,a.x,a.y,a.z,a.w,a.d,a.h,a.kind,a.kind==='panel'?mat:a.name==='Lodówka'?'#bcc8c5':'#303a3e',a.kind==='panel'?[a.w,a.d]:null);
+    if(!cfg.kit&&cfg.purpose==='fridge')add('Lodówka',ax,8,t,aw,depth*.75,h-2*t,'appliance','#becac6');if(cfg.purpose==='hood')add('Okap',ax,10,t,aw,depth*.75,Math.min(110,h/3),'appliance','#9aacaa');
     return p;
   }
   // Cabinet-local mm: X right, Y from front to back, Z up.
@@ -313,22 +379,40 @@ const CabinetUI=(()=>{
     if(key==='sink')mark='<path d="M20 20L37 12H87L70 20Z" fill="#8ea9a2"/><path d="M27 21H61L56 38H32Z" fill="#afc6c1"/><path d="M46 20V10Q46 4 54 7V12M44 38V49H58V56" stroke="#577b70" stroke-width="2" fill="none"/>';
     if(key==='hob')mark='<path d="M16 20L37 10H92L71 20Z" fill="#4c615b"/><ellipse cx="43" cy="15" rx="7" ry="3" fill="none" stroke="#c6d9cd"/><ellipse cx="67" cy="15" rx="7" ry="3" fill="none" stroke="#c6d9cd"/>';
     if(['oven','microwave','dishwasher'].includes(key))mark='<rect x="22" y="26" width="43" height="43" rx="2" fill="#8a9b96"/><rect x="27" y="37" width="33" height="25" rx="1" fill="'+(key==='dishwasher'?'#dce4df':'#465d54')+'"/><path d="M28 34H58" stroke="#ebeee9"/>';
+    if(key==='corner')mark='<path d="M16 20H44V75H16Z" fill="#ad9174"/><path d="M45 20L69 48L45 75" fill="none"/>';
+    if(key==='stack')mark='<path d="M17 33H70V46H17ZM17 48H70V65H17Z" fill="#475957"/>';
     if(key==='hood')mark='<path d="M34 26H53V43L65 50H22L34 43Z" fill="#9aaca3"/>';if(key==='cargo'||key==='open')mark='<path d="M22 39H65M22 55H65" stroke="#7c9a89" stroke-width="3"/>';
     if(['overlay','groove','board','none'].includes(key))mark=key==='none'?'':`<rect x="${key==='overlay'?16:24}" y="${key==='overlay'?20:28}" width="${key==='overlay'?55:39}" height="${key==='overlay'?55:39}" fill="${key==='board'?'#c5a77e':'#8cb7a1'}" opacity=".8"/>`;
     if(key==='rails'||key==='full')mark=key==='full'?'<path d="M16 20L37 10H92L71 20Z" fill="#8cb7a1"/>':'<path d="M16 20L22 17H77L71 20ZM31 13L37 10H92L86 13Z" fill="#8cb7a1"/>';
     return `<svg class="drawer-art" viewBox="0 0 108 88" aria-hidden="true"><g stroke="#829587" stroke-width=".8" stroke-linejoin="round">${shell}${mark}</g></svg>`;
   }
-  function preview(c,fallback,explode=false,reverse=false){const pieces=geometry(c,fallback);if(!pieces)return '';const gap=explode?Math.min(100,c.w*.12):0,points=[];const a=reverse?-0.63:0.63,co=Math.cos(a),si=Math.sin(a),e=.42;const proj=(x,y,z)=>[x*co+y*si,(x*si-y*co)*Math.sin(e)-z*Math.cos(e),(x*si-y*co)*Math.cos(e)+z*Math.sin(e)];
+  function preview(c,fallback,explode=false,reverse=false){const pieces=geometry(c,fallback);if(!pieces)return '';
+    if(config(c)?.kit)for(const f of kitchen(c,fallback).faces)pieces.push({...f,color:f.action==='fixed'?'#b59d80':'#dfc5a5'});const gap=explode?Math.min(100,c.w*.12):0,points=[];const a=reverse?-0.63:0.63,co=Math.cos(a),si=Math.sin(a),e=.42;const proj=(x,y,z)=>[x*co+y*si,(x*si-y*co)*Math.sin(e)-z*Math.cos(e),(x*si-y*co)*Math.cos(e)+z*Math.sin(e)];
     for(const k of pieces){const x=k.x+(k.name==='Bok lewy'?-gap:k.name==='Bok prawy'?gap:0),y=k.y+(k.name.startsWith('Plecy')?gap:0),z=k.z+(k.name==='Dno'?-gap:k.name==='Góra'||k.name.startsWith('Pasek')?gap:0);const {w,d,h}=k,p=[[x,y,z],[x+w,y,z],[x+w,y+d,z],[x,y+d,z],[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]].map(v=>proj(...v));const fs=[[[0,1,5,4],co,.97],[[1,2,6,5],si,.81],[[2,3,7,6],-co,.84],[[3,0,4,7],-si,.86],[[4,5,6,7],1,1.04]];for(const [ids,vis,shade] of fs){if(vis<=0)continue;const face=ids.map(i=>p[i]);points.push({face,depth:face.reduce((s,n)=>s+n[2],0)/4,color:k.color,shade,kind:k.kind})}}
     const all=points.flatMap(p=>p.face),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys),s=Math.min(285/Math.max(1,maxx-minx),255/Math.max(1,maxy-miny));return points.sort((a,b)=>a.depth-b.depth).map(p=>`<polygon points="${p.face.map(v=>`${180+(v[0]-(minx+maxx)/2)*s},${150+(v[1]-(miny+maxy)/2)*s}`).join(' ')}" fill="${p.color}" fill-opacity="${p.kind==='appliance'?0.55:1}" stroke="#70877b" stroke-width=".7" ${p.kind==='appliance'?'stroke-dasharray="3 2"':''}/>`).join('')+`<text x="180" y="302" text-anchor="middle" fill="#465f54" font-size="12">${c.w} × ${c.h} × ${c.d} mm</text>`}
   function mount(el,existing,projectBoard,actions){let cfg=existing?config(existing)||defaults('built'):defaults(actions.initialLocation||'counter'),w=existing?.w??locations[cfg.location][1],h=existing?.h??locations[cfg.location][2],d=existing?.d??locations[cfg.location][3],material=existing?.material||'Dąb naturalny',advanced=false,exploded=false,reverse=false;
-    function draft(){return {w,h,d,material,cabinetConfig:{...cfg}}}function valid(){const t=cfg.board??projectBoard;return cfg.purpose!=='dishwasher'&&[w,h,d].every(Number.isFinite)&&w>=200&&w<=3000&&h>=200&&h<=4000&&d>=150&&d<=1500&&w>2*t+20&&h>2*t+20&&d>t+30&&(!['legs','plinth'].includes(cfg.support)||Number.isFinite(cfg.leg)&&cfg.leg>=50&&cfg.leg<=300)}
+    function draft(){return {w,h,d,material,cabinetConfig:{...cfg}}}function valid(){const t=cfg.board??projectBoard;return !kitError(draft(),t)&&cfg.purpose!=='dishwasher'&&[w,h,d].every(Number.isFinite)&&w>=(cfg.kit&&cfg.purpose==='cargo'?150:200)&&w<=3000&&h>=200&&h<=4000&&d>=150&&d<=1500&&w>2*t+20&&h>2*t+20&&d>t+30&&(!['legs','plinth'].includes(cfg.support)||Number.isFinite(cfg.leg)&&cfg.leg>=50&&cfg.leg<=300)}
     const cards=(id,choices,value,graphic=true)=>`<div class="drawer-cards cabinet-cards" id="${id}">${choices.map(([v,n])=>`<button type="button" class="drawer-card" data-cab-key="${id}" data-cab-value="${v}" aria-pressed="${v===value}">${graphic?art(v):''}<span>${esc(n)}</span></button>`).join('')}</div>`;
     const field=(id,n,v,min,max)=>`<label class="field">${n}<input type="number" id="cab-${id}" min="${min}" max="${max}" value="${Number.isFinite(v)?v:''}"></label>`;
-    const fields=()=>`<div class="cabinet-dim">${field('w','Szer. [mm]',w,200,3000)}${field('h','Wys. [mm]',h,200,4000)}${field('d','Głęb. [mm]',d,150,1500)}</div>`;
-    function refresh(){const c=draft(),o=options(cfg),ok=valid(),t=cfg.board??projectBoard;el.innerHTML=`<div class="drawer-layout cabinet-layout"><div class="drawer-controls"><div class="drawer-brand">${['Prosty','Zaawansowany'].map((n,i)=>`<button data-cab-mode="${i}" aria-pressed="${advanced===!!i}">${n}</button>`).join('')}</div><div class="drawer-label">Gdzie będzie mebel?</div>${cards('location',Object.entries(locations).map(([v,n])=>[v,n[0]]),cfg.location)}${purposes[cfg.location].length>1?`<div class="drawer-label">Przeznaczenie</div>${cards('purpose',purposes[cfg.location],cfg.purpose)}`:''}${cfg.purpose==='dishwasher'?'<div class="drawer-warning">Zmywarka zajmuje miejsce między szafkami. Nie dodawaj korpusu. W widoku Mebel wybierz AGD / wnęka.</div>'+(actions.addDishwasher?'<button type="button" class="primary" data-cab-space="1">Dodaj miejsce na zmywarkę</button>':''):''}<div class="drawer-label">Wymiary korpusu</div>${fields()}<div class="drawer-note">Z plecami, bez frontu i nóżek.</div>${cfg.location==='floor'?`<div class="drawer-label">Jak ma stać?</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${advanced?`<div class="drawer-tech"><div class="drawer-label">Grubość płyty</div>${cards('board',[16,18,19,22,25].map(v=>[String(v),v+' mm']),String(t),false)}<div class="drawer-label">Połączenia</div>${cards('joinery',[['screw','Skręcane'],['hidden','Niewidoczne (klejone)']],cfg.joinery)}${cfg.joinery==='hidden'?'<div class="drawer-note">Kołki Ø8 × 30 – połączenie klejone, bez potwierdzonych wierceń.</div>':''}<div class="drawer-label">Materiał</div>${cards('material',materials.map((v,i)=>[String(i),v]),String(materials.indexOf(material)),false)}${o.roof.length>1?`<div class="drawer-label">Góra</div>${cards('roof',o.roof.map(v=>[v,label[v]]),cfg.roof)}`:''}${o.back.length>1?`<div class="drawer-label">Plecy</div>${cards('back',o.back.map(v=>[v,label[v]]),cfg.back)}`:''}${cfg.location!=='floor'&&o.support.length>1?`<div class="drawer-label">Podparcie</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${['legs','plinth'].includes(cfg.support)?field('leg','Wys. nóżek [mm]',cfg.leg,50,300):''}<div class="drawer-note">Wieńce nakładane; połączenia i nośność do weryfikacji.</div></div>`:''}</div><div class="drawer-preview"><div class="drawer-preview-head"><div><strong>Podgląd korpusu</strong><small>${esc(locations[cfg.location][0])} · ${esc(purposes[cfg.location].find(p=>p[0]===cfg.purpose)[1])}</small></div></div><div class="drawer-paper"><svg id="cabinetPreview" viewBox="0 0 360 320" width="100%" aria-label="Schemat przestrzenny korpusu">${ok?preview(c,projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>'}</svg></div><div class="drawer-brand"><button data-cab-rotate="1" aria-pressed="${reverse}">Obróć</button><button data-cab-explode="1" aria-pressed="${exploded}">Rozłóż</button></div><div class="drawer-summary" id="cab-summary">✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)?` · wysokość całkowita ${Number.isFinite(h)?h+cfg.leg:'–'} mm`:''}</div>${cfg.location==='wall'?'<div class="drawer-note">Dobór zawieszek wymaga nośności i rodzaju ściany.</div>':''}${!['general','cargo','open','dishwasher'].includes(cfg.purpose)?'<div class="drawer-warning">Urządzenie to schemat; potrzebne wymiary, wentylacja, mocowania i wymagania producenta. Nie generujemy wycięć.</div>':''}${cfg.purpose==='sink'?'<div class="drawer-note">Miejsce na komorę, syfon i instalacje. Brak pełnych pleców, pionowe paski; fronty i szuflady osobno.</div>':''}${cfg.purpose==='cargo'?'<div class="drawer-note">Dostępna przestrzeń i system cargo wymagają doboru okuć.</div>':''}${existing?'<div class="drawer-note">Dotychczasowe wyposażenie pozostaje. Kolizje wymagają sprawdzenia.</div>':''}</div></div><div class="drawer-footer"><span>Dane demonstracyjne</span><div class="actions"><button data-cab-cancel="1">Anuluj</button><button class="primary" data-cab-apply="1" ${ok?'':'disabled'}>${existing?'Zapisz zmiany':'Dodaj korpus'}</button></div></div>`;}
-    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.cabCancel!==undefined)return actions.cancel();if(x.cabSpace!==undefined&&cfg.purpose==='dishwasher'&&actions.addDishwasher)return actions.addDishwasher();if(x.cabApply!==undefined){if(valid())actions.apply(draft());return}if(x.cabMode!==undefined)advanced=x.cabMode==='1';if(x.cabRotate!==undefined)reverse=!reverse;if(x.cabExplode!==undefined)exploded=!exploded;const k=x.cabKey,v=x.cabValue;if(k==='location'&&Object.hasOwn(locations,v)){const b=cfg.board,j=cfg.joinery;cfg=defaults(v);cfg.board=b;cfg.joinery=j;[,w,h,d]=locations[v]}if(k==='purpose'&&purposes[cfg.location].some(p=>p[0]===v)){const b=cfg.board,l=cfg.leg,j=cfg.joinery;cfg=defaults(cfg.location,v);cfg.board=b;cfg.leg=l;cfg.joinery=j}if(['roof','back','support'].includes(k)&&options(cfg)[k].includes(v))cfg[k]=v;if(k==='board'&&[16,18,19,22,25].includes(+v))cfg.board=+v;if(k==='joinery'&&['screw','hidden'].includes(v))cfg.joinery=v;if(k==='material'&&materials[+v])material=materials[+v];refresh()};
-    el.onchange=null;el.oninput=e=>{const k=e.target.id?.replace('cab-',''),v=e.target.value===''?NaN:Number(e.target.value);if(k==='w')w=v;if(k==='h')h=v;if(k==='d')d=v;if(k==='leg')cfg.leg=v;const ok=valid();el.querySelector('#cabinetPreview').innerHTML=ok?preview(draft(),projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>';el.querySelector('[data-cab-apply]').disabled=!ok;el.querySelector('#cab-summary').innerHTML=`✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)&&ok?` · wysokość całkowita ${h+cfg.leg} mm`:''}`};refresh();
+    let previousDecor=material==='Biały'?'Dąb naturalny':material;
+    const fields=()=>`<div class="cabinet-dim">${field('w','Szer. [mm]',w,cfg.kit&&cfg.purpose==='cargo'?150:200,3000)}${field('h','Wys. [mm]',h,200,4000)}${field('d','Głęb. [mm]',d,150,1500)}</div>`;
+    function setup(){
+      if(!cfg.kit)return '';
+      let out='';
+      if(cfg.purpose==='stack')out=field('sill','Dół piekarnika od dna [mm]',cfg.sill,50,2500)+field('ovenH','Wnęka piekarnika [mm]',cfg.ovenH,200,1200)+field('microH','Wnęka mikrofali [mm]',cfg.microH,200,1000);
+      if(cfg.purpose==='fridge')out=field('niche','Wysokość wnęki [mm]',cfg.niche,400,3000)+field('splitHeight','Podział drzwi od dna [mm]',cfg.splitHeight,100,2500);
+      if(cfg.purpose==='corner')out=field('blind','Do osi szczeliny [mm]',cfg.blind,100,1500)+'<div class="drawer-note">Sprawdź miejsce na uchwyty w narożniku.</div>';
+      if(cfg.purpose!=='cargo')out+='<div class="drawer-label">'+(cfg.purpose==='corner'?'Ślepa strona':'Zawiasy')+'</div>'+cards('hand',[['left','Lewa'],['right','Prawa']],cfg.hand,false);
+      return out;
+    }
+    function refresh(){const c=draft(),o=options(cfg),ok=valid(),t=cfg.board??projectBoard;el.innerHTML=`<div class="drawer-layout cabinet-layout"><div class="drawer-controls"><div class="drawer-brand">${['Prosty','Zaawansowany'].map((n,i)=>`<button data-cab-mode="${i}" aria-pressed="${advanced===!!i}">${n}</button>`).join('')}</div><div class="drawer-label">Gdzie będzie mebel?</div>${cards('location',Object.entries(locations).map(([v,n])=>[v,n[0]]),cfg.location)}${purposes[cfg.location].length>1?`<div class="drawer-label">Przeznaczenie</div>${cards('purpose',purposes[cfg.location],cfg.purpose)}`:''}${cfg.purpose==='dishwasher'?'<div class="drawer-warning">Zmywarka zajmuje miejsce między szafkami. Nie dodawaj korpusu. W widoku Mebel wybierz AGD / wnęka.</div>'+(actions.addDishwasher?'<button type="button" class="primary" data-cab-space="1">Dodaj miejsce na zmywarkę</button>':''):''}<div class="drawer-label">${cfg.purpose==='dishwasher'?'Szerokość wnęki':'Wymiary korpusu'}</div>${cfg.purpose==='dishwasher'?cards('space',[['450','45 cm'],['600','60 cm']],String(w),false):fields()}<div class="drawer-note">Bez frontu i nóżek.</div>${setup()}<div id="kitError" role="status">${kitError(c,t)}</div><button data-cab-white="1" aria-pressed="${material==='Biały'}">${material==='Biały'?'✓ ':''}Biały korpus</button>${cfg.location==='floor'?`<div class="drawer-label">Jak ma stać?</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${advanced?`<div class="drawer-tech"><div class="drawer-label">Grubość płyty</div>${cards('board',[16,18,19,22,25].map(v=>[String(v),v+' mm']),String(t),false)}<div class="drawer-label">Połączenia</div>${cards('joinery',[['screw','Skręcane'],['hidden','Niewidoczne (klejone)']],cfg.joinery)}${cfg.joinery==='hidden'?'<div class="drawer-note">Kołki Ø8 × 30 – połączenie klejone, bez potwierdzonych wierceń.</div>':''}<div class="drawer-label">Materiał</div>${cards('material',materials.map((v,i)=>[String(i),v]),String(materials.indexOf(material)),false)}${o.roof.length>1?`<div class="drawer-label">Góra</div>${cards('roof',o.roof.map(v=>[v,label[v]]),cfg.roof)}`:''}${o.back.length>1?`<div class="drawer-label">Plecy</div>${cards('back',o.back.map(v=>[v,label[v]]),cfg.back)}`:''}${cfg.location!=='floor'&&o.support.length>1?`<div class="drawer-label">Podparcie</div>${cards('support',o.support.map(v=>[v,label[v]]),cfg.support,false)}`:''}${['legs','plinth'].includes(cfg.support)?field('leg','Wys. nóżek [mm]',cfg.leg,50,300):''}<div class="drawer-note">Wieńce nakładane; połączenia i nośność do weryfikacji.</div></div>`:''}</div><div class="drawer-preview"><div class="drawer-preview-head"><div><strong>Podgląd korpusu</strong><small>${esc(locations[cfg.location][0])} · ${esc(purposes[cfg.location].find(p=>p[0]===cfg.purpose)[1])}</small></div></div><div class="drawer-paper"><svg id="cabinetPreview" viewBox="0 0 360 320" width="100%" aria-label="Schemat przestrzenny korpusu">${ok?preview(c,projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>'}</svg></div><div class="drawer-brand"><button data-cab-rotate="1" aria-pressed="${reverse}">Obróć</button><button data-cab-explode="1" aria-pressed="${exploded}">Rozłóż</button></div><div class="drawer-summary" id="cab-summary">✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)?` · wysokość całkowita ${Number.isFinite(h)?h+cfg.leg:'–'} mm`:''}</div>${cfg.location==='wall'?'<div class="drawer-note">Dobór zawieszek wymaga nośności i rodzaju ściany.</div>':''}${!['general','cargo','open','dishwasher'].includes(cfg.purpose)?'<div class="drawer-warning">Urządzenie to schemat; potrzebne wymiary, wentylacja, mocowania i wymagania producenta. Nie generujemy wycięć.</div>':''}${cfg.purpose==='sink'?'<div class="drawer-note">Miejsce na komorę, syfon i instalacje. Brak pełnych pleców, pionowe paski; fronty i szuflady osobno.</div>':''}${cfg.purpose==='cargo'?'<div class="drawer-note">Dostępna przestrzeń i system cargo wymagają doboru okuć.</div>':''}${existing?'<div class="drawer-note">Dotychczasowe wyposażenie pozostaje. Kolizje wymagają sprawdzenia.</div>':''}</div></div><div class="drawer-footer"><span>Dane demonstracyjne</span><div class="actions"><button data-cab-cancel="1">Anuluj</button><button class="primary" data-cab-apply="1" ${ok?'':'disabled'}>${existing?'Zapisz zmiany':'Dodaj korpus'}</button></div></div>`;}
+    el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.cabWhite!==undefined){if(material!=='Biały'){previousDecor=material;material='Biały'}else material=previousDecor;refresh();return}if(x.cabCancel!==undefined)return actions.cancel();if(x.cabSpace!==undefined&&cfg.purpose==='dishwasher'&&actions.addDishwasher)return actions.addDishwasher(w===450?450:600);if(x.cabApply!==undefined){if(valid())actions.apply(draft());return}if(x.cabMode!==undefined)advanced=x.cabMode==='1';if(x.cabRotate!==undefined)reverse=!reverse;if(x.cabExplode!==undefined)exploded=!exploded;const k=x.cabKey,v=x.cabValue;if(k==='location'&&Object.hasOwn(locations,v)){const b=cfg.board,j=cfg.joinery;cfg=defaults(v);cfg.board=b;cfg.joinery=j;[,w,h,d]=locations[v]}if(k==='purpose'&&purposes[cfg.location].some(p=>p[0]===v)){const b=cfg.board,l=cfg.leg,j=cfg.joinery;cfg=defaults(cfg.location,v);cfg.board=b;cfg.leg=l;cfg.joinery=j;if(!existing&&v==='dishwasher')w=600;
+      if(cfg.location==='built'&&['fridge','stack','cargo'].includes(v)||v==='corner'){
+        cfg=normalize({...cfg,kit:true});
+        if(!existing){w=v==='corner'?1180:v==='cargo'?300:600;h=v==='corner'?720:2100;d=v==='corner'?510:580}
+      }
+    }if(k==='hand'&&cfg.kit)cfg.hand=v;if(k==='space')w=Number(v);if(['roof','back','support'].includes(k)&&options(cfg)[k].includes(v))cfg[k]=v;if(k==='board'&&[16,18,19,22,25].includes(+v))cfg.board=+v;if(k==='joinery'&&['screw','hidden'].includes(v))cfg.joinery=v;if(k==='material'&&materials[+v])material=materials[+v];refresh()};
+    el.onchange=null;el.oninput=e=>{const k=e.target.id?.replace('cab-',''),v=e.target.value===''?NaN:Number(e.target.value);if(k==='w')w=v;if(k==='h')h=v;if(k==='d')d=v;if(k==='leg')cfg.leg=v;if(['sill','ovenH','microH','blind','niche','splitHeight'].includes(k))cfg[k]=v;const ok=valid();el.querySelector('#kitError').textContent=kitError(draft(),cfg.board??projectBoard);el.querySelector('#cabinetPreview').innerHTML=ok?preview(draft(),projectBoard,exploded,reverse):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>';el.querySelector('[data-cab-apply]').disabled=!ok;el.querySelector('#cab-summary').innerHTML=`✓ ${label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)&&ok?` · wysokość całkowita ${h+cfg.leg} mm`:''}`};refresh();
   }
-  return {mount,config,board,geometry,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy,mountingPlan,assemblyPlan};
+  return {mount,config,board,geometry,kitchen,kitError,edging,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy,mountingPlan,assemblyPlan};
 })();

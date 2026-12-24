@@ -1037,3 +1037,78 @@ test('3D · skrzynka mieści się w polu, a TANDEM częściowy ma krótszy ruch'
  })`);
  assert.ok(result[0]>result[1]&&result[1]>0);
 });
+
+function kitchenKit(purpose,location='built'){
+ const b=boot();b.click({act:'new'});b.choose('kitchen');
+ b.drawerClick({cabKey:'location',cabValue:location});
+ b.drawerClick({cabKey:'purpose',cabValue:purpose});b.drawerClick({cabWhite:'1'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('C().cabinetConfig.purpose'),purpose);
+ assert.equal(b.run('validProject(project)'),true);
+ return b;
+}
+test('Kuchnia · biały słupek, niezależne fronty i dwie wnęki',()=>{
+ const b=kitchenKit('stack');
+ assert.equal(b.run('C().material'),'Biały');assert.equal(b.run('frontFinish(C())'),'Dąb naturalny');
+ assert.equal(b.run('CabinetUI.kitchen(C(),18).inside.map(p=>[p.z,p.h].join("/")).join()'),'702/18,1320/18,1718/18,720/600,1338/380');
+ assert.equal(b.run('parts().filter(p=>p.name.includes("Podpora wnęki")).length'),3);
+ assert.equal(b.run('kitFaces(C()).length'),2);
+ b.click({level:'cabinet'});b.click({view:'iso'});b.click({act:'faceColor-3'});
+ assert.equal(b.run('frontFinish(C())'),'Grafit');assert.equal(b.run('C().material'),'Biały');
+ b.run('C().h=1500');assert.ok(b.run('equipmentProblems(C()).length'));assert.equal(b.run('partsCSV()'),null);
+});
+test('Lodówka · podział drzwi, nadstawka i brak HDF',()=>{
+ const b=kitchenKit('fridge');
+ assert.equal(b.run('kitFaces(C()).length'),3);
+ assert.equal(b.run('CabinetUI.geometry(C(),18).some(p=>p.kind==="hdf")'),false);
+ b.run('C().cabinetConfig.splitHeight=650');assert.equal(b.run('kitFaces(C())[0].h'),645.5);
+ b.run('C().h=1816');assert.equal(b.run('kitFaces(C()).length'),2);
+ b.run('C().h=1815');assert.equal(b.run('kitFaces(C()).length'),0);
+});
+test('Cargo · wysuw podglądu nie zmienia formatek',()=>{
+ const b=kitchenKit('cargo');b.click({level:'cabinet'});b.click({view:'iso'});
+ const before=b.run('partsCSV()');assert.equal(b.run('C().w'),300);
+ assert.equal(b.run('kitFaces(C())[0].action'),'pull');
+ b.click({act:'opening'});assert.equal(b.run("PreviewMotion.at('kit',C().tree.id,0)"),1);
+ assert.equal(b.run('partsCSV()'),before);
+});
+test('Narożna · lustrzane strony, stały front i półka',()=>{
+ const b=kitchenKit('corner','counter');
+ assert.equal(b.run('C().tree.axis'),'y');
+ assert.equal(b.run('kitFaces(C())[0].action'),'fixed');assert.equal(b.run('kitFaces(C())[1].hand'),'right');
+ assert.equal(b.run('kitFaces(C()).reduce((a,p)=>a+p.w,0)+9'),1180);
+ b.run('C().cabinetConfig.hand="right"');assert.equal(b.run('kitFaces(C())[1].x'),3);
+ assert.equal(b.run('kitFaces(C())[1].hand'),'left');
+});
+test('Zmywarka 45 i 60 · front bez dodatkowego korpusu oraz cienka blenda',()=>{
+ const b=boot();kitchen(b);b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'dishwasher'});
+ b.drawerClick({cabKey:'space',cabValue:'450'});b.drawerClick({cabSpace:'1'});
+ assert.equal(b.run('F().cabinets.length'),1);assert.equal(b.run('extraPanel(selectedExtra()).w'),444);
+ b.click({act:'dish60'});assert.equal(b.run('extraPanel(selectedExtra()).w'),594);
+ assert.equal(b.run('sharedParts().filter(p=>p.name.includes("Front zmywarki")).length'),1);
+ b.click({tool:'addFiller'});assert.equal(b.run('extraPanel(selectedExtra()).d'),18);
+ assert.ok(b.run('sharedParts().find(p=>p.name.includes("Blenda")).material.includes("18 mm")'));
+ assert.equal(boot(b.storage).run('validProject(project)'),true);
+});
+test('Krawędzie · czerwone tylko surowe wąskie boki, bez HDF i frontów',()=>{
+ const b=boot();kitchen(b);
+ b.run('globalThis.ed=()=>CabinetUI.resolveConstruction(C(),18).shell.map(p=>[p.name,CabinetUI.edging(p,C())])');
+ assert.equal(b.run('ed().find(([n])=>n==="Dno")[1].raw.join()'),'0,1,5');
+ assert.equal(b.run('ed().find(([n])=>n==="Bok lewy")[1].raw.join()'),'2,3,5');
+ assert.equal(b.run('ed().find(([n])=>n.startsWith("Plecy"))[1]'),null);
+ assert.equal(b.run('parts().find(p=>p.name.includes("Dno")).band'),600);
+ b.click({level:'cabinet'});b.click({view:'iso'});b.click({act:'raw'});assert.equal(b.run('showRaw'),false);
+ b.click({act:'bodyGrain'});assert.equal(b.run('parts().find(p=>p.name.includes("Dno")).grain'),'B');
+ b.click({act:'bandAll'});assert.equal(b.run('parts().find(p=>p.name.includes("Dno")).band'),2214);
+ assert.ok(b.run('ed().every(([,p])=>!p||!p.raw.length)'));
+});
+test('Kuchnia · widoczność pasków nie zmienia ceny, obrzeża nie zmieniają kosztu cięcia',()=>{
+ const b=boot();kitchen(b);b.click({level:'cabinet'});
+ function prices(){
+   b.click({view:'cost'});
+   const doc=b.node('#doc').innerHTML;
+   return ['Obrzeża według formatek','Cięcie'].map(label=>doc.split(label)[1].split('</td><td>')[1].split('</td>')[0]);
+ }
+ const a=prices();b.click({view:'iso'});b.click({act:'raw'});assert.deepEqual(prices(),a);
+ b.click({view:'iso'});b.click({act:'bandAll'});const c=prices();
+ assert.equal(a[1],c[1]);assert.ok(parseFloat(a[0])<parseFloat(c[0]));
+});

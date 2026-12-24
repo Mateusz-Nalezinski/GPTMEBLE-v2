@@ -149,13 +149,22 @@ const Studio3D=(()=>{
         group.position.z=travel*u*u*(3-2*u);
       });
     }
+    const rawEdge=new T.MeshBasicMaterial({color:0xe32a35});
+    function markEdges(mesh,p,c){
+      if(!showRaw||!mesh)return;
+      const band=CabinetUI.edging(p,c);
+      if(!band?.raw.length)return;
+      const base=mesh.material;
+      mesh.material=Array.from({length:6},(_,i)=>band.raw.includes(i)?rawEdge:base);
+    }
     function cabinet(parent,c,data,skipPlinth){
       const t=cabBoard(c),g=CabinetUI.resolveConstruction(c,project.board);
       const col=palette[c.material]||'#cfb58f',oak=c.material==='Dąb naturalny';
-      const frontGrain=oak?(c.grain==='horizontal'?0:1):null;
+      const faceColor=palette[frontFinish(c)]||col;
+      const frontGrain=frontFinish(c)==='Dąb naturalny'?(c.grain==='horizontal'?0:1):null;
       const part=(type,id)=>({...data,type,id});
       const box=(...args)=>place(parent,...args);
-      const board=(x,y,z,w,d,h,grain)=>box([x,y,z],[w,d,h],col,data,oak?grain:null);
+      const board=(x,y,z,w,d,h,grain)=>markEdges(box([x,y,z],[w,d,h],col,data,oak?(c.rotateBody?1-grain:grain):null),{kind:'panel',name:'',w,d,h},c);
       if(!g.shell.length){
         board(0,0,0,t,c.d,c.h,1);board(c.w-t,0,0,t,c.d,c.h,1);
         for(const z of [0,c.h-t])board(t,0,z,c.w-2*t,c.d,t,0);
@@ -163,9 +172,18 @@ const Studio3D=(()=>{
       }
       for(const p of [...g.shell,...g.interior]){
         if(skipPlinth&&p.name==='Cokół')continue;
-        const wood=oak&&p.kind==='panel'?(p.h>p.w?1:0):null;
-        box([p.x,p.y,p.z],[p.w,p.d,p.h],p.kind==='panel'?col:p.color,
+        const vertical=p.axis==='x'||p.name.startsWith('Bok');
+        const wood=oak&&p.kind==='panel'?(vertical!==!!c.rotateBody?1:0):null;
+        const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.kind==='panel'?col:p.color,
           p.nodeId?part('partition',p.nodeId):data,wood,p.kind==='support'?rod:cube);
+        markEdges(mesh,p,c);
+        if(['Piekarnik','Mikrofala','Urządzenie'].includes(p.name)){
+          const {z,h}=p,x=project.gap,w=c.w-2*x;
+          box([x,-t,z+2],[w,t,h-4],'#242d31',data);
+          box([x+22,-t-2,z+.12*h],[w-44,3,h*.61],'#526168',data);
+          box([x+w*.15,-t-18,z+.76*h],[w*.7,18,14],'#b4bfc1',data);
+          box([x+w*.41,-t-2,z+.89*h],[w*.18,3,20],'#879c9c',data);
+        }
       }
       visit(c.tree,n=>{
         if(n.axis)return;
@@ -174,7 +192,7 @@ const Studio3D=(()=>{
         if(n.kind==='drawers'){
           const context=drawerContext(c,n.id),cfg=DrawerUI.config(n);
           if(context)for(const d of DrawerUI.layout(cfg,context).rows)
-            drawer(parent,c,n,op,d,cell,frontGrain,col,context,cfg.fit);
+            drawer(parent,c,n,op,d,cell,frontGrain,faceColor,context,cfg.fit);
         }else if(n.kind==='rail'){
           const bar=box([op.x,c.d*.45,op.z+op.h*.8],[op.w,24,24],'#95a6aa',cell,null,rod);
           if(bar){bar.rotation.z=Math.PI/2;bar.scale.set(24,op.w,24)}
@@ -187,16 +205,51 @@ const Studio3D=(()=>{
           field.userData.part=cell;parent.add(field);meshes.push(field);
         }
       });
+      kitFaces(c).forEach((q,index)=>{
+        const id=c.tree.id,pick={...part('cell',id),index,motion:q.action==='fixed'?null:'kit'};
+        const m=showFronts?box([q.x,q.y,q.z],[q.w,t,q.h],faceColor,pick,frontGrain):null;
+        if(q.action==='pull'){
+          const cage=new T.Group();parent.add(cage);
+          const w=c.w-2*t-24,d=c.d-60,run=.83*d;
+          const rail=(x,y,z,a,b,h)=>place(cage,[x,y,z],[a,b,h],'#939fa2',pick);
+          for(const x of [t+12,c.w-t-24])rail(x,d-15,t+12,12,16,c.h-2*t-24);
+          for(let i=0;i<5;i++){
+            const z=t+20+(c.h-2*t-150)*i/4;
+            rail(t+12,4,z,w,d,12);
+            for(const x of [t+12,c.w-t-19]){
+              for(const y of [5,d-10])rail(x,y,z,7,7,87);
+              rail(x,4,z+80,7,d,7);
+            }
+            rail(t+12,4,z+80,w,7,7);
+          }
+          if(level==='cabinet'){
+            extensions.push(vec(q.x,-run-t,q.z),vec(q.x+q.w,-run-t,q.z+q.h));
+            moving.push(()=>{
+              const a=PreviewMotion.at('kit',id,index);
+              cage.position.z=run*a*a*(3-2*a);
+              if(m)m.position.z=t/2+cage.position.z;
+            });
+          }
+        }else if(m&&level==='cabinet'&&q.action==='swing'){
+          const d={x:q.x,y:c.h-q.z-q.h,h:q.h,w:q.w,row:{side:q.hand}},cfg={type:'swing',fit:'overlay'};
+          const pose=a=>movingFace(d,cfg,null,c,a).map(p=>vec(...p));
+          extensions.push(...pose(1));
+          moving.push(()=>posePanel(m,pose(PreviewMotion.at('kit',id,index))));
+        }
+      });
+      function posePanel(m,pts){
+        const axis=i=>pts[i].clone().sub(pts[0]);
+        m.matrixAutoUpdate=false;
+        m.matrix.makeBasis(axis(1),axis(3).negate(),axis(4).negate());
+        m.matrix.setPosition(pts[0].clone().lerp(pts[6],.5));m.matrixWorldNeedsUpdate=true;
+      }
       if(showFronts)for(const {n,cfg,l} of frontGroups(c))for(const d of l.panels){
-        const m=box([d.x,cfg.fit==='inset'?0:-t,c.h-d.y-d.h],[d.w,t,d.h],col,{...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'},frontGrain);
+        const m=box([d.x,cfg.fit==='inset'?0:-t,c.h-d.y-d.h],[d.w,t,d.h],faceColor,{...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'},frontGrain);
         if(!m||level!=='cabinet'||cfg.type==='slide')continue;
         for(const t of [.5,1])extensions.push(...movingFace(d,cfg,l,c,t).map(p=>vec(...p)));
         moving.push(()=>{
           const pts=movingFace(d,cfg,l,c,PreviewMotion.at('front',n.id,d.index)).map(p=>vec(...p));
-          const axis=i=>pts[i].clone().sub(pts[0]);
-          m.matrixAutoUpdate=false;
-          m.matrix.makeBasis(axis(1),axis(3).negate(),axis(4).negate());
-          m.matrix.setPosition(pts[0].clone().lerp(pts[6],.5));m.matrixWorldNeedsUpdate=true;
+          posePanel(m,pts);
         });
       }
       if(level==='cabinet'&&showMounts){
@@ -230,7 +283,9 @@ const Studio3D=(()=>{
         for(const a of items){
           const c=a.c,part={fi:index,slot:c.id,i:a.i,extra:!!a.extra};
           if(a.extra){
-            if(c.type!=='gap')place(root,[a.x,a.y,a.z],[c.w,c.d,c.h],c.type==='filler'?'#d8c6a9':'#8d9c9b',part);
+            if(!['gap','filler'].includes(c.type))place(root,[a.x,a.y,a.z],[c.w,c.d,c.h],'#8d9c9b',part);
+            const q=extraPanel(c);
+            if(q&&(showFronts||c.type==='filler'))place(root,[a.x+q.x,a.y-q.d,a.z+q.z],[q.w,q.d,q.h],'#cfb58f',part,1);
             continue;
           }
           const group=new T.Group();root.add(group);group.position.copy(vec(a.x,a.y,a.z));
