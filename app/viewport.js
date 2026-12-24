@@ -157,7 +157,103 @@ const Studio3D=(()=>{
       const base=mesh.material;
       mesh.material=Array.from({length:6},(_,i)=>band.raw.includes(i)?rawEdge:base);
     }
+    // All contour vertices use the same local datum as the cut list. Each shape
+    // is star-shaped from point zero, including the 270-degree carousel.
+    const temporary=[];
+    function contour(parent,p,color,data,wood){
+      const shape=cube.clone(),xyz=[],uv=[],points=p.points;
+      const Attr=cube.attributes.position.constructor;
+      shape.setIndex(null);shape.clearGroups();
+      function tri(a,b,c,red=false){
+        const slot=red&&showRaw?1:0,last=shape.groups.at(-1);
+        if(last?.materialIndex===slot)last.count+=3;
+        else shape.addGroup(xyz.length/3,3,slot);
+        for(const [x,y,z] of [a,b,c]){
+          xyz.push(x,z,-y);uv.push(x/900,(y+z)/900);
+        }
+      }
+      const floor=points.map(pt=>[...pt,p.z]),cap=points.map(pt=>[...pt,p.z+p.h]);
+      for(let i=1;i<points.length-1;i++){
+        tri(cap[0],cap[i],cap[i+1]);tri(floor[0],floor[i+1],floor[i]);
+      }
+      for(let i=0;i<points.length;i++){
+        const j=(i+1)%points.length,red=p.raw.includes(i);
+        tri(floor[i],floor[j],cap[j],red);tri(floor[i],cap[j],cap[i],red);
+      }
+      shape.setAttribute('position',new Attr(new Float32Array(xyz),3));
+      shape.setAttribute('uv',new Attr(new Float32Array(uv),2));
+      shape.deleteAttribute('normal');shape.computeVertexNormals();shape.computeBoundingSphere();
+      const mesh=new T.Mesh(shape,[material(color,wood,false),rawEdge]);
+      const wire=new T.EdgesGeometry(shape);temporary.push(shape,wire);
+      mesh.add(new T.LineSegments(wire,lines));parent.add(mesh);
+      mesh.userData.part=data;meshes.push(mesh);return mesh;
+    }
+    function corner(parent,c,data){
+      const m=cornerModel(c),col=palette[c.material]||'#cfb58f',oak=c.material==='Dąb naturalny';
+      for(const p of m.pieces){
+        const metal=p.kind==='metal'||p.kind==='support';
+        const finish=metal?'#8a999b':col;
+        const wood=oak&&!metal?Number((p.kind==='wall')!==!!c.rotateBody):null;
+        if(p.points){contour(parent,p,finish,data,wood);continue}
+        const pos=p.angle?[p.x-p.w/2,p.y-p.d/2,p.z]:[p.x,p.y,p.z];
+        const mesh=place(parent,pos,[p.w,p.d,p.h],finish,data,wood,metal?rod:cube);
+        if(p.angle)mesh.rotation.y=p.angle;
+        if(p.raw&&showRaw)mesh.material=Array.from({length:6},(_,i)=>p.raw.includes(i)?rawEdge:mesh.material);
+      }
+      if(!showFronts)return;
+      for(const f of m.faces){
+        const pick={...data,type:'cell',id:c.tree.id,index:f.index,motion:'kit'};
+        const mesh=place(parent,[0,0,f.z],[f.w,f.d,f.h],palette[frontFinish(c)]||col,pick,
+          frontFinish(c)==='Dąb naturalny'?(c.grain==='horizontal'?0:1):null);
+        const set=u=>{
+          const p=CornerUI.pose(m,f,u);
+          mesh.rotation.y=p.angle;mesh.position.set(p.x,f.z+f.h/2,-p.y);
+        };
+        set(0);
+        if(level==='cabinet'){
+          for(const u of [.5,1]){
+            const p=CornerUI.pose(m,f,u);
+            for(const sign of [-1,1])for(const z of [f.z,f.z+f.h])
+              extensions.push(vec(p.x+sign*f.w*Math.cos(p.angle)/2,p.y+sign*f.w*Math.sin(p.angle)/2,z));
+          }
+          moving.push(()=>set(PreviewMotion.at('kit',c.tree.id,f.index)));
+        }
+      }
+    }
+    function baskets(parent,c,data,t){
+      const k=c.cabinetConfig,side=k.hand==='left'?1:-1;
+      const opening=c.w-k.blind,w=Math.min(opening-65,(c.w-3*t-75)/2),d=c.d-85;
+      if(w<70||d<60)return;
+      const source=side===1?c.w-w-38:38;
+      for(const z of [t+16,c.h/2]){
+        const count=k.baskets==='slide'?2:1;
+        for(let i=0;i<count;i++){
+          const group=new T.Group();parent.add(group);
+          const x=source-i*side*(w+15);
+          if(count===1){
+            const points=[[x+w/2,25+d/2]];
+            for(let j=0;j<=48;j++){
+              const a=j*Math.PI/24,r=.49-.25*Math.max(0,Math.sin(a+side*.4))**12;
+              points.push([x+w*(.5+r*Math.cos(a)),25+d*(.5+r*Math.sin(a))]);
+            }
+            contour(group,{points,z,h:30,raw:[]},'#b8c2bf',data);
+          }else{
+            place(group,[x,25,z],[w,d,10],'#b8c2bf',data);
+            for(const y of [25,d+17])place(group,[x,y,z+10],[w,8,66],'#9da9ac',data);
+            for(const xx of [x,x+w-8])place(group,[xx,25,z+10],[8,d,66],'#9da9ac',data);
+          }
+          if(level==='cabinet')moving.push(()=>{
+            const a=showFronts?PreviewMotion.at('kit',c.tree.id,1):0;
+            const u=Math.max(0,(a-.52)/.48);
+            group.position.z=i?0:u*(d+30);
+            group.position.x=i?side*(w+15)*Math.max(0,(u-.9)*10):0;
+          });
+        }
+      }
+    }
     function cabinet(parent,c,data,skipPlinth){
+      if(CornerUI.has(c))return corner(parent,c,data);
+      if(hasBaskets(c))baskets(parent,c,data,cabBoard(c));
       const t=cabBoard(c),g=CabinetUI.resolveConstruction(c,project.board);
       const col=palette[c.material]||'#cfb58f',oak=c.material==='Dąb naturalny';
       const faceColor=palette[frontFinish(c)]||col;
@@ -269,6 +365,7 @@ const Studio3D=(()=>{
       el.hidden=false;$('#angles').hidden=false;
       renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));renderer.setSize(W,H,false);
       camera.aspect=W/H;camera.updateProjectionMatrix();
+      for(const shape of temporary.splice(0))shape.dispose();
       model.clear();meshes=[];moving=[];extensions=[];
       if(level==='room')place(model,[0,0,-12],[project.room.w,project.room.h,12],'#dddcd4');
       for(const f of level==='room'?project.furniture:[F()]){
@@ -293,6 +390,10 @@ const Studio3D=(()=>{
         }
         if(level!=='cabinet')for(const p of [...layout.worktops,...layout.plinths]){
           const top=layout.worktops.includes(p);
+          if(p.contour){
+            const base=new T.Group();base.position.copy(vec(p.x,p.y,p.z));root.add(base);
+            contour(base,p.contour,'#b4a78e',{fi:index},0);continue;
+          }
           place(root,[p.x,p.y,p.z],[p.w,p.d,p.h],'#b4a78e',{fi:index},top?0:null);
           if(top)for(const a of p.members){
             const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.z+p.h;

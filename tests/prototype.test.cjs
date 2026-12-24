@@ -23,6 +23,7 @@ function boot(storage=new Map()){
   const ctx=vm.createContext({document:doc,devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/corners.js'),'utf8'),ctx,{filename:'corners.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(src,ctx,{filename:'app.js'});
@@ -1111,4 +1112,79 @@ test('Kuchnia · widoczność pasków nie zmienia ceny, obrzeża nie zmieniają 
  const a=prices();b.click({view:'iso'});b.click({act:'raw'});assert.deepEqual(prices(),a);
  b.click({view:'iso'});b.click({act:'bandAll'});const c=prices();
  assert.equal(a[1],c[1]);assert.ok(parseFloat(a[0])<parseFloat(c[0]));
+});
+
+test('Narożniki · wszystkie poziomy, zapis, dokumenty i powrót do 2D',()=>{
+ for(const location of ['counter','wall','built'])for(const purpose of ['corner','cornerL','cornerFold','corner45']){
+  const b=kitchenKit(purpose,location);
+  b.click({level:'cabinet'});
+  assert.equal(b.run('CabinetUI.config(C()).purpose'),purpose);
+  assert.equal(b.run('kitFaces(C()).length'),purpose==='corner45'?1:2);
+  assert.equal(b.run('documentProblems().length'),0);
+  for(const view of ['iso','hardware','parts','assembly','plan'])b.click({view});
+  assert.equal(boot(b.storage).run('C().cabinetConfig.purpose'),purpose);
+  if(purpose!=='corner'){
+    assert.equal(b.run('cornerModel(C()).pieces.filter(p=>p.kind==="support").length'),location==='wall'?0:6);
+    assert.ok(b.run('parts().some(p=>p.name.includes("wycięcie L")||p.name.includes("skos"))'));
+    assert.doesNotMatch(b.node('#tools').innerHTML,/data-tool="drawers"/);
+  }
+  b.click({level:'room'});b.click({tool:'rotate'});b.click({view:'iso'});
+ }
+});
+test('Narożna L · dwa różne ramiona, wycięcie i długość obrzeża',()=>{
+ assert.equal(kitchenKit('cornerL','built').run('furnitureLayout(F()).worktops.length'),0);
+ const b=kitchenKit('cornerL','counter');b.run('C().d=730;C().w=878');
+ const a=b.run('cornerModel(C()).pieces[0]');
+ assert.equal(a.area,878*730-368*220);assert.equal(a.band,368+220);
+ assert.equal(a.cutLength,2*(878+730));
+ assert.equal(b.run('kitFaces(C()).map(v=>v.w).join()'),'197.5,345.5');
+ assert.equal(b.run('furnitureLayout(F()).worktops[0].contour.area'),878*730-(368-25)*(220-25));
+ assert.equal(b.run('furnitureLayout(F()).plinths.length'),0);
+ assert.equal(b.run('parts().filter(p=>p.name.includes("Cokół")).length'),2);
+ b.run('C().allEdges=true');assert.equal(b.run('cornerModel(C()).pieces[0].raw.length'),0);
+ b.run('C().d=510');assert.equal(b.run('partsCSV()'),null);
+});
+test('Narożna 45° · przekątna, lewa i prawa strona, kontrola ramion',()=>{
+ const b=kitchenKit('corner45');const diagonal=Math.hypot(390,390);
+ assert.equal(b.run('kitFaces(C())[0].w'),diagonal-6);
+ assert.equal(b.run('cornerModel(C()).pieces[0].area'),900**2-390**2/2);
+ assert.equal(b.run('cornerModel(C()).pieces[0].band'),diagonal);
+ const pose=()=>b.run('(()=>{const m=cornerModel(C());return CornerUI.pose(m,m.faces[0],0)})()');
+ const a=pose();b.run("C().cabinetConfig.hand='right'");const other=pose();
+ assert.ok(Math.hypot(a.x-other.x,a.y-other.y)<1e-6);
+ b.run('C().w=800');assert.equal(b.run('partsCSV()'),null);
+});
+test('Narożniki · dwa skrzydła otwierają się niezależnie lub razem',()=>{
+ for(const purpose of ['cornerL','cornerFold']){
+  const b=kitchenKit(purpose);b.click({level:'cabinet'});b.click({view:'iso'});
+  b.run("PreviewMotion.toggle('kit',C().tree.id,0)");
+  assert.equal(b.run("kitFaces(C()).filter(q=>PreviewMotion.at('kit',C().tree.id,q.index)).length"),purpose==='cornerFold'?2:1);
+  b.click({act:'opening'});assert.equal(b.run('PreviewMotion.opening()'),false);
+ }
+});
+test('Narożna · karuzela zastępuje półki, półki wracają po wyłączeniu',()=>{
+ const b=kitchenKit('cornerL','wall');b.click({act:'editConstruction'});
+ b.drawerClick({cabKey:'inside',cabValue:'spin'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('cornerModel(C()).pieces.filter(p=>p.kind==="metal"&&p.points).length'),2);
+ assert.equal(b.run('parts().some(p=>p.name.includes("Półka"))'),false);
+ assert.ok(b.run('hardware().some(p=>p[1].includes("Karuzela"))'));
+ b.click({act:'undo'});assert.equal(b.run('parts().filter(p=>p.name.includes("Półka")).length'),2);
+});
+test('Ślepa · system koszy zajmuje miejsce standardowej półki',()=>{
+ for(const v of ['swing','slide']){
+  const b=boot();kitchen(b);b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'corner'});
+  b.drawerClick({cabKey:'baskets',cabValue:v});b.drawerClick({cabApply:'1'});
+  assert.equal(b.run('hasBaskets(C())'),true);assert.equal(b.run('C().tree.axis'),undefined);
+  assert.ok(b.run('hardware().some(p=>p[1].includes("Nerka")||p[1].includes("Kosze"))'));
+ }
+});
+test('Ślepa · zamiana fabrycznej półki na kosze i z powrotem',()=>{
+ const b=kitchenKit('corner','counter');
+ for(const v of ['swing','slide','shelf']){
+  b.click({act:'editConstruction'});
+  assert.match(b.node('#modalBody').innerHTML,/data-cab-key="baskets"/);
+  b.drawerClick({cabKey:'baskets',cabValue:v});b.drawerClick({cabApply:'1'});
+  assert.equal(b.run('C().tree.axis==="y"'),v==='shelf');
+  assert.equal(b.run('hasBaskets(C())'),v!=='shelf');
+ }
 });
