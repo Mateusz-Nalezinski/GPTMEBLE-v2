@@ -1216,3 +1216,43 @@ test('Narożnik · oba końce wieńców i pleców oklejone, półki zachowują o
  assert.equal(p[2].raw.includes(4),false);assert.equal(p[3].raw.includes(0),false);
  assert.equal(p.find(a=>a.name.startsWith('Półka')).band,2*(350-18));
 });
+test('Wisząca · oba boczne obrzeża dna i góry w podglądzie oraz w formatkach',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabKey:'location',cabValue:'wall'});b.drawerClick({cabApply:'1'});
+ for(const name of ['Dno','Góra']){
+  const band=b.run('CabinetUI.edging(CabinetUI.geometry(C(),18).find(p=>p.name==="'+name+'"),C())');
+  assert.equal(band.raw.join(),'5');assert.equal(band.mm,600+2*320);
+  assert.equal(b.run('parts().find(p=>p.name.endsWith("'+name+'")).band'),1240);
+ }
+});
+test('Okap · panel pod bokami, maskownica, wycięcie w każdym wieńcu i półce',()=>{
+ const b=kitchenKit('hood','wall');b.click({level:'cabinet'});
+ const g=b.run('CabinetUI.resolveConstruction(C(),18)'),part=n=>g.shell.find(p=>p.name===n);
+ assert.equal(part('Bok lewy').h,680);assert.equal(part('Bok prawy').z,40);
+ assert.equal(part('Maskownica okapu').h,132);assert.equal(part('Dno').z,172);
+ assert.equal(part('Góra').z,702);assert.equal(part('Panel wysuwany').z,0);
+ assert.equal(g.shell.filter(p=>p.notch===160).length,3);assert.equal(g.supportSites.length,2);
+ assert.equal(b.run('kitFaces(C())[0].h'),674);
+ assert.equal(b.run('documentProblems().join()'),'');
+ assert.equal(b.run('parts().filter(p=>p.name.includes("wycięcie z tyłu")).length'),3);
+ assert.equal(b.run('parts().find(p=>p.name.includes("Bok lewy")).band'),1320);
+ assert.match(b.run('partsCSV()'),/160 × 160/);
+ b.click({view:'iso'});b.click({act:'opening'});assert.equal(b.run('PreviewMotion.opening()'),true);
+ b.click({view:'assembly'});b.click({view:'plan'});
+ b.click({act:'editConstruction'});b.drawerClick({cabKey:'doors',cabValue:'2'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('kitFaces(C()).map(p=>p.w).join()'),'295.5,295.5');
+ assert.equal(boot(b.storage).run('C().cabinetConfig.doors'),2);
+ b.run('C().cabinetConfig.duct=300');assert.equal(b.run('partsCSV()'),null);
+});
+test('Okap · przeliczenie według urządzenia i schemat wycięcia',()=>{
+ const b=kitchenKit('hood','wall');
+ b.run('C().h=1125; Object.assign(C().cabinetConfig,{shelves:2,duct:150})');
+ const g=b.run('CabinetUI.resolveConstruction(C(),18)');
+ assert.equal(g.shell.find(p=>p.name==='Bok lewy').h,1085);
+ assert.equal(g.shell.filter(p=>p.notch===150).length,4);
+ assert.equal(b.run('parts().find(p=>p.name.includes("Półka 1")).band'),564+450);
+ assert.equal(b.run('parts().find(p=>p.name.includes("Półka 1")).cutLength'),2*(564+297+150));
+ assert.match(b.run('mountingDoc()'),/Tył · 150 × 150 mm/);
+ b.run('C().allEdges=true');
+ assert.equal(b.run('parts().find(p=>p.name.includes("Półka 1")).band'),2*(564+297+150));
+ b.run('C().h=300');assert.equal(b.run('partsCSV()'),null);
+});

@@ -152,13 +152,12 @@ const Studio3D=(()=>{
     const rawEdge=new T.MeshBasicMaterial({color:0xe32a35});
     function markEdges(mesh,p,c){
       if(!showRaw||!mesh)return;
-      const band=CabinetUI.edging(p,c);
-      if(!band?.raw.length)return;
+      const raw=CabinetUI.visibleRaw(p,c);
+      if(!raw.length)return;
       const base=mesh.material;
-      mesh.material=Array.from({length:6},(_,i)=>band.raw.includes(i)?rawEdge:base);
+      mesh.material=Array.from({length:6},(_,i)=>raw.includes(i)?rawEdge:base);
     }
-    // All contour vertices use the same local datum as the cut list. Each shape
-    // is star-shaped from point zero, including the 270-degree carousel.
+    // U-shaped boards need explicit triangles. Other contours fan from point zero.
     const temporary=[];
     function contour(parent,p,color,data,wood){
       const shape=cube.clone(),xyz=[],uv=[],points=p.points;
@@ -173,7 +172,9 @@ const Studio3D=(()=>{
         }
       }
       const floor=points.map(pt=>[...pt,p.z]),cap=points.map(pt=>[...pt,p.z+p.h]);
-      for(let i=1;i<points.length-1;i++){
+      if(p.triangles)for(const [a,b,c] of p.triangles){
+        tri(cap[a],cap[b],cap[c]);tri(floor[a],floor[c],floor[b]);
+      }else for(let i=1;i<points.length-1;i++){
         tri(cap[0],cap[i],cap[i+1]);tri(floor[0],floor[i+1],floor[i]);
       }
       for(let i=0;i<points.length;i++){
@@ -270,6 +271,13 @@ const Studio3D=(()=>{
         if(skipPlinth&&p.name==='Cokół')continue;
         const vertical=p.axis==='x'||p.name.startsWith('Bok');
         const wood=oak&&p.kind==='panel'?(vertical!==!!c.rotateBody?1:0):null;
+        if(p.notch){
+          const {x,w,d,notch:n}=p,l=x+(w-n)/2,r=l+n;
+          const points=[[x,0],[x+w,0],[x+w,d],[r,d],[r,d-n],[l,d-n],[l,d],[x,d]];
+          const triangles=[[0,1,4],[0,4,5],[1,2,3],[1,3,4],[0,5,6],[0,6,7]];
+          contour(parent,{...p,points,triangles,raw:c.allEdges?[]:[2,6]},col,data,wood);
+          continue;
+        }
         const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.kind==='panel'?col:p.color,
           p.nodeId?part('partition',p.nodeId):data,wood,p.kind==='support'?rod:cube);
         markEdges(mesh,p,c);
