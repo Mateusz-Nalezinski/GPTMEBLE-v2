@@ -36,3 +36,11 @@ Trzy pliki aplikacji odzyskano bez zmian treści z archiwum wdrożenia prywatneg
 Założenia i kryteria odbioru: [PRODUCT.md](PRODUCT.md). Zasady pracy: [AGENTS.md](AGENTS.md).
 
 **Dane próbne. Nie zamawiaj na ich podstawie materiałów ani okuć i nie używaj ich do produkcji.**
+
+## Rozwój hybrydowy
+
+Pracujemy na develop; stabilne main zmienia się wyłącznie po zatwierdzonym PR.
+Zacznij od [AGENTS.md](AGENTS.md), [STATUS.md](STATUS.md), [TASKS.md](TASKS.md) i [HANDOFF.md](HANDOFF.md).
+Uruchom `node scripts/check.cjs` (Node 24, bez npm).
+Przykładowe rozszerzenie JSON i kontrakt: [app/extensions/README.md](app/extensions/README.md).
+W GitHub Actions powstaje artefakt aplikacji; po udanym deploy preview jest w ścieżce /dev/. Zapis lokalny preview jest oddzielony od stabilnej aplikacji.

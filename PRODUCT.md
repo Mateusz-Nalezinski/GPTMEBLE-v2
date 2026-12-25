@@ -217,3 +217,8 @@ Three.js 0.187.0 z OrbitControls jest ładowany lokalnie dopiero po wejściu w 3
 - Przykładowe wycięcie 160 × 160 mm na środku od tyłu dotyczy dna, półek i góry. Każda formatka jest liczona raz, z opisem wycięcia i trzema dodatkowymi oklejanymi krawędziami. W montażu jest rysunek. Dobierz wymiary, przebieg kanału, mocowanie i odstępy według instrukcji urządzenia. Panel okapu pokazano w pozycji wsuniętej. Wylot boczny i wariant recyrkulacji pozostają poza tym szablonem.
 - W zwykłym korpusie wiszącym dno i góra mają oklejony przód i oba końce. Przy okapie z wieńcami między bokami oklejamy przód, górę i dół boków. Styki całkowicie zakryte po złożeniu nie tworzą czerwonych linii w widoku 3D. Surowe tyły pozostają oznaczone.
 - Podstawa przykładu – Tomasz Wasiak „Jak zrobić meble kuchenne na wymiar” v.2, strony PDF 60–61, 192–194 i 266. Próba odbiorowa w 3D z włączonym oznaczaniem surowych krawędzi obejmuje otwarcie obu frontów i widok z boku.
+
+
+## Rozwój hybrydowy · 25.12.2026
+
+Decyzja właściciela: bez utraty prostoty UI i dotychczasowych funkcji, stałe main (wydania) i develop (integracja), wspólne zasady AGENTS.md. Import rozszerzenia JSON v1 używa istniejącego modelu projektu V2 i zwykłego Otwórz. W pierwszej iteracji dopuszczamy jedynie prosty szablon projektu i odrzucamy nieznane pola; nie jest to jeszcze system rejestracji nowych okuć. Rozwój rozszerzeń nie może wymagać od użytkownika programowania. Preview ma oddzielny lokalny autozapis.

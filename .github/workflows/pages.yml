@@ -1,32 +1,84 @@
 name: Deploy UI prototype
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: false
 jobs:
-  deploy:
+  checks:
+    name: CI
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax, extensions and regression tests
+        run: node scripts/check.cjs
+      - name: Browser smoke test
+        run: |
+          google-chrome --headless --no-sandbox --disable-gpu --user-data-dir="$RUNNER_TEMP/gptmeble-chrome" --dump-dom "file://$PWD/app/index.html" > "$RUNNER_TEMP/gptmeble.html"
+          grep -q 'data-tool="shelf"' "$RUNNER_TEMP/gptmeble.html"
+      - name: Publish tested application archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: GPTMEBLE-${{ github.sha }}
+          path: app
+          if-no-files-found: error
+  assemble:
+    needs: checks
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: stable
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref == 'refs/heads/develop' && github.sha || 'develop' }}
+          path: preview
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Assemble stable and development
+        run: |
+          mkdir -p site
+          cp -a stable/app/. site/
+          cd preview
+          if node scripts/check.cjs; then
+            mkdir -p ../site/dev
+            cp -a app/. ../site/dev/
+            sed -i 's/<span class="demo">PROTOTYP<\/span>/<span class="demo">DEVELOP<\/span>/' ../site/dev/index.html
+            git rev-parse HEAD > ../site/dev/revision.txt
+          elif [ "$GITHUB_REF" = refs/heads/develop ]; then
+            exit 1
+          fi
+          cd ..
+          git -C stable rev-parse HEAD > site/revision.txt
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Test prototype
-        run: |
-          node --check app/drawers.js
-          node --check app/app.js
-          node --test tests/prototype.test.cjs
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: app
-      - name: Deploy
+      - uses: actions/deploy-pages@v4
         id: deployment
-        uses: actions/deploy-pages@v4

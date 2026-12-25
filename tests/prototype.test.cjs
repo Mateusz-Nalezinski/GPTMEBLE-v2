@@ -9,7 +9,7 @@ const cabinetModel=fs.readFileSync(path.join(__dirname,'../app/cabinets.js'),'ut
 const src=fs.readFileSync(path.join(__dirname,'../app/app.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
 
-function boot(storage=new Map()){
+function boot(storage=new Map(),pathname="/"){
   const nodes=new Map(), listeners=new Map();
   const context2d=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
   function node(selector){
@@ -20,12 +20,13 @@ function boot(storage=new Map()){
     return nodes.get(selector);
   }
   const doc={querySelector:node,addEventListener:(k,v)=>listeners.set(k,v),createElement:()=>({click(){}})};
-  const ctx=vm.createContext({document:doc,devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
+  const ctx=vm.createContext({document:doc,location:{pathname},devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/corners.js'),'utf8'),ctx,{filename:'corners.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/extensions.js'),'utf8'),ctx,{filename:'extensions.js'});
   vm.runInContext(src,ctx,{filename:'app.js'});
   const run=expr=>vm.runInContext(expr,ctx);
   const click=(dataset)=>listeners.get('click')({target:{closest:()=>({dataset})}});
@@ -1256,3 +1257,23 @@ test('Okap · przeliczenie według urządzenia i schemat wycięcia',()=>{
  assert.equal(b.run('parts().find(p=>p.name.includes("Półka 1")).band'),2*(564+297+150));
  b.run('C().h=300');assert.equal(b.run('partsCSV()'),null);
 });
+
+test('Rozszerzenie JSON: import szablonu, formatki, wadliwa paczka nie nadpisuje stanu',async()=>{
+  const b=boot(),file=b.node('#file');
+  const pack=JSON.parse(fs.readFileSync(path.join(__dirname,'../app/extensions/basic-cabinet.json'),'utf8'));
+  const load=async p=>file.onchange({target:{files:[{text:async()=>JSON.stringify(p)}],value:'template.json'}});
+  await load(pack);
+  assert.equal(b.run('project.name'),'Korpus próbny');
+  assert.equal(b.run('C().w'),600);
+  assert.ok(b.run('parts().some(p=>p.name.includes("Przegroda")||p.name.includes("Półka"))'));
+  pack.project.furniture[0].cabinets[0].tree.ratio=0;
+  await load(pack);
+  assert.equal(b.run('C().tree.ratio'),.5);
+});
+
+ test('Preview nie nadpisuje autozapisu stabilnej wersji',()=>{
+ const storage=new Map(),stable=boot(storage,'/GPTMEBLE-v2/'),preview=boot(storage,'/GPTMEBLE-v2/dev/');
+ stable.run('project.name="Stable";saveDraft()');preview.run('project.name="Preview";saveDraft()');
+ assert.equal(boot(storage,'/GPTMEBLE-v2/').run('project.name'),'Stable');
+ assert.equal(boot(storage,'/GPTMEBLE-v2/dev/').run('project.name'),'Preview');
+ });

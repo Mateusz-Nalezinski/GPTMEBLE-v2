@@ -1,0 +1,21 @@
+{
+  "format": "gptmeble.extension/v1",
+  "kind": "project-template",
+  "id": "basic-cabinet",
+  "title": "Korpus z półką",
+  "source": "Demonstracja własna V2, nie dokumentacja produkcyjna",
+  "project": {
+    "version": 2, "name": "Korpus próbny", "board": 18, "gap": 3,
+    "room": {"w": 4400, "h": 3400, "walls": [], "openings": []},
+    "furniture": [{
+      "id": "f1", "name": "Szafka", "x": 500, "y": 250, "rotation": 0,
+      "cabinets": [{
+        "id": "c1", "name": "Korpus", "w": 600, "h": 720, "d": 510,
+        "material": "Biały", "plinth": 0, "filler": 0,
+        "tree": {"id": "s1", "axis": "y", "ratio": 0.5,
+          "a": {"id": "a1", "kind": "empty", "front": null, "count": 3},
+          "b": {"id": "b1", "kind": "empty", "front": null, "count": 3}}
+      }]
+    }]
+  }
+}

@@ -1,0 +1,10 @@
+# Stan prac (2026-12-25)
+
+- Produkt: patrz PRODUCT.md; prototyp UI, przed odbiorem właściciela.
+- Punkt wyjścia main: 50c323286c05fdf2fa4a80a9576c811282ed2897; 119/119 testów Node 24 lokalnie.
+- Zawartość: korpusy, fronty, szuflady, AGD schematyczne, narożniki, obrzeża, okap, 3D i zapisy JSON V2. Nie potwierdzono poprawności produkcyjnej.
+- Rozwój: develop, Draft PR do main; status CI sprawdzaj na karcie Checks konkretnego SHA.
+- Ochrona: API pokazało main jako protected:false i brak rulesetów. Endpoint szczegółowy odmówił odczytu. Właściciel powinien włączyć wymaganie PR oraz aktualnego CI; nie zmieniamy konfiguracji z poziomu kodu.
+- Wersja rozwojowa: artefakt Actions oraz docelowo /dev/ w Pages, o ile środowisko github-pages dopuszcza develop. Stabilna aplikacja z main w katalogu głównym. Nie uznawaj publikacji za dokonaną bez udanego deploy.
+
+- System hybrydowy: 130/130 testów lokalnych Node 24 (w tym 11 nowych), walidacja przykładu PASS. Lokalny Chromium nie uruchamia się (brak binarnego /usr/lib/chromium/chromium); rzeczywisty smoke test należy sprawdzić w CI.

@@ -1,0 +1,13 @@
+# Kolejka zadań
+
+| ID | Priorytet | Zadanie | Tryb | Stan / odbiór |
+|---|---|---|---|---|
+| HYB-01 | P0 | Zasady współpracy i gałąź develop | ChatGPT/Codex | wdrożenie do weryfikacji CI |
+| HYB-02 | P0 | Import JSON szablonu projektu | Instant + CI | wdrożenie do weryfikacji |
+| HYB-03 | P0 | CI, artefakt, preview /dev/ | Codex/Actions | potwierdzić realny deploy |
+| HYB-04 | P0 | Wymagany PR, check CI i reguły środowiska Pages | właściciel | oczekuje weryfikacji ustawień |
+| UI-01 | P1 | Odbiór kuchni, okapu, narożników i oklein zgodnie z PRODUCT.md | właściciel + AI | do odbioru wizualnego |
+| DATA-01 | P1 | Dane okuć odseparowane od kodu i ich walidacja | Instant + Codex | do zaprojektowania; dokumentacja producentów |
+| UI-02 | P2 | Uproszczone okucia, widok montażowy, pomieszczenie 3D | Codex/Antigravity | po odbiorze UI-01 |
+
+Nowe zadanie: ID, cel, kryterium odbioru, stan, właściciel/sesja i pliki. Szczegóły produktu wyłącznie w PRODUCT.md. Nie zaznaczaj odbioru bez właściciela.
