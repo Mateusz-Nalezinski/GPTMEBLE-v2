@@ -258,3 +258,7 @@ W Pomieszczeniu cztery przyciski poza obrysem otwierają widoki od środka, bez 
 
 ### Dodawanie mebli z pomieszczenia
 - Dodaj mebel zachowuje kreator szafy. Dodaj mebel kuchenny wybiera ścianę i rodzaj korpusu lub AGD/blendę; na elewacji pomija wybór ściany. Wykorzystuje istniejący kreator i mechanizm rozmieszczania.
+
+
+### Uproszczenie nawigacji kuchni (decyzja właściciela)
+- Kuchnia: użytkownik widzi pomieszczenie i pojedynczą szafkę, bez pośredniego poziomu Mebel · Kuchnia. Wewnętrzne grupy i zależności pozostają do obliczeń blatów, cokołów, blend i geometrii. Zwykłe meble wielokorpusowe zachowują hierarchię. Bez migracji modelu wyłącznie dla uproszczenia UI.
