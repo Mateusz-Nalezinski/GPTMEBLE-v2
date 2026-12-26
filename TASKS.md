@@ -4,8 +4,8 @@ Jedyny rejestr zadań, problemów i odbiorów. Kryteria produktu zawiera [PRODUC
 
 | ID | Priorytet | Zadanie i kryterium | Wykonawca | Stan i pozostałe prace |
 |---|---|---|---|---|
-| UI-10 | P0 | Zgodność modelu 2D i 3D po zmianie kamery, ściany, skali i zaznaczenia | ChatGPT | Kod 8319790 w app/app.js, app/viewport.js, app/three.min.js i tests. Porównanie rzutów w WebGL 2 oraz ścieżka Canvas sprawdzone lokalnie. Odbiór na urządzeniu pozostaje otwarty. |
-| UI-09 | P1 | Czytelne menu projektu, zestawienia, powiadomienia i praca dotykowa | ChatGPT | Kod 8319790 w app/index.html, app/style.css, app/app.js i tests. Poprawiono nakładanie przycisków, wyłączanie opcji w historii, tryb po imporcie i edycję ukrytego piętra. Sprawdzono w Chromium. Do odbioru. |
+| UI-10 | P0 | Zgodność modelu 2D i 3D po zmianie kamery, ściany, skali i zaznaczenia | ChatGPT | Kod 8319790 i cb763a9 w app/app.js, app/viewport.js, app/three.min.js i tests. Testy projekcji, Canvas i ruchu w 3D do obrysu pokoju w czterech kierunkach przeszły. Po przesunięciu zachowane położenie sąsiada. Odbiór na urządzeniu pozostaje otwarty. |
+| UI-09 | P1 | Czytelne menu projektu, zestawienia, powiadomienia i praca dotykowa | ChatGPT | Kod 8319790 i cb763a9 w app/index.html, app/style.css, app/app.js i tests. Poprawiono nakładanie przycisków, wyłączanie opcji w historii, ponowną edycję po kolizji, tryb po imporcie i edycję ukrytego piętra. Sprawdzono w Chromium. Do odbioru. |
 | UI-08 | P1 | Zgodny z planem kierunek elewacji i bezpośrednia edycja kuchni | ChatGPT | Podstawa 4b3d1f1, rozszerzenie w UI-10. Do odbioru na własnym projekcie. |
 | UI-07 | P1 | Osobne dodawanie mebli i szafek z poziomu pomieszczenia | ChatGPT | Wdrożone w kodzie. Do odbioru. |
 | UI-06 | P0 | Niezależne moduły na czterech ścianach i odczyt starszego zapisu | ChatGPT | Testy przechodzą. Do odbioru na starszych plikach właściciela. |
