@@ -116,3 +116,14 @@
 .wall-map .wall-plan button{position:absolute;background:transparent;border:none;margin:0;padding:0;min-height:0}
 .wall-plan [data-act=armA]{left:15%;bottom:0;width:85%;height:39%}
 .wall-plan [data-act=armB]{left:5%;top:0;width:25%;height:65%}
+#roomNav{position:absolute;pointer-events:none;z-index:3}
+#roomNav button{position:absolute;pointer-events:auto;background:#fff;color:#086f67;border:1px solid #8ab9ac;border-radius:9px;white-space:nowrap;min-height:34px;padding:5px 10px;font-size:12px;box-shadow:0 2px 6px #19362d12}
+#roomNav button:hover,#roomNav button:focus-visible{color:white;background:#086f67}
+#roomNav .top,#roomNav .bottom,#roomNav .backPlan{left:50%;transform:translateX(-50%)}
+#roomNav .top{bottom:calc(100% + 8px)}
+#roomNav .bottom{top:calc(100% + 8px)}
+#roomNav .left,#roomNav .right{top:50%;transform:translate(-50%,-50%) rotate(-90deg)}
+#roomNav .left{left:-27px}
+#roomNav .right{left:calc(100% + 27px);transform:translate(-50%,-50%) rotate(90deg)}
+#roomNav .backPlan{bottom:calc(100% + 6px)}
+@media(max-height:650px),(max-width:640px){#roomNav:not([hidden])~.hint,#roomNav:not([hidden])~.stage-label{display:none}#roomNav button{font-size:11px;padding:4px 7px}}

@@ -1377,3 +1377,49 @@ test('UI-04 · przeniesienie na inną ścianę bez kopiowania, cofnięcie i zapi
  b.click({act:'undo'});assert.equal(b.run('kitchenArm'),0);
  assert.equal(b.run('F().cabinets.every(c=>!c.arm)'),true);
 });
+test('UI-05 · cztery strony pustego pokoju, projekcja i powrót bez obrotu',()=>{
+ const b=boot();b.click({level:'room'});
+ const old=b.run('JSON.stringify(project)');
+ for(const side of ['top','right','bottom','left']){
+  assert.equal(b.node('#roomNav').innerHTML.match(/Pokaż ścianę/g).length,8);
+  b.click({act:'room-'+side});
+  assert.equal(b.run('roomSide'),side);
+  assert.equal(b.run('hits.filter(h=>h.type==="module").length'),3);
+  assert.match(b.node('#roomNav').innerHTML,/Rzut z góry/);
+  b.click({act:'room-topview'});
+ }
+ assert.equal(b.run('JSON.stringify(project)'),old);
+ b.run('project.furniture=[];render()');
+ assert.equal(b.node('#roomNav').innerHTML.match(/data-act="room-/g).length,4);
+ b.click({act:'room-left'});assert.equal(b.run('hits.length'),0);
+ b.click({view:'plan'});assert.equal(b.run('roomSide'),null);
+});
+function dragPlan(b,h,dx,dy){
+ const x=h.x+h.w/2,y=h.y+h.h/2,s=b.run('transform.s');
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',x+dx*s,y+dy*s);b.pointer('pointerup',x+dx*s,y+dy*s);
+}
+test('UI-05 · wysunięcie środkowej szafki, powrót, przeszkoda i autozapis',()=>{
+ const b=boot();kitchen(b);addRow(b);addRow(b);b.click({level:'room'});
+ const box=i=>b.run('roomBox(F(),furnitureLayout(F()).items['+i+']).join()');
+ const get=()=>b.run('hits.find(x=>x.type==="module"&&x.i===1)');
+ const left=box(0),center=box(1),right=box(2);
+ dragPlan(b,get(),0,920);
+ assert.equal(b.run('C().planDepth'),920);assert.equal(box(0),left);assert.equal(box(2),right);
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ assert.equal(boot(b.storage).run('C().planDepth'),920);
+ b.click({act:'undo'});assert.equal(box(1),center);b.click({act:'redo'});
+ dragPlan(b,get(),600,0);dragPlan(b,get(),0,-3000);
+ assert.equal(b.run('C().planDepth'),b.run('C().d'));
+ assert.equal(box(2),right);assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ dragPlan(b,get(),9000,9000);assert.equal(box(1).split(',').slice(2).join(),'4400,3400');
+});
+test('UI-05 · dolny i wiszący wybierane osobno, obrót nie przesuwa sąsiada',()=>{
+ const b=boot();kitchen(b);addRow(b,true);b.click({level:'room'});
+ b.click({act:'layer-lower'});assert.equal(b.run('hits.length'),1);
+ b.click({tool:'rotate'});
+ const old=b.run('roomBox(F(),furnitureLayout(F()).items[1]).join()');
+ dragPlan(b,b.run('hits[0]'),350,200);
+ assert.equal(b.run('F().cabinets[0].planDepth'),-350);
+ assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[1]).join()'),old);
+ b.click({act:'layer-upper'});assert.equal(b.run('hits[0].i'),1);
+});

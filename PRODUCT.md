@@ -245,3 +245,6 @@ Zakres kontroli to statyczne obrysy. Brak symulacji otwierania, uchwytów, kontr
 ## Tryb pracy od 26.12.2026
 
 Decyzja właściciela zastępuje wcześniejszy podział gałęzi. Kod, testy i wydania prowadzimy na main. Ścieżka /dev/ pozostaje zgodna z osobnym kluczem autozapisu.
+
+## UI-05 · rzut z góry
+W Pomieszczeniu cztery przyciski poza obrysem otwierają widoki od środka, bez obracania projektu. Wysokość pola widoku jest umowna, otwory opisane szerokością. Rzędy A/B nadal służą do edycji kuchni. Na rzucie przeciągamy moduł kuchenny w dwóch osiach, pozostałe meble jako całość. Można ograniczyć wybór do dolnych lub wiszących. Zakres kontroli to prostokąt pokoju i prostokątne obrysy modułów z uwzględnieniem wysokości, bez ścian wewnętrznych, otwierania i uchwytów. V2 opcjonalnie zapisuje planDepth (przesunięcie prostopadłe) i planOffset (pozostała część przesunięcia wzdłuż rzędu poza jego bazowym zakresem), oba w mm. Wartość domyślna 0.

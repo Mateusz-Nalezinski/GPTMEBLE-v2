@@ -30,6 +30,24 @@ test('UI-04 · Chrome WebGL2 · przeciąganie szafki, zachowanie sąsiada i blok
     if(a.wallX!==0||!(b.wallX>600))throw Error('drag '+a.wallX+' '+b.wallX);
     event('pointerdown',44);event('pointermove',-300);event('pointerup',-300);
     if(F().cabinets[1].wallX!==600||furnitureLayout(F()).collision)throw Error('collision');
+    navigate('room');resize();
+    const nav=document.querySelector('#roomNav'),plan=canvas.getBoundingClientRect();
+    if(nav.hidden||nav.children.length!==4)throw Error('wall count');
+    for(const button of [...nav.children]){
+     const box=button.getBoundingClientRect(),tx=plan.left+transform.x,ty=plan.top+transform.y;
+     if(box.left<plan.left||box.top<plan.top||box.right>plan.right||box.bottom>plan.bottom||
+      (box.left<tx+project.room.w*transform.s&&box.right>tx&&box.top<ty+project.room.h*transform.s&&box.bottom>ty))throw Error('position '+button.className);
+    }
+    for(const side of Object.keys(roomSides)){
+     nav.querySelector('.'+side).click();
+     if(roomSide!==side)throw Error('wall '+side);
+     nav.querySelector('.backPlan').click();
+    }
+    canvas.setPointerCapture=()=>{};
+    const h=hits.find(v=>v.type==='module'&&v.i===0);
+    const planEvent=(type,dy)=>canvas.dispatchEvent(new PointerEvent(type,{clientX:plan.left+h.x+h.w/2,clientY:plan.top+h.y+h.h/2+dy,isPrimary:true,pointerId:49,button:0,bubbles:true}));
+    planEvent('pointerdown',0);planEvent('pointermove',60);planEvent('pointerup',60);
+    if(!(F().cabinets[0].planDepth>0)||F().cabinets[1].planDepth)throw Error('plan drag');
     document.body.dataset.result='ok';
    }catch(err){document.body.dataset.result=String(err)}
   `;

@@ -11,6 +11,7 @@
 | UI-02 | P2 | Uproszczone okucia, widok montażowy, pomieszczenie 3D | Codex/Antigravity | po odbiorze UI-01 |
 | UI-03 | P1 | Kuchnia L, słupki bez kolizji z wiszącymi, wieńce i mocowanie blend | ChatGPT | implementacja, Node 134/134; do odbioru WebGL i montażu; patrz PRODUCT.md |
 | UI-04 | P1 | Wybór ściany na rzucie, przeciąganie pojedynczych modułów i blokada nakładania | ChatGPT | wdrożone do odbioru na urządzeniu, app/app.js, app/viewport.js, app/style.css, tests |
+| UI-05 | P1 | Cztery widoki ścian, niezależny ruch XY i wybór piętra zabudowy | ChatGPT | do odbioru na telefonie, pozostały ściany wewnętrzne, dokładne obrysy narożne i otwieranie |
 
 Nowe zadanie: ID, cel, kryterium odbioru, stan, właściciel/sesja i pliki. Szczegóły produktu wyłącznie w PRODUCT.md. Nie zaznaczaj odbioru bez właściciela.
 
