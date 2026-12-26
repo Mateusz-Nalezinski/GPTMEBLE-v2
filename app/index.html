@@ -1,8 +1,101 @@
-<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GPTMEBLE V2 — Studio</title><link rel="stylesheet" href="style.css"></head><body>
-<header><div class="brand"><span class="logo">G</span><strong>GPT<span>MEBLE</span></strong><small>V2</small></div><div class="project"><button id="projectName" title="Zmień nazwę">Szafa w sypialni</button><span class="demo">PROTOTYP</span></div><div class="top-actions"><button data-act="undo" title="Cofnij">↶</button><button data-act="redo" title="Ponów">↷</button><span class="vline"></span><button data-act="new">Nowy</button><button data-act="open">Otwórz</button><button data-act="save" class="primary">Zapisz projekt</button><button data-act="lang" title="Zmień język">PL</button></div></header>
-<div class="workflow"><nav id="levels"></nav><span class="workflow-note" id="workflowNote">Projektuj przestrzeń, nie pojedyncze płyty.</span></div>
-<main><aside id="sidebar"><div class="panel-top"><span class="eyebrow" id="panelLabel">KORPUS</span><h2 id="panelTitle">Wyposażenie</h2><p id="panelHint"></p></div><div id="tools" class="tiles"></div><div id="properties"></div><div class="aside-bottom"><button id="advanced" class="advanced">⚙ &nbsp; Zaawansowane <span>⌄</span></button><div id="advancedContent" hidden></div></div></aside>
-<section class="workspace"><div class="viewbar"><div id="views"></div><button id="openingButton" class="front-visibility" data-act="opening" hidden>Otwórz fronty</button><button id="frontVisibility" class="front-visibility" data-act="toggleFront" hidden>Pokaż fronty</button><div class="canvas-actions"><button data-act="zoomout" title="Pomniejsz">−</button><button id="zoomLevel" data-act="fit" title="Dopasuj">100%</button><button data-act="zoomin" title="Powiększ">+</button><button data-act="fit" title="Dopasuj">⛶</button></div></div>
-<div class="stage" id="stage"><canvas id="canvas" tabindex="0" aria-label="Obszar projektowania"></canvas><canvas id="orbit" hidden aria-label="Model 3D"></canvas><div id="roomNav" hidden></div><div id="angles" hidden aria-label="Kamera"><button data-act="cam-front">Przód</button><button data-act="cam-side">Bok</button><button data-act="cam-top">Góra</button><button data-act="cam-iso">3D</button></div><div class="stage-label" id="stageLabel"></div><div id="hint" class="hint"></div><div id="doc" hidden></div></div>
-<footer><span id="status">Gotowy</span><span id="selection"></span><span id="draftStatus" role="status">Brak lokalnego zapisu</span><span>mm &nbsp; · &nbsp; Dane demonstracyjne</span></footer></section></main>
-<div class="modal-backdrop" id="modal" hidden><div class="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button id="modalClose" aria-label="Zamknij">×</button></div><div id="modalBody"></div></div></div><div id="toast" role="status"></div><input id="file" type="file" accept=".json" hidden><script src="drawers.js"></script><script src="fronts.js"></script><script src="corners.js"></script><script src="cabinets.js"></script><script src="viewport.js"></script><script src="extensions.js"></script><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>GPTMEBLE V2 — Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#08786d"/>
+        <path d="M7 10 16 6l13 3-9 4z" fill="#f3d09a"/>
+        <path d="M7 11.6l12 2.8v15L7 26.5z" fill="#fff"/><path d="M20.5 14.4 29 10.6v15l-8.5 3.8z" fill="#a4e7d8"/>
+        <path d="M13 13v15m-2.1-9v3m4.2-2v3" stroke="#08786d" stroke-width="1.25" stroke-linecap="round"/>
+      </svg>
+      <strong>GPT<span>MEBLE</span></strong>
+    </div>
+    <details class="dropdown" id="projectMenu">
+      <summary title="Menu projektu" aria-label="Menu projektu">
+        <span id="projectName"></span>
+        <svg viewBox="0 0 24 24" class="chevron" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="menu">
+        <button data-act="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nowy projekt</button>
+        <button data-act="open"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8z"/></svg>Otwórz plik JSON</button>
+        <button data-act="rename"><svg viewBox="0 0 24 24"><path d="m4 15 12-12 5 5L9 20H4zM14 5l5 5"/></svg>Zmień nazwę</button>
+        <hr>
+        <button data-act="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.01"/></svg>Jak projektować</button>
+        <button data-act="lang"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18 8-9 0-18"/></svg><span id="language">English · wersja próbna</span></button>
+        <small>PROTOTYP · Dane demonstracyjne</small>
+      </div>
+    </details>
+    <div class="top-actions">
+      <span id="draftStatus" role="status"></span>
+      <button data-act="undo" aria-label="Cofnij" title="Cofnij (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v3"/></svg></button>
+      <button data-act="redo" aria-label="Ponów" title="Ponów (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5m5-5H10a6 6 0 0 0-6 6v3"/></svg></button>
+      <button data-act="save" class="primary" aria-label="Zapisz projekt do pliku JSON" title="Zapisz plik JSON (Ctrl+S)"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Zapisz plik</span></button>
+    </div>
+  </header>
+  <div class="workflow">
+    <nav id="levels" aria-label="Poziom projektu"></nav>
+    <div id="views" aria-label="Widok projektu"></div>
+  </div>
+  <main>
+    <aside id="sidebar" aria-label="Narzędzia">
+      <div class="panel-top">
+        <h2 id="panelTitle"></h2>
+        <span id="panelLabel"></span>
+      </div>
+      <p id="panelHint"></p>
+      <div id="tools" class="tiles"></div>
+      <div id="properties"></div>
+      <div class="aside-bottom">
+        <button id="advanced" aria-controls="advancedContent"></button>
+        <div id="advancedContent" hidden></div>
+      </div>
+    </aside>
+    <section class="workspace" aria-label="Projekt">
+      <div class="viewbar">
+        <button id="openingButton" class="front-visibility" data-act="opening" hidden>Otwórz fronty</button>
+        <button id="frontVisibility" class="front-visibility" data-act="toggleFront" hidden>Pokaż fronty</button><div class="canvas-actions">
+          <button data-act="zoomout" aria-label="Pomniejsz" title="Pomniejsz"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <button id="zoomLevel" data-act="fit" title="Dopasuj do ekranu" aria-label="Dopasuj do ekranu">100%</button>
+          <button data-act="zoomin" aria-label="Powiększ" title="Powiększ"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="canvas" tabindex="0" aria-label="Rysunek projektu"></canvas>
+        <canvas id="orbit" hidden aria-label="Model mebla"></canvas>
+        <div id="roomNav" hidden></div>
+        <div id="angles" hidden aria-label="Kamera">
+          <button data-act="cam-front">Przód</button>
+          <button data-act="cam-side">Bok</button>
+          <button data-act="cam-top">Góra</button>
+          <button data-act="cam-iso" title="Widok przestrzenny">Skos</button>
+        </div>
+        <span id="stageLabel" hidden></span>
+        <div id="doc" hidden></div>
+      </div>
+    </section>
+  </main>
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head"><h2 id="modalTitle"></h2><button id="modalClose" aria-label="Zamknij">×</button></div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+  <div id="toast" hidden><span id="status" role="status"></span><button aria-label="Zamknij komunikat" data-act="dismiss">×</button></div>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <script src="drawers.js"></script>
+  <script src="fronts.js"></script>
+  <script src="corners.js"></script>
+  <script src="cabinets.js"></script>
+  <script src="viewport.js"></script>
+  <script src="extensions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

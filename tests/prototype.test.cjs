@@ -1492,3 +1492,99 @@ test('UI-06 · dodawanie sąsiednich dolnych na północy zachowuje jeden blat i
  assert.equal(b.run('layoutConfig(F()).upperHeight'),1400);
  assert.equal(b.run('hits.length'),2);
 });
+
+test('UI-09 · jeden przełącznik widoku, zestawienia i powrót ze ściany bez utraty pozycji',()=>{
+ const b=boot();kitchen(b);
+ b.run("C().tree.front='Nakładany';navigate('room');act('room-bottom')");
+ const state=b.run('JSON.stringify(project)');
+ assert.match(b.node('#views').innerHTML,/Zestawienia/);
+ for(const key of ['parts','hardware','assembly','cost']){
+   b.click({view:key});
+   assert.equal(b.node('#sidebar').hidden,true);
+   b.click({view:'plan'});
+   assert.equal(b.run('roomSide'),'bottom');
+ }
+ b.click({view:'iso'});b.click({view:'plan'});
+ assert.equal(b.run('roomSide'),'bottom');
+ b.click({act:'editCabinet'});
+ assert.equal(b.run('level'),'cabinet');
+ assert.equal(b.run('showFronts'),false);
+ assert.ok(b.run("hits.some(h=>h.type==='cell')"));
+ assert.match(b.node('#levels').innerHTML,/room-bottom/);
+ b.click({act:'room-bottom'});
+ assert.equal(b.run('JSON.stringify(project)'),state);
+});
+
+test('UI-09 · cofanie wyłączenia oklein, słojów i blatu nad wnęką',()=>{
+ const b=boot();b.click({view:'iso'});
+ for(const [act,key] of [['bandAll','allEdges'],['bodyGrain','rotateBody']]){
+   b.click({act});b.click({act});
+   assert.equal(boot(b.storage).run('C().'+key),false);
+   b.click({act:'undo'});assert.equal(b.run('C().'+key),true);
+   b.click({act:'redo'});assert.equal(b.run('C().'+key),false);
+ }
+ kitchen(b);pickExtra(b,'gap');b.click({act:'toggleCover'});b.click({act:'toggleCover'});
+ assert.equal(b.run('selectedExtra().cover'),false);
+ b.click({act:'undo'});assert.equal(b.run('selectedExtra().cover'),true);
+});
+
+test('UI-09 · narzędzia pomieszczenia kończą pracę po jednej czynności, nowy projekt czyści gesty',()=>{
+ const b=boot();b.click({level:'room'});b.click({tool:'wall'});
+ b.pointer('pointerdown',240,210);assert.ok(b.run('wallStart'));
+ b.click({tool:'cancelMode'});assert.equal(b.run('wallStart'),null);
+ b.click({tool:'window'});b.pointer('pointerdown',425,40);
+ assert.equal(b.run('mode'),null);assert.equal(b.run('project.room.openings.length'),3);
+ b.click({act:'room-bottom'});b.click({act:'zoomin'});
+ b.click({act:'new'});b.choose('room');
+ assert.equal(b.run('roomSide'),null);assert.equal(b.run('zoom'),1);
+ assert.equal(b.run('project.furniture.length'),0);
+ b.click({act:'undo'});assert.equal(b.run('roomSide'),'bottom');assert.equal(b.run('zoom'),1.15);
+ b.click({act:'redo'});assert.equal(b.run('roomSide'),null);
+});
+
+test('UI-10 · współrzędne otworów na obu rzutach po zmianie rozmiaru pokoju',()=>{
+ const b=boot();b.click({level:'room'});
+ b.run("project.room.openings=[{x:4400,y:500,side:'right',kind:'door',w:900},{x:2800,y:3400,side:'bottom',kind:'window',w:1150}]");
+ changeField(b,'room.w',2950,800,20000);changeField(b,'room.h',2800,800,20000);
+ assert.equal(b.run('project.room.openings.map(o=>[o.x,o.y]).join()'),'2950,500,1800,2800');
+ const lines=b.run('JSON.stringify(resolveViewport().lines)');
+ b.click({view:'iso'});assert.equal(b.run('JSON.stringify(resolveViewport().lines)'),lines);
+ b.click({view:'plan'});changeField(b,'room.w',850,800,20000);
+ assert.equal(b.run('project.room.w'),2950);assert.match(b.node('#status').textContent,/szerszy/);
+});
+
+test('UI-10 · filtr piętra zmienia także zaznaczenie i blokuje edycję niewidocznej szafki',()=>{
+ const b=boot();kitchen(b);b.click({level:'room'});b.click({act:'layer-upper'});
+ assert.equal(b.run('hits.length'),0);assert.doesNotMatch(b.node('#properties').innerHTML,/data-act="editFurniture"|data-act="place-/);
+ b.click({act:'layer-all'});b.click({level:'furniture'});addRow(b,true);
+ b.click({level:'room'});b.click({act:'layer-lower'});
+ assert.equal(b.run('selectedSlot()===hits[0].id'),true);
+ b.click({act:'layer-upper'});assert.equal(b.run('selectedSlot()===hits[0].id'),true);
+});
+
+test('UI-10 · przybliżenie dwoma palcami anuluje przesunięcie szafki i zachowuje JSON',()=>{
+ const b=boot();kitchen(b);b.click({level:'room'});
+ const prior=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+ const h=b.run('hits[0]'),x=h.x+h.w/2,y=h.y+h.h/2;
+ const touch=(type,pointerId,clientX,clientY)=>b.node('#canvas').handlers.get('pointer'+type)({pointerType:'touch',pointerId,clientX,clientY});
+ touch('down',1,x,y);touch('move',1,x+20,y+20);
+ touch('down',2,x+120,y+20);touch('move',2,x+220,y+20);
+ touch('up',2,x+220,y+20);touch('up',1,x+20,y+20);
+ assert.equal(b.run('zoom'),2);assert.equal(b.run('JSON.stringify(project)'),prior);
+ assert.equal(b.run('undoStack.length'),history);
+ b.click({act:'fit'});assert.equal(b.run('zoom===1&&pan.x===0&&pan.y===0'),true);
+ assert.equal(b.run('hits[0].x'),h.x);
+});
+
+test('UI-10 · uszkodzony opis ściany lub otworu nie zastępuje projektu ani historii',async()=>{
+ const b=boot(),file=b.node('#file');
+ b.click({tool:'shelf'});
+ const before=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+ for(const field of ['walls','openings']){
+   const p=JSON.parse(before);p.room[field].push(null);
+   await file.onchange({target:{files:[{text:async()=>JSON.stringify(p)}],value:'bad.json'}});
+   assert.match(b.node('#status').textContent,/Nieprawidłowy/);
+   assert.equal(b.run('JSON.stringify(project)'),before);
+   assert.equal(b.run('undoStack.length'),history);
+ }
+});

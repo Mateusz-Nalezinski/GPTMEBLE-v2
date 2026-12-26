@@ -5,7 +5,7 @@ const {spawnSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
 const chrome=process.env.CHROME_BIN||'google-chrome';
 const available=spawnSync(chrome,['--version']).status===0;
-test('UI-04 · Chrome WebGL2 · przeciąganie szafki, zachowanie sąsiada i blokada kolizji',
+test('UI-04/10 · WebGL2 · przeciąganie, kolizje i zgodność rzutów z bryłami 3D',
  {skip:!available&&!process.env.GITHUB_ACTIONS?'Brak Chrome':false},()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kitchen-ui-'));
  try{
@@ -61,10 +61,66 @@ test('UI-04 · Chrome WebGL2 · przeciąganie szafki, zachowanie sąsiada i blok
     if(hits.length!==1||hits[0].id!==upper||F().rotation!==180||!document.querySelector('[data-field="cab.w"]'))throw Error('direct north wall');
     nav.querySelector('.backPlan').click();nav.querySelector('.bottom').click();
     if(hits.length!==1||hits[0].id!==lower)throw Error('independent south wall');
+    // Project the actual GPU scene through the camera, including the CSS axis
+    // of the WebGL canvas. The reference is the interactive drawing in pixels.
+    function screen(point){
+      const ndc=point.project(last.camera),css=new DOMMatrix(getComputedStyle(el).transform);
+      return [(1+ndc.x*css.a)*W/2,(1-ndc.y*css.d)*H/2];
+    }
+    function meshFor(id){
+      let result;
+      last.scene.traverse(node=>{
+        const part=node.userData.part;
+        if(!result&&node.isMesh&&part&&part.slot===id&&!part.type)result=node;
+      });
+      if(!result)throw Error('Missing cabinet '+id);
+      return result;
+    }
+    function aligned(point,expected,label){
+      const got=screen(point);
+      if(!last.camera.isOrthographicCamera||el.style.pointerEvents!=='none'||
+        !(Math.hypot(got[0]-expected[0],got[1]-expected[1])<.1))
+        throw Error(label+' '+got+' != '+expected);
+    }
+    function compareCabinet(c){
+      const h=hits.find(x=>x.id===c.id);
+      if(!h)throw Error('Missing target '+c.id);
+      const group=meshFor(c.id).parent;
+      aligned(group.localToWorld(new ThreeView.Vector3(c.w/2,c.h/2,-c.d/2)),
+        [h.x+h.w/2,h.y+h.h/2],transform.axis+' '+c.id);
+    }
+    project=sample();fi=ci=0;level='room';view='plan';planLayer='all';showFronts=false;
+    F().cabinets=[newCab(420,755,510),newCab(690,630,510)];
+    for(const c of F().cabinets)c.cabinetConfig=CabinetUI.defaults('counter');
+    setLayout(F(),{worktop:true});F().x=470;F().y=340;
+    for(const [side,rot] of Object.entries(wallRotation)){
+      F().rotation=rot;act('room-topview');
+      F().cabinets.forEach(compareCabinet);
+      act('room-'+side);F().cabinets.forEach(compareCabinet);
+    }
+    changeView('iso');
+    if(!last.camera.isPerspectiveCamera||el.style.pointerEvents!=='auto')throw Error('orbit camera');
+    changeView('plan');
+    if(roomSide!==Object.keys(wallRotation).at(-1))throw Error('return to wall');
+    F().cabinets.forEach(compareCabinet);
+    project=kitchenLDemo();fi=ci=0;act('room-topview');
+    for(const c of F().cabinets.filter(c=>c.arm))compareCabinet(c);
+    project=sample();fi=ci=0;level='cabinet';roomSide=null;showFronts=false;
+    C().tree=split('y',split('x',leaf(),leaf(),.37),leaf(),.41);
+    render();act('zoomin');
+    if(segments.length!==2)throw Error('missing dividers');
+    for(const s of segments){
+      let board;
+      last.scene.traverse(n=>{if(n.userData.part?.id===s.model.id)board=n});
+      aligned(board.getWorldPosition(new ThreeView.Vector3()),[s.x+s.w/2,s.y+s.h/2],'partition '+s.axis);
+    }
     document.body.dataset.result='ok';
    }catch(err){document.body.dataset.result=String(err)}
   `;
-  fs.writeFileSync(file,fs.readFileSync(file,'utf8').replace('</body>','<script src="three.min.js"></script><script>'+js+'</script></body>'));
+  const probe='<script src="three.min.js"></script><script>let last;ThreeView.Scene.prototype.onBeforeRender=(renderer,scene,camera)=>{last={scene,camera}};</script>';
+  fs.writeFileSync(file,fs.readFileSync(file,'utf8')
+    .replace('<script src="app.js">',probe+'<script src="app.js">')
+    .replace('</body>','<script>'+js+'</script></body>'));
   const r=spawnSync(chrome,['--headless','--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--window-size=1440,960','--user-data-dir='+path.join(dir,'profile'),'--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:45000,maxBuffer:6000000});
   assert.equal(r.status,0,r.stderr?.slice(-500));
   assert.equal(r.stdout.match(/<body[^>]*data-result="([^"]*)"/)?.[1],'ok');
