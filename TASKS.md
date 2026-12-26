@@ -4,8 +4,8 @@ Jedyny rejestr zadań, problemów i odbiorów. Kryteria produktu zawiera [PRODUC
 
 | ID | Priorytet | Zadanie i kryterium | Wykonawca | Stan i pozostałe prace |
 |---|---|---|---|---|
-| UI-10 | P0 | Zgodność modelu 2D i 3D po zmianie kamery, ściany, skali i zaznaczenia | ChatGPT | Kod 8319790 i cb763a9 w app/app.js, app/viewport.js, app/three.min.js i tests. Testy projekcji, Canvas i ruchu w 3D do obrysu pokoju w czterech kierunkach przeszły. Po przesunięciu zachowane położenie sąsiada. Odbiór na urządzeniu pozostaje otwarty. |
-| UI-09 | P1 | Czytelne menu projektu, zestawienia, powiadomienia i praca dotykowa | ChatGPT | Kod 8319790 i cb763a9 w app/index.html, app/style.css, app/app.js i tests. Poprawiono nakładanie przycisków, wyłączanie opcji w historii, ponowną edycję po kolizji, tryb po imporcie i edycję ukrytego piętra. Sprawdzono w Chromium. Do odbioru. |
+| UI-10 | P0 | Zgodność modelu 2D i 3D po zmianie kamery, ściany, skali i zaznaczenia | ChatGPT | Opublikowano w 4bf6945. Kod 8319790 i cb763a9 w app/app.js, app/viewport.js, app/three.min.js i tests. Testy projekcji, Canvas i ruchu w 3D do obrysu pokoju w czterech kierunkach przeszły. Po przesunięciu zachowane położenie sąsiada. Odbiór na urządzeniu pozostaje otwarty. |
+| UI-09 | P1 | Czytelne menu projektu, zestawienia, powiadomienia i praca dotykowa | ChatGPT | Opublikowano w 4bf6945. Kod 8319790 i cb763a9 w app/index.html, app/style.css, app/app.js i tests. Poprawiono nakładanie przycisków, wyłączanie opcji w historii, ponowną edycję po kolizji, tryb po imporcie i edycję ukrytego piętra. Sprawdzono w Chromium. Pozostaje odbiór na urządzeniu. |
 | UI-08 | P1 | Zgodny z planem kierunek elewacji i bezpośrednia edycja kuchni | ChatGPT | Podstawa 4b3d1f1, rozszerzenie w UI-10. Do odbioru na własnym projekcie. |
 | UI-07 | P1 | Osobne dodawanie mebli i szafek z poziomu pomieszczenia | ChatGPT | Wdrożone w kodzie. Do odbioru. |
 | UI-06 | P0 | Niezależne moduły na czterech ścianach i odczyt starszego zapisu | ChatGPT | Testy przechodzą. Do odbioru na starszych plikach właściciela. |
@@ -16,6 +16,6 @@ Jedyny rejestr zadań, problemów i odbiorów. Kryteria produktu zawiera [PRODUC
 | UI-01 | P1 | Odbiór kuchni, okapu, narożników i oklein według PRODUCT.md | Właściciel + AI | Do odbioru wizualnego i technicznego. |
 | HYB-01 | P0 | Integracja na develop i wydania z main | ChatGPT / Codex | PR #2 scalony wcześniej. Od 27.12.2026 obowiązuje develop i zgoda właściciela przed scalaniem. |
 | HYB-02 | P0 | Import JSON szablonu projektu | Instant + CI | Testy importu i ochrony poprzedniego projektu przechodzą. Pozostaje odbiór. |
-| HYB-03 | P0 | Testy PR i publikacja Pages | Codex / Actions | Archiwum po testach PR. Oba adresy Pages nadal pobierają main. Osobna publikacja develop wymaga zmiany procesu wdrożenia. |
+| HYB-03 | P0 | Testy PR i publikacja Pages | Codex / Actions | PR #4 scalony za zgodą właściciela. [Wdrożenie 4bf6945](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/actions/runs/52026294943) sprawdzone pod oboma adresami. Osobna publikacja develop wymaga zmiany procesu wdrożenia. |
 | HYB-04 | P0 | Wymagany PR, aktualny wynik CI i reguły środowiska Pages | Właściciel | Oczekuje weryfikacji ustawień. |
 | DATA-01 | P1 | Wydzielenie i walidacja danych okuć | Instant + Codex | Do zaprojektowania na podstawie dokumentacji producentów. |
