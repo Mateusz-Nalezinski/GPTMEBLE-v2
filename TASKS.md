@@ -1,25 +1,21 @@
-# Kolejka zadań
+# Kolejka zadań GPTMEBLE V2
 
-| ID | Priorytet | Zadanie | Tryb | Stan / odbiór |
+Jedyny rejestr zadań, problemów i odbiorów. Kryteria produktu zawiera [PRODUCT.md](PRODUCT.md). Wyniki automatyczne i akceptacja właściciela to odrębne etapy.
+
+| ID | Priorytet | Zadanie i kryterium | Wykonawca | Stan i pozostałe prace |
 |---|---|---|---|---|
-| HYB-01 | P0 | Praca na main zgodnie z decyzją właściciela | ChatGPT/Codex | PR #2 scalony |
-| HYB-02 | P0 | Import JSON szablonu projektu | Instant + CI | wdrożenie do weryfikacji |
-| HYB-03 | P0 | CI i Pages z main | Codex/Actions | sprawdź Actions dla HEAD main |
-| HYB-04 | P0 | Wymagany PR, check CI i reguły środowiska Pages | właściciel | oczekuje weryfikacji ustawień |
-| UI-01 | P1 | Odbiór kuchni, okapu, narożników i oklein zgodnie z PRODUCT.md | właściciel + AI | do odbioru wizualnego |
-| DATA-01 | P1 | Dane okuć odseparowane od kodu i ich walidacja | Instant + Codex | do zaprojektowania; dokumentacja producentów |
-| UI-02 | P2 | Uproszczone okucia, widok montażowy, pomieszczenie 3D | Codex/Antigravity | po odbiorze UI-01 |
-| UI-03 | P1 | Kuchnia L, słupki bez kolizji z wiszącymi, wieńce i mocowanie blend | ChatGPT | implementacja, Node 134/134; do odbioru WebGL i montażu; patrz PRODUCT.md |
-| UI-04 | P1 | Wybór ściany na rzucie, przeciąganie pojedynczych modułów i blokada nakładania | ChatGPT | wdrożone do odbioru na urządzeniu, app/app.js, app/viewport.js, app/style.css, tests |
-| UI-05 | P1 | Cztery widoki ścian, niezależny ruch XY i wybór piętra zabudowy | ChatGPT | do odbioru na telefonie, pozostały ściany wewnętrzne, dokładne obrysy narożne i otwieranie |
-| UI-06 | P0 | Bezpośrednia elewacja i niezależne moduły na czterech ścianach | ChatGPT | implementacja do odbioru; testy regresji północ/południe, stary zapis, dodawanie i blat; CI w Draft PR |
-
-| UI-07 | P1 | Osobne dodawanie mebli i modułów kuchennych | ChatGPT | implementacja na main; CI i odbiór oczekują |
-
-Nowe zadanie: ID, cel, kryterium odbioru, stan, właściciel/sesja i pliki. Szczegóły produktu wyłącznie w PRODUCT.md. Nie zaznaczaj odbioru bez właściciela.
-
-
-
-UI-03: kryterium: przykład L z dwoma niezależnymi elewacjami, poprawne położenie słupka, wspólny obrys blatu/cokołu, dno 600 i wieniec górny 564 dla płyty 18 mm, montaż blendy ze wskazaniem boku. Pozostałe: dowolne kąty/odbicie układu, rzeczywiste mocowania producenta i odbiór właściciela.
-
-UI-04 · Do weryfikacji na telefonie i przy wczytaniu starszych układów. Pozostaje symulacja ruchu frontów, obrysy uchwytów i ciągła kontrola przeszkód między osobnymi meblami.
+| UI-10 | P0 | Zgodność modelu 2D i 3D po zmianie kamery, ściany, skali i zaznaczenia | ChatGPT | Kod 8319790 w app/app.js, app/viewport.js, app/three.min.js i tests. Porównanie rzutów w WebGL 2 oraz ścieżka Canvas sprawdzone lokalnie. Odbiór na urządzeniu pozostaje otwarty. |
+| UI-09 | P1 | Czytelne menu projektu, zestawienia, powiadomienia i praca dotykowa | ChatGPT | Kod 8319790 w app/index.html, app/style.css, app/app.js i tests. Poprawiono nakładanie przycisków, wyłączanie opcji w historii, tryb po imporcie i edycję ukrytego piętra. Sprawdzono w Chromium. Do odbioru. |
+| UI-08 | P1 | Zgodny z planem kierunek elewacji i bezpośrednia edycja kuchni | ChatGPT | Podstawa 4b3d1f1, rozszerzenie w UI-10. Do odbioru na własnym projekcie. |
+| UI-07 | P1 | Osobne dodawanie mebli i szafek z poziomu pomieszczenia | ChatGPT | Wdrożone w kodzie. Do odbioru. |
+| UI-06 | P0 | Niezależne moduły na czterech ścianach i odczyt starszego zapisu | ChatGPT | Testy przechodzą. Do odbioru na starszych plikach właściciela. |
+| UI-05 | P1 | Przesuwanie w dwóch osiach, wybór piętra i kontrola przeszkód | ChatGPT | Ruch i filtry sprawdzone. Pozostają kolizje ze ścianami wewnętrznymi, dokładne obrysy narożne i otwieranie. |
+| UI-04 | P1 | Wybór ściany i ruch pojedynczej szafki przy sąsiedzie | ChatGPT | Sprawdzono w WebGL 2. Pozostają obrysy uchwytów i ciągła kontrola przeszkód między meblami. |
+| UI-03 | P1 | Kuchnia L, słupki, wieńce i mocowanie blend | ChatGPT | Przykład L i dwa ramiona w testach. Do odbioru styk blatów i cokołów, dno 600 i wieniec 564 przy płycie 18 mm oraz mocowania według producenta. Pozostają dowolne kąty i odbicie układu. |
+| UI-02 | P2 | Uproszczone okucia, widok montażowy i pomieszczenie 3D | Codex / Antigravity | Po UI-01. Linie ścian i otworów są widoczne na podłodze. Pozostaje wysokość i geometria przestrzenna pomieszczenia oraz pełne przesłanianie w trybie bez WebGL. |
+| UI-01 | P1 | Odbiór kuchni, okapu, narożników i oklein według PRODUCT.md | Właściciel + AI | Do odbioru wizualnego i technicznego. |
+| HYB-01 | P0 | Integracja na develop i wydania z main | ChatGPT / Codex | PR #2 scalony wcześniej. Od 27.12.2026 obowiązuje develop i zgoda właściciela przed scalaniem. |
+| HYB-02 | P0 | Import JSON szablonu projektu | Instant + CI | Testy importu i ochrony poprzedniego projektu przechodzą. Pozostaje odbiór. |
+| HYB-03 | P0 | Testy PR i publikacja Pages | Codex / Actions | Archiwum po testach PR. Oba adresy Pages nadal pobierają main. Osobna publikacja develop wymaga zmiany procesu wdrożenia. |
+| HYB-04 | P0 | Wymagany PR, aktualny wynik CI i reguły środowiska Pages | Właściciel | Oczekuje weryfikacji ustawień. |
+| DATA-01 | P1 | Wydzielenie i walidacja danych okuć | Instant + Codex | Do zaprojektowania na podstawie dokumentacji producentów. |
