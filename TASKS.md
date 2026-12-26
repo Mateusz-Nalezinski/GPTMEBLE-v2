@@ -10,4 +10,10 @@
 | DATA-01 | P1 | Dane okuć odseparowane od kodu i ich walidacja | Instant + Codex | do zaprojektowania; dokumentacja producentów |
 | UI-02 | P2 | Uproszczone okucia, widok montażowy, pomieszczenie 3D | Codex/Antigravity | po odbiorze UI-01 |
 
+| UI-03 | P1 | Kuchnia L, słupki bez kolizji z wiszącymi, wieńce i mocowanie blend | ChatGPT | implementacja, Node 134/134; do odbioru WebGL i montażu; patrz PRODUCT.md |
+
 Nowe zadanie: ID, cel, kryterium odbioru, stan, właściciel/sesja i pliki. Szczegóły produktu wyłącznie w PRODUCT.md. Nie zaznaczaj odbioru bez właściciela.
+
+
+
+UI-03: kryterium: przykład L z dwoma niezależnymi elewacjami, poprawne położenie słupka, wspólny obrys blatu/cokołu, dno 600 i wieniec górny 564 dla płyty 18 mm, montaż blendy ze wskazaniem boku. Pozostałe: dowolne kąty/odbicie układu, rzeczywiste mocowania producenta i odbiór właściciela.

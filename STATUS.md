@@ -8,3 +8,6 @@
 - Wersja rozwojowa: artefakt Actions oraz docelowo /dev/ w Pages, o ile środowisko github-pages dopuszcza develop. Stabilna aplikacja z main w katalogu głównym. Nie uznawaj publikacji za dokonaną bez udanego deploy.
 
 - System hybrydowy: 130/130 testów lokalnych Node 24 (w tym 11 nowych), walidacja przykładu PASS. Lokalny Chromium nie uruchamia się (brak binarnego /usr/lib/chromium/chromium); rzeczywisty smoke test należy sprawdzić w CI.
+
+
+- 26.12.2026 · UI-03: układ L i dwa widoki ścian, rezerwacja słupków, wieńce wpuszczane oraz schemat mocowania blend. `node scripts/check.cjs` 134/134 testów, walidacja przykładu PASS, Node 24.24.0. Chromium lokalnie niedostępny (brak binarnego w /opt/codex/browsers/chromium); CI i odbiór rzeczywistego 3D nadal wymagane. Wzorce próbne zachowane.

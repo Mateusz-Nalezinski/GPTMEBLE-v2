@@ -13,3 +13,10 @@
 - Testy (polecenie, wynik lub powód braku):
 - Ograniczenia / decyzje wymagające właściciela:
 - Następny krok, zwolnienie rezerwacji:
+
+
+## UI-03 · 26.12.2026
+- Wykonawca: ChatGPT, stan: do odbioru. Podstawa develop c85c889422fe88e54ba368b47683ceb926c8c3f5; Draft PR #2. Poprzedni HANDOFF nie miał aktywnej rezerwacji.
+- Zakres: app/app.js, app/cabinets.js, app/corners.js, app/viewport.js, tests/prototype.test.cjs, PRODUCT.md, TASKS.md, STATUS.md, HANDOFF.md. SHA kodu: commit zawierający ten wpis na develop (nie main).
+- Wynik: node scripts/check.cjs: 134/134; walidacja paczki PASS. Przeglądarka lokalnie niedostępna. Rzeczywista kontrola WebGL i publikacja w Actions niepotwierdzone.
+- Następny krok: Nowy → Kuchnia L demonstracyjna; edytuj ścianę B, obróć 3D, sprawdź połączenie z narożnikiem i blendę. Potwierdź montaż fizyczny i CI. Zakres i ograniczenia w PRODUCT.md; rezerwacja zwolniona.

@@ -52,12 +52,13 @@ const CornerUI=(()=>{
       const note=title+' '+(w-inset-a)+' × '+(b-inset);
       pieces.push(slab(label+' · '+note,p,z,t,inset?edges:[1,...edges,p.length-2],all));
     };
-    board('Dno',0,0);board('Góra',0,h-t);
+    board('Dno',0,0);board('Góra',t,h-t);
     // Two perpendicular structural backs, neither occupies the same corner twice.
     const side=(name,x,y,width,depth,edge)=>{
       const raw=[0,1,2,3,4,5].filter(i=>!(width===t?[0,1]:[4,5]).includes(i)&&i!==edge);
-      pieces.push({name,x,y,w:width,d:depth,h:h-2*t,z:t,kind:'wall',raw:all?[]:raw,
-        cut:[h-2*t,Math.max(width,depth)],band:all?2*(h-2*t+Math.max(width,depth)):edge==null?0:h-2*t});
+      const sideH=h-t,edgeLen=Math.max(width,depth),finished=wall?raw.filter(i=>i!==2):raw;
+      pieces.push({name,x,y,w:width,d:depth,h:sideH,z:t,kind:'wall',raw:all?[]:finished,
+        cut:[sideH,edgeLen],band:all?2*(sideH+edgeLen):(edge==null?0:sideH)+(wall?edgeLen:0)});
     };
     side('Plecy A',0,0,t,d,4);side('Plecy B',t,d-t,w-t,t,0);
     side('Bok A',t,0,a-t,t,0);side('Bok B',w-t,b,t,a-t,4);
@@ -125,3 +126,4 @@ const CornerUI=(()=>{
   }
   return {names,is,has,settings,problem,model,pose,planSVG,slab};
 })();
+

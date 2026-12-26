@@ -106,10 +106,10 @@ const CabinetUI=(()=>{
     const flat=p.axis==='y'||(!p.axis&&p.h<=Math.min(p.w,p.d));
     const edges=flat?[0,1,4,5]:p.d<p.h&&p.d<p.w?[0,1,2,3]:[2,3,4,5];
     const sink=c.cabinetConfig?.purpose==='sink',wall=c.cabinetConfig?.location==='wall';
-    const end=wall&&['Góra','Dno'].includes(p.name)&&!p.notch;
-    const hoodSide=wall&&c.cabinetConfig.purpose==='hood'&&p.name.startsWith('Bok ');
+    const end=wall&&['Góra','Dno'].includes(p.name)&&!p.notch&&p.x===0;
+    const hoodSide=wall&&c.cabinetConfig.purpose==='hood'&&p.name.startsWith('Bok '),topSide=wall&&p.name.startsWith('Bok ')&&p.z+p.h===c.h;
     const covered=c.allEdges||!edges.includes(4)?edges:
-      hoodSide?[2,3,4]:(end||sink&&p.name==='Dno')?[0,1,4]:
+      hoodSide?[2,3,4]:topSide?[2,4]:(end||sink&&p.name==='Dno')?[0,1,4]:
       sink&&p.name.startsWith('Bok ')?[2,4]:
       p.name.startsWith('Pasek tylny')?[]:[4];
     const length=i=>i<2?(flat?p.d:p.h):i<4?(edges.includes(4)?p.d:p.w):(flat?p.w:p.h);
@@ -119,8 +119,9 @@ const CabinetUI=(()=>{
   // coplanar contact show through as a red seam in the assembled view.
   function visibleRaw(p,c){
     const raw=edging(p,c)?.raw||[];
+    if(p.name==='Góra'&&p.x>0&&!p.notch)return raw.filter(i=>i!==0&&i!==1);
     if(c.cabinetConfig?.location!=='wall')return raw;
-    if(p.name.startsWith('Bok ')&&p.z>0&&p.z+p.h<c.h)return raw.filter(i=>i!==2&&i!==3);
+    if(p.name.startsWith('Bok ')&&p.z>0&&c.cabinetConfig.purpose!=='hood')return raw.filter(i=>i!==3&&(i!==2||p.z+p.h===c.h));
     if(p.notch)return [];
     return raw;
   }
@@ -154,15 +155,15 @@ const CabinetUI=(()=>{
       add('Kanał okapu',(w-duct)/2+5,back-duct+5,z0-2,duct-10,duct-10,h-z0+2,'appliance','#aebbb9');
       return p;
     }
-    const top=cfg.roof==='full'||cfg.roof==='rails'?t:0;
+    const insetTop=cfg.location!=='floor'&&!sampleFit(c,cfg,t),top=(!insetTop&&(cfg.roof==='full'||cfg.roof==='rails'))?t:0,capX=insetTop?t:0,capW=w-2*capX;
     add('Dno',0,0,0,w,depth,t,'panel',mat,[w,depth]);add('Bok lewy',0,0,t,t,depth,h-t-top,'panel',mat,[h-t-top,depth]);add('Bok prawy',w-t,0,t,t,depth,h-t-top,'panel',mat,[h-t-top,depth]);
-    if(cfg.roof==='full')add('Góra',0,0,h-t,w,depth,t,'panel',mat,[w,depth]);
-    if(cfg.roof==='rails'){const r=Math.min(100,depth/3);add('Pasek przedni',0,0,h-t,w,r,t,'panel',mat,[w,r]);add('Pasek tylny',0,depth-r,h-t,w,r,t,'panel',mat,[w,r])}
+    if(cfg.roof==='full')add('Góra',capX,0,h-t,capW,depth,t,'panel',mat,[capW,depth]);
+    if(cfg.roof==='rails'){const r=Math.min(100,depth/3);add('Pasek przedni',capX,0,h-t,capW,r,t,'panel',mat,[capW,r]);add('Pasek tylny',capX,depth-r,h-t,capW,r,t,'panel',mat,[capW,r])}
     if(cfg.roof==='vertical'){const z=h-103;add('Pasek przedni',t,3,z,w-2*t,t,100,'panel',mat,[w-2*t,100]);add('Pasek tylny',t,depth-t,z,w-2*t,t,100,'panel',mat,[w-2*t,100])}
     if(cfg.roof==='lowered'){const r=Math.min(100,depth/3);add('Pasek przedni (schemat)',t,0,h-140,w-2*t,r,t,'panel',mat,[w-2*t,r]);add('Pasek tylny (schemat)',t,depth-r,h-140,w-2*t,r,t,'panel',mat,[w-2*t,r])}
     if(cfg.back==='overlay')add('Plecy HDF 3 mm',2,depth,2,w-4,3,h-4,'hdf','#afc6b8',[w-4,h-4]);
     if(cfg.back==='groove')add('Plecy HDF (frez do ustalenia)',t-3,d-23,t-3,w-2*t+6,3,h-2*t+6,'hdf','#afc6b8',null);
-    if(cfg.back==='board')add('Plecy – płyta',t,d-t,t,w-2*t,t,h-t-top,'panel',mat,[w-2*t,h-t-top]);
+    if(cfg.back==='board')add('Plecy – płyta',t,d-t,t,w-2*t,t,h-t-(cfg.roof==='full'||cfg.roof==='rails'?t:0),'panel',mat,[w-2*t,h-t-(cfg.roof==='full'||cfg.roof==='rails'?t:0)]);
     if(cfg.back==='partial'){const ph=cfg.purpose==='hob'?h-160:Math.min(116,h-4);add('Plecy częściowe (schemat)',2,d-3,2,w-4,3,ph,'hdf','#afc6b8',null)}
     if(['legs','plinth'].includes(cfg.support)){
       // GTV PDF 556: DAP77 plate 40 × 48. 44 mm is a layout choice, not a drilling datum.
@@ -526,3 +527,4 @@ const CabinetUI=(()=>{
   }
   return {mount,config,board,geometry,visualPieces,visibleRaw,kitchen,kitError,edging,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy,mountingPlan,assemblyPlan};
 })();
+

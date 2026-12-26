@@ -1210,20 +1210,22 @@ test('Narożnik → blenda → zlew · wspólna linia frontów, blatu i cokołu'
 });
 test('Narożnik · oba końce wieńców i pleców oklejone, półki zachowują obrzeża od przodu',()=>{
  const b=kitchenKit('cornerL','counter'),p=b.run('cornerModel(C()).pieces');
- for(const a of p.slice(0,2)){
-  assert.equal(a.raw.join(), '0,5');assert.equal(a.band,1720);
-  assert.equal(b.run('parts().find(p=>p.name.includes('+JSON.stringify(a.name)+')).band'),a.band);
- }
+ assert.equal(p[0].raw.join(), '0,5');assert.equal(p[0].band,1720);
+ assert.equal(p[1].band,2*(350-18));assert.equal(p[1].w,860-36);
+ for(const a of p.slice(0,2))assert.equal(b.run('parts().find(p=>p.name.includes('+JSON.stringify(a.name)+')).band'),a.band);
  assert.equal(p[2].raw.includes(4),false);assert.equal(p[3].raw.includes(0),false);
  assert.equal(p.find(a=>a.name.startsWith('Półka')).band,2*(350-18));
 });
-test('Wisząca · oba boczne obrzeża dna i góry w podglądzie oraz w formatkach',()=>{
+test('Wisząca · dno nakładane, góra między bokami, obrzeża tylko na widocznych końcach',()=>{
  const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabKey:'location',cabValue:'wall'});b.drawerClick({cabApply:'1'});
- for(const name of ['Dno','Góra']){
-  const band=b.run('CabinetUI.edging(CabinetUI.geometry(C(),18).find(p=>p.name==="'+name+'"),C())');
-  assert.equal(band.raw.join(),'5');assert.equal(band.mm,600+2*320);
-  assert.equal(b.run('parts().find(p=>p.name.endsWith("'+name+'")).band'),1240);
- }
+ const shell=b.run('CabinetUI.geometry(C(),18)'),bottom=shell.find(p=>p.name==='Dno'),top=shell.find(p=>p.name==='Góra'),side=shell.find(p=>p.name==='Bok lewy');
+ assert.deepEqual([bottom.x,bottom.w,top.x,top.w,side.z,side.h],[0,600,18,564,18,702]);
+ assert.equal(b.run('CabinetUI.edging(CabinetUI.geometry(C(),18).find(p=>p.name==="Dno"),C()).mm'),1240);
+ assert.equal(b.run('CabinetUI.edging(CabinetUI.geometry(C(),18).find(p=>p.name==="Góra"),C()).mm'),564);
+ assert.equal(b.run('CabinetUI.visibleRaw(CabinetUI.geometry(C(),18).find(p=>p.name==="Góra"),C()).join()'),'5');
+ assert.equal(b.run('CabinetUI.edging(CabinetUI.geometry(C(),18).find(p=>p.name==="Bok lewy"),C()).covered.includes(2)'),true);
+ assert.equal(b.run('CabinetUI.resolveConstruction(C(),18).collisionReport.clashes.length'),0);
+ assert.equal(b.run('parts().find(p=>p.name.endsWith("Góra")).w'),564);
 });
 test('Okap · panel pod bokami, maskownica, wycięcie w każdym wieńcu i półce',()=>{
  const b=kitchenKit('hood','wall');b.click({level:'cabinet'});
@@ -1277,3 +1279,47 @@ test('Rozszerzenie JSON: import szablonu, formatki, wadliwa paczka nie nadpisuje
  assert.equal(boot(storage,'/GPTMEBLE-v2/').run('project.name'),'Stable');
  assert.equal(boot(storage,'/GPTMEBLE-v2/dev/').run('project.name'),'Preview');
  });
+
+
+test('Kuchnia · słupek w środku automatycznie rozdziela górny rząd',()=>{
+ const b=boot();kitchen(b);addRow(b);addRow(b);
+ b.run('Object.assign(F().cabinets[1],{h:2100,cabinetConfig:CabinetUI.defaults("built")});render()');
+ addRow(b,true);addRow(b,true);
+ assert.equal(b.run('furnitureLayout(F()).items.filter(a=>a.row==="upper").map(a=>a.x).join()'),'0,1200');
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ assert.equal(b.run('drawerContext(F().cabinets[3],F().cabinets[3].tree.id).edge.r'),3);
+});
+test('Kuchnia · rama L z drugim ramieniem w 2D, zapis i obie krawędzie blatu',()=>{
+ const b=kitchenKit('cornerL','counter');b.click({act:'armB'});assert.equal(b.run('kitchenArm'),1);
+ addRow(b);assert.equal(b.run('C().arm'),1);
+ b.click({tool:'addFiller'});assert.equal(b.run('selectedExtra().arm'),1);
+ assert.equal(b.run('validProject(project)'),true);
+ const l=b.run('furnitureLayout(F())'),a=l.items.find(x=>!x.arm),r=l.items.filter(x=>x.arm).at(-1);
+ assert.equal(l.collision,false);assert.equal(l.worktops.length,2);
+ assert.equal(r.angle,90);assert.equal(r.worldY+r.c.w,a.worldY);
+ assert.equal(b.run('itemPoint(furnitureLayout(F()).items.find(x=>x.arm),0,510)[0]'),0);
+ assert.match(b.run('fillerInstructions()'),/bok prawy/);
+ assert.equal(boot(b.storage).run('kitchenArm'),1);
+ b.click({view:'iso'});b.click({level:'room'});b.click({tool:'rotate'});b.click({view:'plan'});
+ b.click({level:'furniture'});assert.equal(b.run('validProject(project)'),true);
+});
+test('Kuchnia L demo · obie ściany, AGD, słupek, blat i brak kolizji',()=>{
+ const b=boot();b.click({act:'new'});b.choose('kitchenLDemo');
+ assert.equal(b.run('validProject(project)'),true);
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ assert.equal(b.run('furnitureLayout(F()).worktops.length'),3);
+ b.click({act:'armB'});assert.equal(b.run('activeElevation(F()).items.every(a=>a.arm===1)'),true);
+ b.click({view:'iso'});b.click({view:'parts'});b.click({view:'assembly'});
+ assert.match(b.node('#doc').innerHTML,/Blenda · ściana B/);
+});
+test('Kuchnia · zwykłe dolne i wysokie korpusy zachowują nakładane dno i wpuszczane górne elementy',()=>{
+ const b=boot();kitchen(b);
+ for(const location of ['counter','built']){
+  b.run('C().cabinetConfig=CabinetUI.defaults("'+location+'"); C().h=720; render()');
+  const g=b.run('CabinetUI.resolveConstruction(C(),18)'),d=g.shell.find(p=>p.name==='Dno');
+  assert.equal(d.w,600);
+  for(const p of g.shell.filter(p=>p.name==='Góra'||p.name.startsWith('Pasek')))assert.deepEqual([p.x,p.w],[18,564]);
+  assert.equal(g.shell.find(p=>p.name==='Bok lewy').h,702);
+  assert.equal(g.collisionReport.clashes.length,0);
+ }
+});

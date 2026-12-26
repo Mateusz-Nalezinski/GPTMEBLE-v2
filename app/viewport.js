@@ -386,30 +386,30 @@ const Studio3D=(()=>{
         const layout=furnitureLayout(f),index=project.furniture.indexOf(f);
         const items=level==='cabinet'?[{c:C(),x:0,y:0,z:0,i:ci}]:layout.items;
         for(const a of items){
-          const c=a.c,part={fi:index,slot:c.id,i:a.i,extra:!!a.extra};
+          const c=a.c,part={fi:index,slot:c.id,i:a.i,extra:!!a.extra,arm:a.arm||0};
+          const group=new T.Group();root.add(group);group.position.copy(vec(a.worldX??a.x,a.worldY??a.y,a.z));group.rotation.y=(a.angle||0)*Math.PI/180;
           if(a.extra){
-            if(!['gap','filler'].includes(c.type))place(root,[a.x,a.y,a.z],[c.w,c.d,c.h],'#8d9c9b',part);
+            if(!['gap','filler'].includes(c.type))place(group,[0,0,0],[c.w,c.d,c.h],'#8d9c9b',part);
             const q=extraPanel(c);
-            if(q&&(showFronts||c.type==='filler'))place(root,[a.x+q.x,a.y-q.d,a.z+q.z],[q.w,q.d,q.h],'#cfb58f',part,1);
+            if(q&&(showFronts||c.type==='filler'))place(group,[q.x,-q.d,q.z],[q.w,q.d,q.h],'#cfb58f',part,1);
             continue;
           }
-          const group=new T.Group();root.add(group);group.position.copy(vec(a.x,a.y,a.z));
-          cabinet(group,c,part,level!=='cabinet'&&layout.plinths.some(p=>a.x>=p.x&&a.x+a.c.w<=p.x+p.w));
+          cabinet(group,c,part,level!=='cabinet'&&layout.plinths.some(p=>(p.arm||0)===(a.arm||0)&&a.x>=p.x&&a.x+a.c.w<=p.x+p.w));
         }
         if(level!=='cabinet')for(const p of [...layout.worktops,...layout.plinths]){
           const top=layout.worktops.includes(p);
+          const base=new T.Group();base.position.copy(vec(p.worldX??p.x,p.worldY??p.y,p.z));base.rotation.y=(p.angle||0)*Math.PI/180;root.add(base);
           if(p.contour){
-            const base=new T.Group();base.position.copy(vec(p.x,p.y,p.z));root.add(base);
             contour(base,p.contour,'#b4a78e',{fi:index},0);continue;
           }
-          place(root,[p.x,p.y,p.z],[p.w,p.d,p.h],'#b4a78e',{fi:index},top?0:null);
+          place(base,[0,0,0],[p.w,p.d,p.h],'#b4a78e',{fi:index},top?0:null);
           if(top)for(const a of p.members){
-            const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.z+p.h;
-            if(use==='hob')place(root,[a.x+w*.1,p.y+p.d*.15,z],[.8*w,p.d*.7,5],'#344446',{fi:index});
+            const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.h,dx=a.x-p.x;
+            if(use==='hob')place(base,[dx+w*.1,p.d*.15,z],[.8*w,p.d*.7,5],'#344446',{fi:index});
             if(use==='sink'){
-              place(root,[a.x+w*.18,p.y+p.d*.22,z],[.64*w,p.d*.55,5],'#96aaa8',{fi:index});
-              place(root,[a.x+w*.55,p.y+p.d*.75,z],[14,14,80],'#899d9a',{fi:index},null,rod);
-              place(root,[a.x+w*.55,p.y+p.d*.6,z+65],[14,p.d*.15,14],'#899d9a',{fi:index});
+              place(base,[dx+w*.18,p.d*.22,z],[.64*w,p.d*.55,5],'#96aaa8',{fi:index});
+              place(base,[dx+w*.55,p.d*.75,z],[14,14,80],'#899d9a',{fi:index},null,rod);
+              place(base,[dx+w*.55,p.d*.6,z+65],[14,p.d*.15,14],'#899d9a',{fi:index});
             }
           }
         }
@@ -440,7 +440,7 @@ const Studio3D=(()=>{
       if(level==='room'){fi=hit.fi;ci=0;selected=null;selectionType='cell'}
       else if(level==='furniture'){
         if(hit.i==null)return;
-        extraSelected=hit.extra?hit.i:null;if(!hit.extra)ci=hit.i;
+        extraSelected=hit.extra?hit.i:null;if(!hit.extra)ci=hit.i;kitchenArm=hit.arm||0;
         selected=null;selectionType='cell';
       }else{
         if(!hit.id)return;
@@ -456,3 +456,4 @@ const Studio3D=(()=>{
   }
   return {show,hide,adjust:a=>visible&&api.adjust(a),active:()=>visible,animate:()=>api.animate()};
 })();
+
