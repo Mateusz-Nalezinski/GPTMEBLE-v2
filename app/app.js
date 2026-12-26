@@ -33,7 +33,7 @@ function planFrame(r){
 }
 function drawRoomSide(){
  const r=project.room,side=roomSide,vertical=side==='left'||side==='right';
- const span=vertical?r.h:r.w,reverse=side==='left'||side==='bottom';
+ const span=vertical?r.h:r.w;
  const entries=[];
  project.furniture.forEach((f,i)=>{
   for(const a of furnitureLayout(f).items){
@@ -41,7 +41,7 @@ function drawRoomSide(){
    const [x,y,u,v]=roomBox(f,a);
    const depth={top:y,right:r.w-u,bottom:r.h-v,left:x}[side];
    const start=vertical?y:x,end=vertical?v:u;
-   entries.push({i,f,a,depth,start:reverse?span-end:start,w:end-start});
+   entries.push({i,f,a,depth,start,w:end-start});
   }
  });
  const height=Math.max(2400,...entries.map(e=>e.a.top));
@@ -50,7 +50,7 @@ function drawRoomSide(){
  rect(x,y,span*s,height*s,'#fdfcf8','#536d65',2);
  for(const o of r.openings.filter(o=>o.side===side)){
   const start=vertical?o.y:o.x;
-  text((o.kind==='door'?'Drzwi ':'Okno ')+o.w,x+(reverse?span-start-o.w/2:start+o.w/2)*s,y-15,11);
+  text((o.kind==='door'?'Drzwi ':'Okno ')+o.w,x+(start+o.w/2)*s,y-15,11);
  }
  for(const {a,i,f,start,w} of entries.sort((a,b)=>a.depth-b.depth)){
   const bx=x+start*s,by=base-a.top*s;
@@ -66,7 +66,7 @@ function drawRoomSide(){
    if(facingWall(f,t)!==side)continue;
    const [u,v]=rotatePlan(f,...itemPoint(t,0,0)),[q,j]=rotatePlan(f,...itemPoint(t,t.w,t.d));
    const lo=vertical?Math.min(v,j)+f.y:Math.min(u,q)+f.x,hi=vertical?Math.max(v,j)+f.y:Math.max(u,q)+f.x;
-   rect(x+(reverse?span-hi:lo)*s,base-(t.z+t.h)*s,(hi-lo)*s,t.h*s,l.worktops.includes(t)?'#c39d6c':'#b4a78e','#9b8a72');
+   rect(x+lo*s,base-(t.z+t.h)*s,(hi-lo)*s,t.h*s,l.worktops.includes(t)?'#c39d6c':'#b4a78e','#9b8a72');
   }
  }
  dim(x,base+18,x+span*s,base+18,span+' mm');
@@ -256,7 +256,7 @@ function addWallCabinet(c,extra=false){
  const f={id:uid(),name:'Kuchnia',x:0,y:0,rotation:wallRotation[side],cabinets:extra?[]:[c]};
  setLayout(f,{worktop:true,continuousPlinth:true,upperHeight:z,extras:extra?[c]:[]});
  const a=furnitureLayout(f).items[0],box=roomBox(f,a);
- const reverse=side==='bottom'||side==='left';
+ const reverse=false;
  const candidates=[reverse?span-c.w:0,...project.furniture.flatMap(g=>furnitureLayout(g).items.filter(b=>b.z<a.top&&b.top>a.z).map(b=>{const q=roomBox(g,b);return reverse?q[vertical?1:0]-c.w:q[vertical?3:2]}))].sort((a,b)=>reverse?b-a:a-b);
  for(const start of candidates){
   if(start<0||start+c.w>span)continue;
@@ -875,7 +875,7 @@ if(level==='cabinet'){if(mode==='copyEquipment'){if(h?.type==='cell')copyEquipme
 if(h?.type==='module'){
  fi=h.fi;ci=h.extra?ci:h.i;extraSelected=h.extra?h.i:null;kitchenArm=h.arm;
  const d=startSingle(F(),h.id),angle=(F().rotation+90*h.arm)*Math.PI/180;
- drag=beginPlanDrag({...d,x:p.x,y:p.y,axis:[Math.cos(angle),Math.sin(angle)],wallAxis:roomSide?{bottom:[-1,0],left:[0,-1],top:[1,0],right:[0,1]}[roomSide]:null});
+ drag=beginPlanDrag({...d,x:p.x,y:p.y,axis:[Math.cos(angle),Math.sin(angle)],wallAxis:roomSide?{bottom:[1,0],left:[0,1],top:[1,0],right:[0,1]}[roomSide]:null});
  canvas.setPointerCapture(e.pointerId);render();return;
 }
 if(h?.type==='cabinet'||h?.type==='extra'){const before=capture();if(h.type==='extra')extraSelected=h.i;else{ci=h.i;extraSelected=null}selected=null;selectionType='cell';drag=isKitchen(F())?{...startSingle(F(),selectedSlot()),before,x:p.x,y:p.y,axis:[1,0]}:{type:'cabinet',before,x:p.x,start:h.i,target:h.i,moved:false};canvas.setPointerCapture(e.pointerId);render()}if(h?.type==='furniture'){fi=h.i;ci=0;kitchenArm=C()?.arm||0;extraSelected=null;selected=null;selectionType='cell';drag=beginPlanDrag({type:'furniture',f:F(),frame:transform,before:capture(),x:p.x,y:p.y,fx:F().x,fy:F().y,moved:false});canvas.setPointerCapture(e.pointerId);render()}});
