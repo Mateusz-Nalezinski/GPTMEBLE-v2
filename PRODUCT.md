@@ -254,3 +254,7 @@ W Pomieszczeniu cztery przyciski poza obrysem otwierają widoki od środka, bez 
 - Kierunek elewacji odpowiada osi lokalnej szafki (przód przy y=0). Przeciąganie w elewacji przesuwa wzdłuż tej ściany. Na rzucie wybierz pojedynczy moduł i przycisk konkretnej ściany albo przesuń w odległość do 80 mm od innej ściany: program ustawia tył równolegle do niej, zachowuje ID i pozostałe moduły. Przeniesienie odrzucane przy kolizji obwiedni lub braku miejsca. Starsze zapisane przesunięcia blisko przeciwległej ściany są korygowane przy odczycie, o ile nie ma kolizji; położenia niejednoznaczne pozostają do ręcznej korekty.
 - Zachowany format V2: niezależny prosty odcinek jest istniejącym obiektem furniture z własną rotacją i pozycją; opcjonalne fixedDepthA/B utrzymują głębokość odniesienia pozostałego odcinka. Dodawanie sąsiadów na jednej ścianie może rozszerzyć zgodny odcinek; blaty i cokoły nadal są liczone w obrębie odcinka, nie scalają się automatycznie między osobnymi odcinkami. Dotychczasowy układ L i formatki pozostają.
 - Zakres demonstracyjny: prostokątne obwiednie pokojowe, bez kontroli otwarcia, dokładnych narożnych kolizji, przeszkód instalacyjnych i ścian wewnętrznych. Odbiór wizualny i WebGL w CI nadal wymagany.
+
+
+### Dodawanie mebli z pomieszczenia
+- Dodaj mebel zachowuje kreator szafy. Dodaj mebel kuchenny wybiera ścianę i rodzaj korpusu lub AGD/blendę; na elewacji pomija wybór ściany. Wykorzystuje istniejący kreator i mechanizm rozmieszczania.
