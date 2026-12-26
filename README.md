@@ -39,8 +39,6 @@ Założenia i kryteria odbioru: [PRODUCT.md](PRODUCT.md). Zasady pracy: [AGENTS.
 
 ## Rozwój hybrydowy
 
-Pracujemy na develop; stabilne main zmienia się wyłącznie po zatwierdzonym PR.
-Zacznij od [AGENTS.md](AGENTS.md), [STATUS.md](STATUS.md), [TASKS.md](TASKS.md) i [HANDOFF.md](HANDOFF.md).
-Uruchom `node scripts/check.cjs` (Node 24, bez npm).
-Przykładowe rozszerzenie JSON i kontrakt: [app/extensions/README.md](app/extensions/README.md).
-W GitHub Actions powstaje artefakt aplikacji; po udanym deploy preview jest w ścieżce /dev/. Zapis lokalny preview jest oddzielony od stabilnej aplikacji.
+Pracujemy na main. Zacznij od AGENTS.md, PRODUCT.md, TASKS.md, STATUS.md i HANDOFF.md.
+Uruchom `node scripts/check.cjs`. Kontrakt rozszerzeń jest w app/extensions/README.md.
+GitHub Actions testuje i publikuje main. Adres /dev/ zachowuje osobny autozapis dla dotychczasowych użytkowników.

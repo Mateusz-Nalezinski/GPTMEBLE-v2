@@ -1,3 +1,9 @@
+# Aktualny tryb pracy · 26.12.2026
+
+Praca i publikacja z main. PR #2 scalony w 65f62af. UI-04 przeszło 140/140 testów na PR. Rezerwacja wolna. Aktualny wynik publikacji w GitHub Actions dla HEAD main.
+
+## Historia przed przejściem na main
+
 # Przekazanie pracy
 
 - Etap: HYB-01/02/03. Podstawa: main 50c323286c05fdf2fa4a80a9576c811282ed2897.

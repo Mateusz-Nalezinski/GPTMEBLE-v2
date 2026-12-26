@@ -241,3 +241,7 @@ Zastępuje wymóg rozpoczynania ściany A narożnikiem z UI-03. W Pomieszczeniu 
 Przeciąganie w rzucie pomieszczenia, na elewacji i w WebGL dotyczy jednego modułu na osi ściany. Tło 3D obsługuje kamerę. Wysokość górnego rzędu jest parametrem. Po pierwszym ruchu zapisujemy wallX w mm od początku elewacji na korpusach i dodatkach. Brak wartości zachowuje automatyczne rozmieszczanie starych projektów. spanB zachowuje odległość do narożnika. Styk płyt jest dozwolony. Na tej samej ścianie sprawdzamy przedziały wysokości i szerokości, zatrzymujemy ruch na sąsiedzie i dzielimy prosty blat oraz cokół na przerwie. Osobne polecenia kolejności zamieniają miejsca sąsiadów. Stan ruchu jest tymczasowy, zatwierdzenie zajmuje jeden krok cofania.
 
 Zakres kontroli to statyczne obrysy. Brak symulacji otwierania, uchwytów, kontroli całej drogi ruchu między oddzielnymi meblami oraz wszystkich przeszkód pomieszczenia. Podgląd bez WebGL pozostaje uproszczony. Nie zmieniano danych technicznych okuć.
+
+## Tryb pracy od 26.12.2026
+
+Decyzja właściciela zastępuje wcześniejszy podział gałęzi. Kod, testy i wydania prowadzimy na main. Ścieżka /dev/ pozostaje zgodna z osobnym kluczem autozapisu.

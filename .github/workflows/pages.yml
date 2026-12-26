@@ -1,9 +1,9 @@
 name: Deploy UI prototype
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,37 +33,19 @@ jobs:
           if-no-files-found: error
   assemble:
     needs: checks
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-          path: stable
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref == 'refs/heads/develop' && github.sha || 'develop' }}
-          path: preview
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Assemble stable and development
+      - name: Assemble tested main revision
         run: |
-          mkdir -p site
-          cp -a stable/app/. site/
-          cd preview
-          if node scripts/check.cjs; then
-            mkdir -p ../site/dev
-            cp -a app/. ../site/dev/
-            sed -i 's/<span class="demo">PROTOTYP<\/span>/<span class="demo">DEVELOP<\/span>/' ../site/dev/index.html
-            git rev-parse HEAD > ../site/dev/revision.txt
-          elif [ "$GITHUB_REF" = refs/heads/develop ]; then
-            exit 1
-          fi
-          cd ..
-          git -C stable rev-parse HEAD > site/revision.txt
+          mkdir -p site/dev
+          cp -a app/. site/
+          cp -a app/. site/dev/
+          git rev-parse HEAD | tee site/revision.txt > site/dev/revision.txt
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -82,3 +64,4 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+

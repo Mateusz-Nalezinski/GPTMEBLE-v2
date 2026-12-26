@@ -2,9 +2,9 @@
 
 | ID | Priorytet | Zadanie | Tryb | Stan / odbiór |
 |---|---|---|---|---|
-| HYB-01 | P0 | Zasady współpracy i gałąź develop | ChatGPT/Codex | wdrożenie do weryfikacji CI |
+| HYB-01 | P0 | Praca na main zgodnie z decyzją właściciela | ChatGPT/Codex | PR #2 scalony |
 | HYB-02 | P0 | Import JSON szablonu projektu | Instant + CI | wdrożenie do weryfikacji |
-| HYB-03 | P0 | CI, artefakt, preview /dev/ | Codex/Actions | potwierdzić realny deploy |
+| HYB-03 | P0 | CI i Pages z main | Codex/Actions | sprawdź Actions dla HEAD main |
 | HYB-04 | P0 | Wymagany PR, check CI i reguły środowiska Pages | właściciel | oczekuje weryfikacji ustawień |
 | UI-01 | P1 | Odbiór kuchni, okapu, narożników i oklein zgodnie z PRODUCT.md | właściciel + AI | do odbioru wizualnego |
 | DATA-01 | P1 | Dane okuć odseparowane od kodu i ich walidacja | Instant + Codex | do zaprojektowania; dokumentacja producentów |
@@ -18,4 +18,4 @@ Nowe zadanie: ID, cel, kryterium odbioru, stan, właściciel/sesja i pliki. Szcz
 
 UI-03: kryterium: przykład L z dwoma niezależnymi elewacjami, poprawne położenie słupka, wspólny obrys blatu/cokołu, dno 600 i wieniec górny 564 dla płyty 18 mm, montaż blendy ze wskazaniem boku. Pozostałe: dowolne kąty/odbicie układu, rzeczywiste mocowania producenta i odbiór właściciela.
 
-UI-04 · Do weryfikacji na telefonie i przy wczytaniu starszych układów. Pozostaje symulacja ruchu frontów, obrysy uchwytów i ciągła kontrola przeszkód między osobnymi meblami. HYB-03 obejmuje blokadę wdrożenia Pages.
+UI-04 · Do weryfikacji na telefonie i przy wczytaniu starszych układów. Pozostaje symulacja ruchu frontów, obrysy uchwytów i ciągła kontrola przeszkód między osobnymi meblami.
