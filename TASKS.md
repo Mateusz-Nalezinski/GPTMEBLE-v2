@@ -14,6 +14,8 @@
 | UI-05 | P1 | Cztery widoki ścian, niezależny ruch XY i wybór piętra zabudowy | ChatGPT | do odbioru na telefonie, pozostały ściany wewnętrzne, dokładne obrysy narożne i otwieranie |
 | UI-06 | P0 | Bezpośrednia elewacja i niezależne moduły na czterech ścianach | ChatGPT | implementacja do odbioru; testy regresji północ/południe, stary zapis, dodawanie i blat; CI w Draft PR |
 
+| UI-07 | P1 | Osobne dodawanie mebli i modułów kuchennych | ChatGPT | implementacja na main; CI i odbiór oczekują |
+
 Nowe zadanie: ID, cel, kryterium odbioru, stan, właściciel/sesja i pliki. Szczegóły produktu wyłącznie w PRODUCT.md. Nie zaznaczaj odbioru bez właściciela.
 
 
