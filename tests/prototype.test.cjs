@@ -1384,7 +1384,7 @@ test('UI-05 · cztery strony pustego pokoju, projekcja i powrót bez obrotu',()=
   assert.equal(b.node('#roomNav').innerHTML.match(/Pokaż ścianę/g).length,8);
   b.click({act:'room-'+side});
   assert.equal(b.run('roomSide'),side);
-  assert.equal(b.run('hits.filter(h=>h.type==="module").length'),3);
+  assert.equal(b.run('hits.filter(h=>h.type==="module").length'),side==='bottom'?3:0);
   assert.match(b.node('#roomNav').innerHTML,/Rzut z góry/);
   b.click({act:'room-topview'});
  }
@@ -1422,4 +1422,11 @@ test('UI-05 · dolny i wiszący wybierane osobno, obrót nie przesuwa sąsiada',
  assert.equal(b.run('F().cabinets[0].planDepth'),-350);
  assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[1]).join()'),old);
  b.click({act:'layer-upper'});assert.equal(b.run('hits[0].i'),1);
+});
+
+test('UI-05 · elewacja wybiera tylko moduły skierowane do właściwej ściany',()=>{
+ const b=boot();b.run('project.furniture=[0,90,180,270].map((rotation,i)=>({...clone(F()),id:String(i),rotation,cabinets:[clone(C())]}));render()');b.click({level:'room'});
+ for(const [i,side] of ['bottom','left','top','right'].entries()){
+  b.click({act:'room-'+side});assert.equal(b.run('hits.length'),1);assert.equal(b.run('hits[0].fi'),i);b.click({act:'room-topview'});
+ }
 });
