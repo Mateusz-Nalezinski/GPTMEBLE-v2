@@ -121,7 +121,7 @@ const Studio3D=(()=>{
     function place(parent,pos,size,color,data,wood,shape=cube){
       if(size.some(v=>!Number.isFinite(v)||v<=0))return;
       const [x,y,z]=pos,[w,d,h]=size;
-      const active=data&&(level==='room'?data.fi===fi:level==='furniture'?
+      const active=data&&(level==='room'?data.fi===fi&&(!isKitchen(F())||data.slot===selectedSlot()):level==='furniture'?
         data.slot===selectedSlot():data.id===selected&&data.type===selectionType&&PreviewMotion.matches(data));
       const mesh=new T.Mesh(shape,material(color,wood,!!active));
       mesh.position.copy(vec(x+w/2,y+d/2,z+h/2));mesh.scale.set(w,h,d);
@@ -386,30 +386,30 @@ const Studio3D=(()=>{
         const layout=furnitureLayout(f),index=project.furniture.indexOf(f);
         const items=level==='cabinet'?[{c:C(),x:0,y:0,z:0,i:ci}]:layout.items;
         for(const a of items){
-          const c=a.c,part={fi:index,slot:c.id,i:a.i,extra:!!a.extra};
+          const c=a.c,part={fi:index,slot:c.id,i:a.i,extra:!!a.extra,arm:a.arm||0};
+          const group=new T.Group();root.add(group);group.position.copy(vec(a.worldX??a.x,a.worldY??a.y,a.z));group.rotation.y=(a.angle||0)*Math.PI/180;
           if(a.extra){
-            if(!['gap','filler'].includes(c.type))place(root,[a.x,a.y,a.z],[c.w,c.d,c.h],'#8d9c9b',part);
+            if(!['gap','filler'].includes(c.type))place(group,[0,0,0],[c.w,c.d,c.h],'#8d9c9b',part);
             const q=extraPanel(c);
-            if(q&&(showFronts||c.type==='filler'))place(root,[a.x+q.x,a.y-q.d,a.z+q.z],[q.w,q.d,q.h],'#cfb58f',part,1);
+            if(q&&(showFronts||c.type==='filler'))place(group,[q.x,-q.d,q.z],[q.w,q.d,q.h],'#cfb58f',part,1);
             continue;
           }
-          const group=new T.Group();root.add(group);group.position.copy(vec(a.x,a.y,a.z));
-          cabinet(group,c,part,level!=='cabinet'&&layout.plinths.some(p=>a.x>=p.x&&a.x+a.c.w<=p.x+p.w));
+          cabinet(group,c,part,level!=='cabinet'&&layout.plinths.some(p=>(p.arm||0)===(a.arm||0)&&a.x>=p.x&&a.x+a.c.w<=p.x+p.w));
         }
         if(level!=='cabinet')for(const p of [...layout.worktops,...layout.plinths]){
           const top=layout.worktops.includes(p);
+          const base=new T.Group();base.position.copy(vec(p.worldX??p.x,p.worldY??p.y,p.z));base.rotation.y=(p.angle||0)*Math.PI/180;root.add(base);
           if(p.contour){
-            const base=new T.Group();base.position.copy(vec(p.x,p.y,p.z));root.add(base);
             contour(base,p.contour,'#b4a78e',{fi:index},0);continue;
           }
-          place(root,[p.x,p.y,p.z],[p.w,p.d,p.h],'#b4a78e',{fi:index},top?0:null);
+          place(base,[0,0,0],[p.w,p.d,p.h],'#b4a78e',{fi:index},top?0:null);
           if(top)for(const a of p.members){
-            const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.z+p.h;
-            if(use==='hob')place(root,[a.x+w*.1,p.y+p.d*.15,z],[.8*w,p.d*.7,5],'#344446',{fi:index});
+            const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.h,dx=a.x-p.x;
+            if(use==='hob')place(base,[dx+w*.1,p.d*.15,z],[.8*w,p.d*.7,5],'#344446',{fi:index});
             if(use==='sink'){
-              place(root,[a.x+w*.18,p.y+p.d*.22,z],[.64*w,p.d*.55,5],'#96aaa8',{fi:index});
-              place(root,[a.x+w*.55,p.y+p.d*.75,z],[14,14,80],'#899d9a',{fi:index},null,rod);
-              place(root,[a.x+w*.55,p.y+p.d*.6,z+65],[14,p.d*.15,14],'#899d9a',{fi:index});
+              place(base,[dx+w*.18,p.d*.22,z],[.64*w,p.d*.55,5],'#96aaa8',{fi:index});
+              place(base,[dx+w*.55,p.d*.75,z],[14,14,80],'#899d9a',{fi:index},null,rod);
+              place(base,[dx+w*.55,p.d*.6,z+65],[14,p.d*.15,14],'#899d9a',{fi:index});
             }
           }
         }
@@ -425,6 +425,39 @@ const Studio3D=(()=>{
       animate();percent();
     }
     function animate(){for(const move of moving)move();paint()}
+    // Project the selected wall axis into screen space, including room rotation.
+    let sliding=null;
+    function finishSlide(cancel){
+      const d=sliding;if(!d)return;
+      sliding=null;orbit.enabled=true;press=null;endSingle(d,cancel);
+    }
+    el.addEventListener('pointerdown',e=>{
+      if(sliding){finishSlide(true);return}
+      if(!e.isPrimary||e.button!==0||level==='cabinet')return;
+      const r=el.getBoundingClientRect();
+      ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
+      const hit=ray.intersectObjects(meshes,false)[0],part=hit?.object.userData.part;
+      if(!part?.slot||!isKitchen(project.furniture[part.fi]))return;
+      const f=project.furniture[part.fi],angle=((level==='room'?f.rotation:0)+90*part.arm)*Math.PI/180;
+      const origin=hit.point.clone().project(camera);
+      const end=hit.point.clone().add(vec(100*Math.cos(angle),100*Math.sin(angle),0)).project(camera);
+      const dx=(end.x-origin.x)*r.width/2,dy=(origin.y-end.y)*r.height/2,n=dx*dx+dy*dy;
+      if(n<1)return;
+      fi=part.fi;kitchenArm=part.arm;extraSelected=part.extra?part.i:null;
+      if(!part.extra)ci=part.i;
+      selected=null;selectionType='cell';
+      sliding={...startSingle(f,part.slot),pointer:e.pointerId,x:e.clientX,y:e.clientY,dx,dy,n};
+      orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
+    },true);
+    el.addEventListener('pointermove',e=>{
+      const d=sliding;if(!d||d.pointer!==e.pointerId)return;
+      const x=e.clientX-d.x,y=e.clientY-d.y;
+      if(!d.moved&&Math.hypot(x,y)<5)return;
+      slideSingle(d,100*(x*d.dx+y*d.dy)/d.n);refresh();
+    },true);
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
+      if(sliding?.pointer===e.pointerId){e.stopImmediatePropagation();finishSlide(type!=='pointerup')}
+    },true);
     let press=null;
     el.addEventListener('pointerdown',e=>{press=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null});
     el.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press[0],e.clientY-press[1])>5)press=null});
@@ -440,7 +473,7 @@ const Studio3D=(()=>{
       if(level==='room'){fi=hit.fi;ci=0;selected=null;selectionType='cell'}
       else if(level==='furniture'){
         if(hit.i==null)return;
-        extraSelected=hit.extra?hit.i:null;if(!hit.extra)ci=hit.i;
+        extraSelected=hit.extra?hit.i:null;if(!hit.extra)ci=hit.i;kitchenArm=hit.arm||0;
         selected=null;selectionType='cell';
       }else{
         if(!hit.id)return;
@@ -456,3 +489,4 @@ const Studio3D=(()=>{
   }
   return {show,hide,adjust:a=>visible&&api.adjust(a),active:()=>visible,animate:()=>api.animate()};
 })();
+

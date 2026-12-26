@@ -107,3 +107,12 @@
 .finishes [aria-pressed=true]{border-color:#08796c;color:#07695e;background:#e6f4ee}
 @media(max-width:600px){#orbit:not([hidden])~.hint{display:none}#angles button{padding:4px 7px}}
 @media(max-width:650px){.viewbar #views{flex-basis:100%}.viewbar #openingButton{margin-right:auto}}
+
+.wall-map>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center}
+.wall-map svg{width:100%;height:74px;font:600 13px system-ui}
+.wall-map button[aria-pressed=true]{background:#08796d;color:white;border-color:#08796d}
+
+.wall-map .wall-plan{position:relative;width:154px;max-width:100%;margin:auto;grid-column:1/-1;grid-row:1}
+.wall-map .wall-plan button{position:absolute;background:transparent;border:none;margin:0;padding:0;min-height:0}
+.wall-plan [data-act=armA]{left:15%;bottom:0;width:85%;height:39%}
+.wall-plan [data-act=armB]{left:5%;top:0;width:25%;height:65%}

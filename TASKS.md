@@ -1,0 +1,21 @@
+# Kolejka zadań
+
+| ID | Priorytet | Zadanie | Tryb | Stan / odbiór |
+|---|---|---|---|---|
+| HYB-01 | P0 | Zasady współpracy i gałąź develop | ChatGPT/Codex | wdrożenie do weryfikacji CI |
+| HYB-02 | P0 | Import JSON szablonu projektu | Instant + CI | wdrożenie do weryfikacji |
+| HYB-03 | P0 | CI, artefakt, preview /dev/ | Codex/Actions | potwierdzić realny deploy |
+| HYB-04 | P0 | Wymagany PR, check CI i reguły środowiska Pages | właściciel | oczekuje weryfikacji ustawień |
+| UI-01 | P1 | Odbiór kuchni, okapu, narożników i oklein zgodnie z PRODUCT.md | właściciel + AI | do odbioru wizualnego |
+| DATA-01 | P1 | Dane okuć odseparowane od kodu i ich walidacja | Instant + Codex | do zaprojektowania; dokumentacja producentów |
+| UI-02 | P2 | Uproszczone okucia, widok montażowy, pomieszczenie 3D | Codex/Antigravity | po odbiorze UI-01 |
+| UI-03 | P1 | Kuchnia L, słupki bez kolizji z wiszącymi, wieńce i mocowanie blend | ChatGPT | implementacja, Node 134/134; do odbioru WebGL i montażu; patrz PRODUCT.md |
+| UI-04 | P1 | Wybór ściany na rzucie, przeciąganie pojedynczych modułów i blokada nakładania | ChatGPT | wdrożone do odbioru na urządzeniu, app/app.js, app/viewport.js, app/style.css, tests |
+
+Nowe zadanie: ID, cel, kryterium odbioru, stan, właściciel/sesja i pliki. Szczegóły produktu wyłącznie w PRODUCT.md. Nie zaznaczaj odbioru bez właściciela.
+
+
+
+UI-03: kryterium: przykład L z dwoma niezależnymi elewacjami, poprawne położenie słupka, wspólny obrys blatu/cokołu, dno 600 i wieniec górny 564 dla płyty 18 mm, montaż blendy ze wskazaniem boku. Pozostałe: dowolne kąty/odbicie układu, rzeczywiste mocowania producenta i odbiór właściciela.
+
+UI-04 · Do weryfikacji na telefonie i przy wczytaniu starszych układów. Pozostaje symulacja ruchu frontów, obrysy uchwytów i ciągła kontrola przeszkód między osobnymi meblami. HYB-03 obejmuje blokadę wdrożenia Pages.
