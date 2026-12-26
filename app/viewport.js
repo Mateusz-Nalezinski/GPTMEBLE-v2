@@ -1,6 +1,10 @@
 // One set of world-space placements in millimetres. A view can filter items,
 // but never writes positions back to the project. X goes right, Y down the plan, Z up.
-function resolveViewport(){
+function resolveViewport(motion){
+  // A move changes placement and neighbouring clearances only. Keep the board
+  // calculation for this gesture, then discard it even if the drag is cancelled.
+  const reuse=motion?.type==='single'||motion?.type==='furniture';
+  const geometryByCabinet=reuse?(motion.geometryByCabinet??=new WeakMap()):null;
   const room=level==='room',single=level==='cabinet',locked=view==='plan';
   const side=room&&locked?roomSide:null;
   const plan=locked&&(room&&!side||single&&CornerUI.has(C()));
@@ -22,7 +26,8 @@ function resolveViewport(){
       const pose=itemPose(a);
       const bounds=room?roomBox(f,a,full):[a.x,a.y,a.x+c.w,a.y+c.d];
       if(a.extra)return {a,c,part,pose,bounds,panel:extraPanel(c)};
-      const geometry=CabinetUI.resolveConstruction(c,project.board);
+      const geometry=geometryByCabinet?.get(c)||CabinetUI.resolveConstruction(c,project.board);
+      geometryByCabinet?.set(c,geometry);
       const source={geometry,f,full},corner=CornerUI.has(c)?cornerModel(c):null;
       const faces=showFronts&&!corner?frontGroups(c,source):[];
       const kit=kitFaces(c);
@@ -496,7 +501,7 @@ const Studio3D=(()=>{
       return group;
     };
     let lastSize='',lastResolved=null;
-    function refresh(resolved=resolveViewport(),frame){
+    function refresh(resolved=resolveViewport(sliding),frame){
       locked=resolved.locked;
       orbit.enabled=!locked&&!sliding;
       el.hidden=false;$('#angles').hidden=locked;
@@ -579,14 +584,22 @@ const Studio3D=(()=>{
       fi=part.fi;kitchenArm=part.arm;extraSelected=part.extra?part.i:null;
       if(!part.extra)ci=part.i;
       selected=null;selectionType='cell';
-      sliding={...startSingle(f,part.slot),pointer:e.pointerId,x:e.clientX,y:e.clientY,dx,dy,n};
+      const d=startSingle(f,part.slot);if(!d)return;
+      sliding={...d,pointer:e.pointerId,x:e.clientX,y:e.clientY,screenAxis:[dx,dy],n};
+      if(level==='room'){
+        sliding.axis=[Math.cos(angle),Math.sin(angle)];
+        beginPlanDrag(sliding);
+      }
       orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
     },true);
     el.addEventListener('pointermove',e=>{
       const d=sliding;if(!d||d.pointer!==e.pointerId)return;
       const x=e.clientX-d.x,y=e.clientY-d.y;
       if(!d.moved&&Math.hypot(x,y)<5)return;
-      slideSingle(d,100*(x*d.dx+y*d.dy)/d.n);refresh();
+      const delta=100*(x*d.screenAxis[0]+y*d.screenAxis[1])/d.n;
+      if(d.boxes)moveInRoom(d,d.axis.map(v=>Math.round(v*delta)));
+      else slideSingle(d,delta);
+      refresh();
     },true);
     for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
       if(sliding?.pointer===e.pointerId){e.stopImmediatePropagation();finishSlide(type!=='pointerup')}

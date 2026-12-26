@@ -31,18 +31,26 @@ function planFrame(r){
 }
 // Sweep one axis at a time so a cabinet can slide along an obstacle even on fast pointer moves.
 function beginPlanDrag(d){
- const moving=d.a?[d.a]:furnitureLayout(d.f).items;
- d.boxes=moving.map(a=>({a,box:roomBox(d.f,a)}));d.obstacles=[];
- for(const f of project.furniture)for(const a of furnitureLayout(f).items){
-  if(f===d.f&&(!d.a||a.id===d.a.id))continue;
-  d.obstacles.push({a,box:roomBox(f,a)});
+ const layout=furnitureLayout(d.f),moving=d.a?[d.a]:layout.items;
+ d.boxes=moving.map(a=>({a,box:roomBox(d.f,a,layout)}));d.obstacles=[];
+ for(const f of project.furniture){
+   const full=f===d.f?layout:furnitureLayout(f);
+   for(const a of full.items){
+     if(f===d.f&&(!d.a||a.id===d.a.id))continue;
+     d.obstacles.push({a,box:roomBox(f,a,full)});
+   }
  }
  d.dx=d.dy=0;d.startDepth=d.src?.planDepth||0;
- d.originPoint=rotatePlan(d.f,0,0);
+ d.originPoint=rotatePlan(d.f,0,0,layout);
  return d;
 }
 function movePlan(d,p){
- const goal=d.wallAxis?d.wallAxis.map(v=>Math.round(v*(p.x-d.x)/d.frame.s)):[Math.round((p.x-d.x)/d.frame.s),Math.round((p.y-d.y)/d.frame.s)];
+ const dx=(p.x-d.x)/d.frame.s,dy=(p.y-d.y)/d.frame.s;
+ moveInRoom(d,d.wallAxis?d.wallAxis.map(v=>Math.round(v*dx)):[Math.round(dx),Math.round(dy)]);
+}
+// The perspective drag is projected onto the cabinet axis before reaching
+// this function. All room views share the same bounds, neighbours and anchor.
+function moveInRoom(d,goal){
  const pos=[d.dx,d.dy],r=project.room;
  for(const axis of [0,1]){
   const other=1-axis;
@@ -483,7 +491,7 @@ function addWallCabinet(c,extra=false){
 }
 function cabinetEditor(existing=null,newProject=false,initialLocation='counter'){
  modal(existing?'Edytuj korpus':'Dodaj korpus','',()=>false);$('#modal').classList.add('drawer-mode');CabinetUI.mount($('#modalBody'),existing,project.board,{gap:project.gap,apply:cfg=>{const ok=commit(()=>{const apply=c=>{if(existing&&cfg.material!==c.material)c.frontMaterial=frontFinish(c);c.w=cfg.w;c.h=cfg.h;c.d=cfg.d;if(hasBaskets(cfg)&&c.tree.axis)c.tree=leaf();if((!existing||hasBaskets(c))&&cfg.cabinetConfig.purpose==='corner'&&!hasBaskets(cfg)){c.tree=split('y',leaf(),leaf());c.tree.shelfConfig={version:1,kind:'adjustable',front:10}}if(cfg.material==='Biały'&&c.material!=='Biały'&&!c.frontMaterial)c.frontMaterial=c.material;
-c.material=cfg.material;c.cabinetConfig=cfg.cabinetConfig;c.plinth=cfg.cabinetConfig.support==='plinth'?cfg.cabinetConfig.leg:0;return c};if(newProject){resetWorkspace();kitchenArm=0;project=sample();project.name=newProject==='kitchen'?'Nowa kuchnia':'Nowy mebel';project.furniture[0].name=newProject==='kitchen'?'Kuchnia':'Mebel';project.furniture[0].cabinets=[apply(newCab())];if(newProject==='kitchen')setLayout(project.furniture[0],{worktop:true,continuousPlinth:true});fi=0;ci=0;}else if(existing){apply(existing)}else if(wallEditing()){if(!addWallCabinet(apply(newCab()))){notify('Brak miejsca na wybranej ścianie.');return false}}else{const f=F(),items=slotEntries(f),old=items.find(a=>a.id===selectedSlot()),c=apply(newCab());if(kitchenArm)c.arm=1;f.cabinets.push(c);ci=f.cabinets.length-1;if(f.layout?.order?.length){const order=items.map(a=>a.id);let at=old?.row===cabRow(c)&&old.arm===kitchenArm?order.indexOf(old.id)+1:order.length;if(old?.c.type==='filler'&&old===items.filter(a=>a.row===cabRow(c)&&a.arm===kitchenArm).at(-1))at=items.indexOf(old);order.splice(at,0,c.id);setLayout(f,{order})}}extraSelected=null;if(cfg.cabinetConfig.kit)showFronts=true;if(!existing&&(newProject||!wallEditing())){level=newProject==='kitchen'?'furniture':'cabinet';view='plan';resetFrame();selected=null;selectionType='cell';wallStart=null}mode=null;copySource=null});if(!ok)return;closeModal();},cancel:closeModal,initialLocation,addDishwasher:!existing?width=>{commit(()=>{
+c.material=cfg.material;c.cabinetConfig=cfg.cabinetConfig;c.plinth=cfg.cabinetConfig.support==='plinth'?cfg.cabinetConfig.leg:0;return c};if(newProject){resetWorkspace();kitchenArm=0;project=sample();project.name=newProject==='kitchen'?'Nowa kuchnia':'Nowy mebel';project.furniture[0].name=newProject==='kitchen'?'Kuchnia':'Mebel';project.furniture[0].cabinets=[apply(newCab())];if(newProject==='kitchen')setLayout(project.furniture[0],{worktop:true,continuousPlinth:true});fi=0;ci=0;}else if(existing){apply(C())}else if(wallEditing()){if(!addWallCabinet(apply(newCab()))){notify('Brak miejsca na wybranej ścianie.');return false}}else{const f=F(),items=slotEntries(f),old=items.find(a=>a.id===selectedSlot()),c=apply(newCab());if(kitchenArm)c.arm=1;f.cabinets.push(c);ci=f.cabinets.length-1;if(f.layout?.order?.length){const order=items.map(a=>a.id);let at=old?.row===cabRow(c)&&old.arm===kitchenArm?order.indexOf(old.id)+1:order.length;if(old?.c.type==='filler'&&old===items.filter(a=>a.row===cabRow(c)&&a.arm===kitchenArm).at(-1))at=items.indexOf(old);order.splice(at,0,c.id);setLayout(f,{order})}}extraSelected=null;if(cfg.cabinetConfig.kit)showFronts=true;if(!existing&&(newProject||!wallEditing())){level=newProject==='kitchen'?'furniture':'cabinet';view='plan';resetFrame();selected=null;selectionType='cell';wallStart=null}mode=null;copySource=null});if(!ok)return;dismiss();closeModal();},cancel:closeModal,initialLocation,addDishwasher:!existing?width=>{commit(()=>{
  if(newProject){resetWorkspace();kitchenArm=0;project=sample();project.name='Nowa kuchnia';fi=ci=0;F().name='Kuchnia';F().cabinets=[];setLayout(F(),{worktop:true});level='furniture';view='plan';extraSelected=null}
  if(wallEditing()&&!newProject){if(!addWallCabinet({id:uid(),type:'dishwasher',row:'lower',w:width,h:820,d:510,integrated:true},true)){notify('Brak miejsca na wybranej ścianie.');return false}}else{insertExtra('dishwasher','lower');selectedExtra().w=width}showFronts=true;
  });closeModal()}:null})}
@@ -984,7 +992,7 @@ function draw(reuse=false){
  if(!W||!H||!['plan','iso'].includes(view))return;
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
  hits=[];segments=[];
- const scene=reuse&&lastScene?lastScene:resolveViewport();lastScene=scene;
+ const scene=reuse&&lastScene?lastScene:resolveViewport(drag);lastScene=scene;
  if(scene.locked)transform=drawingFrame(scene);
  const live=Studio3D.show(scene,transform);
  if(!live)Studio3D.hide();

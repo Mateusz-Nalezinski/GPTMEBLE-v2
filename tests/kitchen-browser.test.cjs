@@ -103,6 +103,27 @@ test('UI-04/10 · WebGL2 · przeciąganie, kolizje i zgodność rzutów z bryła
     changeView('plan');
     if(roomSide!==Object.keys(wallRotation).at(-1))throw Error('return to wall');
     F().cabinets.forEach(compareCabinet);
+    // The projected drag delta must be bounded by the room in world space.
+    // Moving the second cabinet must never move its neighbour on reversed axes.
+    changeView('iso');
+    for(const [side,rot] of Object.entries(wallRotation)){
+      F().rotation=rot;render();act(rot%180?'cam-side':'cam-front');
+      const [left,right]=F().cabinets,group=meshFor(right.id).parent;
+      const rect=el.getBoundingClientRect();
+      const at=dx=>screen(group.localToWorld(new ThreeView.Vector3(right.w/2+dx,right.h/2,-right.d/2)));
+      const start=at(0),to=at(6000);
+      const send=(type,p)=>el.dispatchEvent(new PointerEvent(type,{clientX:rect.left+p[0],clientY:rect.top+p[1],
+        isPrimary:true,pointerId:66,button:0,bubbles:true}));
+      const box=i=>roomBox(F(),furnitureLayout(F()).items[i]);
+      const first=box(0).join(),before=JSON.stringify(project);
+      send('pointerdown',start);send('pointermove',to);send('pointerup',to);
+      const [x0,y0,x1,y1]=box(1);
+      const gap={bottom:project.room.w-x1,left:project.room.h-y1,top:x0,right:y0}[side];
+      if(gap!==0||first!==box(0).join())throw Error('3D wall limit '+side+' '+gap+' neighbour '+first+' / '+box(0));
+      undo();
+      if(JSON.stringify(project)!==before)throw Error('3D room undo '+side);
+    }
+    changeView('plan');
     project=kitchenLDemo();fi=ci=0;act('room-topview');
     for(const c of F().cabinets.filter(c=>c.arm))compareCabinet(c);
     project=sample();fi=ci=0;level='cabinet';roomSide=null;showFronts=false;

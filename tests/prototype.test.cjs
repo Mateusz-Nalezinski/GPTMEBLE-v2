@@ -1588,3 +1588,36 @@ test('UI-10 · uszkodzony opis ściany lub otworu nie zastępuje projektu ani hi
    assert.equal(b.run('undoStack.length'),history);
  }
 });
+
+test('UI-09 · po odrzuceniu kolizji można poprawić wymiar bez zamykania kreatora',()=>{
+ const b=boot();kitchen(b);addRow(b);
+ b.run("ci=0;F().cabinets[0].wallX=0;F().cabinets[1].wallX=600;navigate('cabinet')");
+ const history=b.run('undoStack.length');
+ b.click({act:'editConstruction'});
+ const apply=w=>{
+   b.node('#modalBody').oninput({target:{id:'cab-w',value:String(w)}});
+   b.drawerClick({cabApply:'1'});
+ };
+ apply(700);
+ assert.equal(b.node('#modal').hidden,false);assert.equal(b.run('C().w'),600);
+ assert.equal(b.run('undoStack.length'),history);
+ apply(500);
+ assert.equal(b.node('#modal').hidden,true);assert.equal(b.run('C().w'),500);
+ assert.equal(b.node('#toast').hidden,true);
+ b.click({act:'undo'});assert.equal(b.run('C().w'),600);
+});
+
+test('UI-10 · przeciąganie odświeża położenie bez powtórnego liczenia płyt, zmiana szerokości przelicza płyty',()=>{
+ const b=boot();kitchen(b);b.click({level:'room'});
+ const h=b.run('hits[0]'),x=h.x+h.w/2,y=h.y+h.h/2;
+ b.pointer('pointerdown',x,y);
+ const start=b.run('lastScene.groups[0].items[0]');
+ b.pointer('pointermove',x+20,y+20);
+ const moved=b.run('lastScene.groups[0].items[0]');
+ assert.equal(start.geometry,moved.geometry);
+ assert.notEqual(start.bounds.join(),moved.bounds.join());
+ b.pointer('pointerup',x+20,y+20);
+ b.click({act:'room-bottom'});changeField(b,'cab.w',550,200,3000);
+ assert.notEqual(b.run('lastScene.groups[0].items[0].geometry'),start.geometry);
+ assert.equal(b.run('lastScene.groups[0].items[0].geometry.openings[0].w'),514);
+});
