@@ -461,14 +461,15 @@ test('Dwa rzędy: niezależna zmiana kolejności, przeciąganie, anulowanie, und
  const x=h.x+h.w/2,y=h.y+h.h/2,dx=dest.x+dest.w/2-5;
  b.pointer('pointerdown',x,y);b.pointer('pointermove',dx,y);b.pointer('pointercancel',dx,y);assert.equal(b.run('JSON.stringify(F().cabinets.map(c=>c.id))'),orig);
  b.pointer('pointerdown',x,y);b.pointer('pointermove',dx,y);b.pointer('pointerup',dx,y);
- assert.equal(b.run('F().cabinets[1].id'),upper);assert.equal(b.run('ci'),1);
- b.click({act:'undo'});assert.equal(b.run('JSON.stringify(F().cabinets.map(c=>c.id))'),orig);
+ assert.equal(b.run('F().cabinets[3].id'),upper);assert.equal(b.run('ci'),3);
+ assert.equal(b.run('JSON.stringify(F().cabinets.map(c=>c.id))'),orig);
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
 });
 test('Górna szafka: edycja wnętrza, powielenie, usuwanie i ostrzeżenie o kolizji',()=>{
  const b=boot();kitchen(b);addRow(b,true);b.click({act:'editCabinet'});b.click({tool:'shelf'});b.click({tool:'front'});b.drawerClick({frontApply:''});b.click({level:'furniture'});
  b.click({tool:'copy'});assert.equal(b.run('cabRow(C())'),'upper');assert.equal(b.run('frontGroups(C()).length'),1);assert.equal(b.run('F().cabinets.length'),3);
  b.click({tool:'delete'});assert.equal(b.run('F().cabinets.length'),2);
- changeField(b,'layout.upperHeight',500,0,5000);assert.equal(b.run('furnitureLayout(F()).collision'),true);assert.match(b.node('#panelHint').textContent,/nachodzą/);
+ changeField(b,'layout.upperHeight',500,0,5000);assert.equal(b.run('furnitureLayout(F()).collision'),false);assert.equal(b.run('layoutConfig(F()).upperHeight'),1400);
  b.click({act:'undo'});assert.equal(b.run('furnitureLayout(F()).collision'),false);
 });
 test('Stary projekt bez layout pozostaje poprawny, niepoprawne parametry są odrzucane',()=>{
@@ -521,9 +522,9 @@ test('Przeciąganie wnęki, przejście do korpusu i nowa szafka bez zgubienia ko
  const b=boot();kitchen(b);addRow(b);pickExtra(b,'washer');const id=b.run('selectedExtra().id');
  const h=JSON.parse(b.run('JSON.stringify(hits.find(a=>a.type==="extra"))')),d=JSON.parse(b.run('JSON.stringify(hits.find(a=>a.i===0))'));
  const x=h.x+h.w/2,y=h.y+h.h/2,dx=d.x+d.w/2-5;b.pointer('pointerdown',x,y);b.pointer('pointermove',dx,y);b.pointer('pointerup',dx,y);
- assert.equal(b.run('slotEntries(F())[0].id'),id);assert.equal(b.run('selectedExtra().id'),id);
+ assert.equal(b.run('slotEntries(F())[2].id'),id);assert.equal(b.run('selectedExtra().id'),id);
  b.click({tool:'cabinet'});b.drawerClick({cabApply:'1'});assert.equal(b.run('level'),'cabinet');assert.equal(b.run('extraSelected'),null);b.click({level:'furniture'});
- assert.equal(b.run('slotEntries(F())[0].id'),id);assert.equal(b.run('slotEntries(F())[1].id'),b.run('C().id'));
+ assert.equal(b.run('slotEntries(F())[2].id'),id);assert.equal(b.run('slotEntries(F())[3].id'),b.run('C().id'));
  b.click({act:'editCabinet'});assert.equal(b.run('level'),'cabinet');
 });
 test('Walidacja układu: odrzuca zduplikowane identyfikatory, nieznane AGD i błędne wartości',()=>{
@@ -1322,4 +1323,48 @@ test('Kuchnia · zwykłe dolne i wysokie korpusy zachowują nakładane dno i wpu
   assert.equal(g.shell.find(p=>p.name==='Bok lewy').h,702);
   assert.equal(g.collisionReport.clashes.length,0);
  }
+});
+test('UI-04 · wybór ściany bez szafki narożnej, niezależne moduły i wspólny projekt',()=>{
+ const b=boot();kitchen(b);
+ assert.doesNotMatch(b.node('#tools').innerHTML,/data-tool="rotate"/);
+ b.click({level:'room'});assert.match(b.node('#properties').innerHTML,/wall-plan/);
+ b.click({act:'armB'});addRow(b);
+ assert.equal(b.run('F().cabinets.length'),2);assert.equal(b.run('project.furniture.length'),1);
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ assert.equal(b.run('F().rotation'),0);
+ assert.equal(b.run('activeElevation(F()).items.length'),1);
+ const first=b.run('roomBox(F(),furnitureLayout(F()).items[0]).join()');
+ b.run('let m4=startSingle(F(),C().id);slideSingle(m4,-130);endSingle(m4)');
+ assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[0]).join()'),first);
+ assert.equal(b.run('F().layout.spanB'),730);
+ b.click({act:'undo'});assert.equal(b.run('F().layout.spanB'),undefined);
+});
+test('UI-04 · wolny ruch 2D tworzy przerwę, nie przesuwa sąsiada i nie pozwala przeskoczyć przez niego',()=>{
+ const b=boot();kitchen(b);addRow(b);
+ const h=b.run('hits.find(x=>x.i===1)'),x=h.x+h.w/2,y=h.y+h.h/2;
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',x+70,y);b.pointer('pointerup',x+70,y);
+ assert.ok(b.run('C().wallX')>600);
+ assert.equal(b.run('F().cabinets[0].wallX'),0);assert.equal(b.run('furnitureLayout(F()).worktops.length'),2);
+ assert.equal(boot(b.storage).run('C().wallX'),b.run('C().wallX'));
+ changeField(b,'wallX',1,0,100000);assert.equal(b.run('C().wallX'),600);
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ b.click({act:'undo'});assert.ok(b.run('C().wallX')>600);
+ b.click({act:'redo'});assert.equal(b.run('C().wallX'),600);
+});
+test('UI-04 · rzut pomieszczenia wybiera pojedynczy moduł, anulowanie nie zmienia zapisu',()=>{
+ const b=boot();kitchen(b);addRow(b);b.click({level:'room'});
+ const h=b.run('hits.find(x=>x.type==="module"&&x.i===1)'),x=h.x+h.w/2,y=h.y+h.h/2;
+ const old=b.run('JSON.stringify(project)');
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',x+50,y);b.pointer('pointercancel',x+50,y);
+ assert.equal(b.run('JSON.stringify(project)'),old);
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',x+50,y);b.pointer('pointerup',x+50,y);
+ assert.ok(b.run('F().cabinets[1].wallX')>600);assert.equal(b.run('F().cabinets[0].wallX'),0);
+});
+test('UI-04 · słupek zatrzymuje się przy wiszącej także po zmianie widoku',()=>{
+ const b=kitchenKit('stack');addRow(b,true);
+ b.click({view:'iso'});b.run('let d4=startSingle(F(),F().cabinets[0].id);slideSingle(d4,1500);endSingle(d4)');
+ assert.equal(b.run('furnitureLayout(F()).items[0].x'),0);
+ assert.equal(b.run('furnitureLayout(F()).items[1].x'),600);
+ assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ assert.equal(b.run('C().wallX=-1;validProject(project)'),false);
 });

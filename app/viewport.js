@@ -121,7 +121,7 @@ const Studio3D=(()=>{
     function place(parent,pos,size,color,data,wood,shape=cube){
       if(size.some(v=>!Number.isFinite(v)||v<=0))return;
       const [x,y,z]=pos,[w,d,h]=size;
-      const active=data&&(level==='room'?data.fi===fi:level==='furniture'?
+      const active=data&&(level==='room'?data.fi===fi&&(!isKitchen(F())||data.slot===selectedSlot()):level==='furniture'?
         data.slot===selectedSlot():data.id===selected&&data.type===selectionType&&PreviewMotion.matches(data));
       const mesh=new T.Mesh(shape,material(color,wood,!!active));
       mesh.position.copy(vec(x+w/2,y+d/2,z+h/2));mesh.scale.set(w,h,d);
@@ -425,6 +425,39 @@ const Studio3D=(()=>{
       animate();percent();
     }
     function animate(){for(const move of moving)move();paint()}
+    // Project the selected wall axis into screen space, including room rotation.
+    let sliding=null;
+    function finishSlide(cancel){
+      const d=sliding;if(!d)return;
+      sliding=null;orbit.enabled=true;press=null;endSingle(d,cancel);
+    }
+    el.addEventListener('pointerdown',e=>{
+      if(sliding){finishSlide(true);return}
+      if(!e.isPrimary||e.button!==0||level==='cabinet')return;
+      const r=el.getBoundingClientRect();
+      ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
+      const hit=ray.intersectObjects(meshes,false)[0],part=hit?.object.userData.part;
+      if(!part?.slot||!isKitchen(project.furniture[part.fi]))return;
+      const f=project.furniture[part.fi],angle=((level==='room'?f.rotation:0)+90*part.arm)*Math.PI/180;
+      const origin=hit.point.clone().project(camera);
+      const end=hit.point.clone().add(vec(100*Math.cos(angle),100*Math.sin(angle),0)).project(camera);
+      const dx=(end.x-origin.x)*r.width/2,dy=(origin.y-end.y)*r.height/2,n=dx*dx+dy*dy;
+      if(n<1)return;
+      fi=part.fi;kitchenArm=part.arm;extraSelected=part.extra?part.i:null;
+      if(!part.extra)ci=part.i;
+      selected=null;selectionType='cell';
+      sliding={...startSingle(f,part.slot),pointer:e.pointerId,x:e.clientX,y:e.clientY,dx,dy,n};
+      orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
+    },true);
+    el.addEventListener('pointermove',e=>{
+      const d=sliding;if(!d||d.pointer!==e.pointerId)return;
+      const x=e.clientX-d.x,y=e.clientY-d.y;
+      if(!d.moved&&Math.hypot(x,y)<5)return;
+      slideSingle(d,100*(x*d.dx+y*d.dy)/d.n);refresh();
+    },true);
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
+      if(sliding?.pointer===e.pointerId){e.stopImmediatePropagation();finishSlide(type!=='pointerup')}
+    },true);
     let press=null;
     el.addEventListener('pointerdown',e=>{press=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null});
     el.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press[0],e.clientY-press[1])>5)press=null});
