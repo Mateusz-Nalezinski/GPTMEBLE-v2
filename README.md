@@ -6,28 +6,27 @@ Prywatny projekt UI First: prosty edytor pomieszczeń, mebli i korpusów. To pro
 
 ## Uruchomienie
 
-Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, serwera ani konta. Three.js do widoku 3D jest w zestawie. Przykładowy projekt szafy uruchamia się od razu.
+Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, serwera ani konta. Lokalna biblioteka Three.js obsługuje wspólny model 2D i 3D. Przykładowy projekt szafy uruchamia się od razu.
 
-- Wybierz Mebel → Korpus lub Nowy → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
+- Kliknij nazwę projektu, aby otworzyć plik JSON lub utworzyć projekt. Wypróbuj **Nowy projekt → Przykłady i wzorce → Kuchnia L**.
+- Wybierz **Pomieszczenie** i kliknij nazwę ściany. Dwuklik szafki otwiera jej wnętrze. W 2D kółko myszy lub dwa palce zmieniają skalę. Przeciągnij tło po powiększeniu. Naciśnij wartość procentową, aby przywrócić cały widok.
+- W **Zestawieniach** znajdziesz formatki, okucia, instrukcję montażu i wycenę.
+- Wybierz Nowy projekt → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
 - Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front.
 - W kreatorze szuflad ilość i typ frontu dotyczą zestawu; kliknij konkretną szufladę na rysunku, aby edytować jej ustawienia. Przeciągaj krawędź albo kliknij wymiar. GTV/Blum i warianty na dole są demonstracyjnym doborem rodziny. Dla GTV skrzynka płytowa na prowadnicach kulkowych ma niezależną wysokość boku; Metalbox pokazuje cztery wysokości metalowych boków i opcjonalny domyk. Dla Blum TANDEM wybiera się pełny/częściowy wysuw i grubość boku (sprzęgło lub bolce w zaawansowanych), MOVENTO — klasę obciążenia i cieńszy bok 16 mm, a METABOX — wysokość, reling/BOXSIDE i opcjonalny BLUMOTION. Zatwierdzenie zapisuje cały zestaw; dwuklik szuflad w korpusie otwiera ponowną edycję.
 - Kliknij półkę, szuflady lub front, aby zobaczyć pasujące kafelki. Przeciągnij krawędź podziału albo wpisz jej położenie. Przycisk Pokaż wnętrze / Pokaż fronty przełącza widok.
 - Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
-- W 3D przeciągnij, aby obrócić model. Kółko przybliża, prawy przycisk przesuwa. Na telefonie użyj dwóch palców do przybliżania i przesuwania. Kliknij półkę lub front, żeby wyświetlić kafelki. Przy braku WebGL 2 pozostaje prosty podgląd. Zapis i odczyt używają lokalnego JSON. Autozapis przechowuje ostatni projekt w tej samej przeglądarce; nowy projekt lub import zastępuje kopię. Zachowuj osobne pliki JSON na dłużej.
+- W 3D przeciągnij tło, aby obrócić model. Przycisk 2D przywraca rzut bez perspektywy. Kółko przybliża, prawy przycisk przesuwa. Na telefonie użyj dwóch palców do przybliżania i przesuwania. Kliknij półkę lub front, żeby wyświetlić kafelki. Przy braku WebGL 2 pozostaje prosty podgląd. Zapis i odczyt używają lokalnego JSON. Autozapis przechowuje ostatni projekt w tej samej przeglądarce; nowy projekt lub import zastępuje kopię. Zachowuj osobne pliki JSON na dłużej.
 
 ## Testy
 
 Node.js 24 (bez instalowania zależności):
 
 ```sh
-node --check app/drawers.js
-node --check app/cabinets.js
-node --check app/viewport.js
-node --check app/app.js
-node --test tests/prototype.test.cjs
+node scripts/check.cjs
 ```
 
-Testy uruchamiają oryginalny JS w kontrolowanym środowisku z atrapą DOM/Canvas; sprawdzają zdarzenia i stan, nie wygląd ani dokładność konstrukcyjną. Odbiór wizualny należy wykonać w prawdziwej przeglądarce.
+Skrypt sprawdza składnię, rozszerzenia, model i interakcje. Test WebGL 2 uruchamia Chrome i porównuje położenie brył z miejscami edycji w 2D. Podaj ścieżkę do Chrome w `CHROME_BIN`, jeśli polecenie `google-chrome` jest niedostępne. Bez przeglądarki ten test jest pomijany lokalnie i wymagany w GitHub Actions.
 
 ## Pochodzenie
 
@@ -39,6 +38,6 @@ Założenia i kryteria odbioru: [PRODUCT.md](PRODUCT.md). Zasady pracy: [AGENTS.
 
 ## Rozwój hybrydowy
 
-Pracujemy na main. Zacznij od AGENTS.md, PRODUCT.md, TASKS.md, STATUS.md i HANDOFF.md.
+Pracujemy na `develop`. Scalenie do `main` wymaga zgody właściciela. Zacznij od AGENTS.md, PRODUCT.md, TASKS.md, STATUS.md i HANDOFF.md.
 Uruchom `node scripts/check.cjs`. Kontrakt rozszerzeń jest w app/extensions/README.md.
-GitHub Actions testuje i publikuje main. Adres /dev/ zachowuje osobny autozapis dla dotychczasowych użytkowników.
+GitHub Actions testuje PR i udostępnia archiwum aplikacji. Pages publikuje wyłącznie `main`. Adres `/dev/` zawiera kopię wydania z osobnym autozapisem.

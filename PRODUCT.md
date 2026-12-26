@@ -14,7 +14,10 @@ Laik ma zaprojektować i złożyć mebel przy użyciu prostych narzędzi. Pokazu
 W zwykłej przeglądarce osoba bez doświadczenia stolarskiego projektuje pomieszczenie i meble, a po wdrożeniu i zweryfikowaniu silników uzyskuje dokumentację wykonawczą. Prostota wygrywa z liczbą funkcji.
 
 ## Zasady interfejsu
-- Trzy poziomy: pomieszczenie → mebel → korpus. Można rozpocząć od samej szafki.
+
+- W szafie wielokorpusowej przechodzimy od pomieszczenia przez mebel do korpusu. W kuchni przechodzimy ze ściany bezpośrednio do szafki. Można rozpocząć od samej szafki.
+- Nazwa projektu otwiera operacje na plikach i pomoc. Na wierzchu pozostają cofanie, ponawianie, zapis pliku oraz przełącznik 2D i 3D. Formatki, okucia, montaż i wycena są w Zestawieniach. Na telefonie panel narzędzi jest pod rysunkiem.
+- Zwykła czynność aktualizuje rysunek i stan zapisu. Komunikaty zachowujemy dla odrzuconych działań, zagrożeń i potrzebnych wskazówek. Zostaw ostrzeżenia o danych demonstracyjnych przy zestawieniach i eksporcie.
 - Duży centralny widok; po lewej graficzne kafelki zależne od zaznaczenia. Bez stałego drzewa, wielu paneli i pływających palet.
 - Kliknięcie wolnej przestrzeni pozwala dodać wyposażenie. Podziały tworzą nowe pola; szybkie przeciąganie i dokładne wymiary uzupełniają się.
 - Hierarchiczna nawigacja, jeden model projektu dla wszystkich widoków, cofanie/ponawianie i zapis/odczyt.
@@ -30,9 +33,9 @@ W zwykłej przeglądarce osoba bez doświadczenia stolarskiego projektuje pomies
 | Korpus | Klikalne pola, półki, przegrody, drążki, szuflady i fronty; kreator szuflad z edycją bezpośrednio na rysunku | Weryfikowana geometria i konstrukcja |
 | Fronty | Wybór rodzaju, schemat widoczności | Zwykłe, wpuszczane, półnakładane, klapy, łamane, przesuwne, uchwyty/TIP-ON; poprawny ruch i mocowania |
 | Okucia | Przykładowe rodziny, bez rzeczywistego doboru | Weryfikowane modele i katalogi producentów, auto/ręczny dobór, BOM, wiercenia |
-| 3D | Three.js, wybór elementów i kamera, awaryjnie Canvas | Spójny model 3D, ruch, przekroje, kolizje |
+| 2D i 3D | Wspólna scena Three.js, rzut prostokątny i kamera obrotowa, awaryjnie Canvas | Spójny model 3D, ruch, przekroje, kolizje |
 | Produkcja | Demonstracyjne formatki, montaż, wycena i CSV | Zweryfikowane wymiary, wiercenia, oklejanie, BOM, montaż, wycena, eksport |
-| AI | Brak integracji | Udokumentowany, wersjonowany format parametryczny; import modeli/projektów generowanych przez GPT z opisu, rysunku lub wizualizacji, własne biblioteki i eksport |
+| AI | Import szablonu JSON v1 do edytowalnego projektu V2 | Udokumentowany, wersjonowany format parametryczny; import modeli/projektów generowanych przez GPT z opisu, rysunku lub wizualizacji, własne biblioteki i eksport |
 
 ## Kreator szuflad — decyzje właściciela
 - Jedno okno kontekstowe: liczba, osadzenie frontu (nakładany / wpuszczany / za drzwiami), otwieranie (uchwyt / naciśnięcie / chwyt za krawędź) i rozwiązanie GTV/Blum. Bez listy „Edytowana szuflada”: kliknięcie frontu na rysunku wybiera jedną szufladę, kliknięcie tła lub „Wszystkie” przywraca ustawienia zestawu. Granice przeciągane; kliknięcie wymiaru pozwala wpisać wysokość. Zmiana liczby wyrównuje fronty. Zakres ilości 1–12 (zachowana zgodność z poprzednim formularzem), z demonstracyjną kontrolą dostępnej przestrzeni.
@@ -185,9 +188,9 @@ Właściciel przesunął prace nad systemami szuflad za podstawy 3D. Źródłem 
    - Odbiór w Chromium na przykładzie szafy z szufladami oraz pary drzwi w górnym polu szafki z pełną górą. Sprawdzić również na fizycznym telefonie.
 5. Uproszczone okucia z dotychczasowych danych. Oddzielić geometrię poglądową od potwierdzonych miejsc montażu.
 6. Widok montażowy z rozsunięciem bez zmian wymiarów i zapisu projektu.
-7. Wnętrze pomieszczenia z otworami i ścianami. Dziś tylko podłoga i ustawienie mebli. Na końcu sprawdzić płynność na fizycznym telefonie.
+7. Wnętrze pomieszczenia z otworami i ścianami. Podłoga z obrysem, liniami ścian i oznaczeniami otworów oraz ustawienie mebli. Wysokości ścian i otworów wymagają dodatkowych danych. Na końcu sprawdzić płynność na fizycznym telefonie.
 
-Three.js 0.187.0 z OrbitControls jest ładowany lokalnie dopiero po wejściu w 3D. W app/three.min.js znajduje się licencja MIT. Pakiet utworzono przez esbuild 0.28.2 z opcjami --bundle --minify --format=iife --global-name=ThreeView i eksportami używanych klas three oraz OrbitControls z three/addons/controls/OrbitControls.js. Uruchomienie nie wymaga npm ani CDN. Kontrola w lokalnym Chromium z programowym WebGL i rozmiarem 390 × 844 nie zastępuje testu na telefonie. Do odbioru przez właściciela.
+Three.js 0.187.0 z OrbitControls, PerspectiveCamera i OrthographicCamera ładuje się lokalnie przy pierwszym widoku z WebGL 2. W app/three.min.js znajduje się licencja MIT. Pakiet utworzono przez esbuild 0.28.2 z opcjami --bundle --minify --format=iife --global-name=ThreeView i eksportami używanych klas three oraz OrbitControls z three/addons/controls/OrbitControls.js. Uruchomienie nie wymaga npm ani CDN. Kontrola w lokalnym Chromium z programowym WebGL i rozmiarem 390 × 844 nie zastępuje testu na telefonie. Do odbioru przez właściciela.
 
 ## Kuchnia · 24.12.2026
 
@@ -226,7 +229,7 @@ Decyzja właściciela: bez utraty prostoty UI i dotychczasowych funkcji, stałe 
 
 ## Kuchnia na dwóch ścianach i konstrukcja · 26.12.2026
 
-- Mebel → Ściana A / Ściana B (90°) przełącza edytowaną elewację bez obracania całego mebla ani zmiany wymiarów. Pierwszy dolny korpus A musi być narożną L, łamaną lub 45°. B dochodzi prostopadle do lewego końca narożnika; kolejność B od wolnego końca do narożnika. Osobne wysokości i przesunięcia rzędów górnych oraz szerokości docelowe obu ścian. Zapis V2: opcjonalny `arm: 1` w korpusie lub elemencie dodatkowym (brak = A); `upperHeightB`, `upperOffsetB`, `targetWidthB` w layout v1. Wspólny model dla rzutu pomieszczenia, 3D, formatek, cokołów i blatów. Nowy → Kuchnia L demonstracyjna. Na razie jedno lewostronne połączenie 90°, nie dowolne kąty, układ U ani odbicie lustrzane całego układu.
+- Mebel → Ściana A / Ściana B (90°) przełącza edytowaną elewację bez obracania całego mebla ani zmiany wymiarów. Pierwszy dolny korpus A musi być narożną L, łamaną lub 45°. B dochodzi prostopadle do lewego końca narożnika; kolejność B od wolnego końca do narożnika. Osobne wysokości i przesunięcia rzędów górnych oraz szerokości docelowe obu ścian. Zapis V2: opcjonalny `arm: 1` w korpusie lub elemencie dodatkowym (brak = A); `upperHeightB`, `upperOffsetB`, `targetWidthB` w layout v1. Wspólny model dla rzutu pomieszczenia, 3D, formatek, cokołów i blatów. Nazwa projektu → Nowy projekt → Przykłady i wzorce → Kuchnia L. Na razie jedno lewostronne połączenie 90°, nie dowolne kąty, układ U ani odbicie lustrzane całego układu.
 - Słupki i wolnostojące lodówki wraz z przyległymi wysokimi blendami rezerwują swoją szerokość i wysokość. Górna szafka, która na nie wchodzi, zostaje przesunięta w prawo za przeszkodę; faktyczne nakładanie na szafki dolne przy zbyt małej wysokości nadal daje ostrzeżenie. Fronty nie współdzielą szczeliny przez powstałe przerwy.
 - Wieńce zwykłych kuchennych korpusów: dno nakładane, boki na dnie do górnej krawędzi, pełna góra i poziome paski między bokami. 600 × 720, t=18 → dno szer. 600, góra/paski 564, boki wys. 702. Narożnik: górny kontur wewnątrz boków i pleców, dno pełne; okap zachowuje specjalny układ. Wzorzec GTV próbny i korpusy wolnostojące poza kuchnią zachowują poprzedni wariant. Krawędzie styku góry między bokami są niewidoczne, górne krawędzie boków wiszących są oklejone. Nie zmieniono zewnętrznych wymiarów zapisanych korpusów. Przeliczenie formatek i nominalnych styków nie jest odbiorem montażowym.
 - Blenda: grubość płyty, wysokość i głębokość według sąsiada na wybranym ramieniu. Montaż wskazuje faktycznie sąsiedni korpus i bok; mocowanie od wnętrza na listwie lub kątownikach, bez mocowania do AGD i bez przebijania frontu. Rodzaj, liczba i rozstaw łączników do doboru na miejscu; nie obliczamy ich jako zweryfikowanego BOM. Odstępy od uchwytów należy sprawdzić przy otwieraniu. Wasiak, *Jak zrobić meble kuchenne na wymiar*, v.2, PDF s. 70 (warianty dna i podparcie); s. 86 i 92 (przykładowy zapas blendy 50 mm przy uchwycie 20 mm, reguła 2 × głębokość uchwytu + 10 mm). Górny wieniec wpuszczany wynika z decyzji właściciela.
@@ -242,22 +245,22 @@ Przeciąganie w rzucie pomieszczenia, na elewacji i w WebGL dotyczy jednego modu
 
 Zakres kontroli to statyczne obrysy. Brak symulacji otwierania, uchwytów, kontroli całej drogi ruchu między oddzielnymi meblami oraz wszystkich przeszkód pomieszczenia. Podgląd bez WebGL pozostaje uproszczony. Nie zmieniano danych technicznych okuć.
 
-## Tryb pracy od 26.12.2026
+## Wersja robocza i wydanie · 27.12.2026
 
-Decyzja właściciela zastępuje wcześniejszy podział gałęzi. Kod, testy i wydania prowadzimy na main. Ścieżka /dev/ pozostaje zgodna z osobnym kluczem autozapisu.
+Prace prowadzimy na `develop`. GitHub Actions sprawdza PR do `main` i udostępnia archiwum aplikacji. Publikacja Pages następuje z `main` po zaakceptowaniu zmian. Ścieżka `/dev/` zawiera dziś tę samą wersję co strona główna, z osobnym kluczem autozapisu.
 
 ## UI-05 · rzut z góry
-W Pomieszczeniu cztery przyciski poza obrysem otwierają widoki od środka, bez obracania projektu. Wysokość pola widoku jest umowna, otwory opisane szerokością. Rzędy A/B nadal służą do edycji kuchni. Na rzucie przeciągamy moduł kuchenny w dwóch osiach, pozostałe meble jako całość. Można ograniczyć wybór do dolnych lub wiszących. Zakres kontroli to prostokąt pokoju i prostokątne obrysy modułów z uwzględnieniem wysokości, bez ścian wewnętrznych, otwierania i uchwytów. V2 opcjonalnie zapisuje planDepth (przesunięcie prostopadłe) i planOffset (pozostała część przesunięcia wzdłuż rzędu poza jego bazowym zakresem), oba w mm. Wartość domyślna 0.
+W Pomieszczeniu cztery przyciski poza obrysem otwierają rzuty ścian zgodne z kierunkami planu, bez obracania projektu. Wysokość pola widoku jest umowna, otwory opisane szerokością. Rzędy A/B nadal służą do edycji kuchni. Na rzucie przeciągamy moduł kuchenny w dwóch osiach, pozostałe meble jako całość. Można ograniczyć wybór do dolnych lub wiszących. Zakres kontroli to prostokąt pokoju i prostokątne obrysy modułów z uwzględnieniem wysokości, bez ścian wewnętrznych, otwierania i uchwytów. V2 opcjonalnie zapisuje planDepth (przesunięcie prostopadłe) i planOffset (pozostała część przesunięcia wzdłuż rzędu poza jego bazowym zakresem), oba w mm. Wartość domyślna 0.
 
 ## UI-06 · bezpośrednia edycja ściany pomieszczenia
 - Pomieszczenie → Północ/Wschód/Południe/Zachód otwiera rzeczywistą elewację z frontami, blatem i cokołem. Jedno kliknięcie wybiera moduł, kafelki i pola wymiarów są dostępne od razu; dwuklik szafki otwiera jej wnętrze, nie drugi widok mebla. Rzut z góry wraca do wyboru ścian. Filtr piętra wpływa na rysunek i wybieranie.
-- Kierunek elewacji odpowiada osi lokalnej szafki (przód przy y=0). Przeciąganie w elewacji przesuwa wzdłuż tej ściany. Na rzucie wybierz pojedynczy moduł i przycisk konkretnej ściany albo przesuń w odległość do 80 mm od innej ściany: program ustawia tył równolegle do niej, zachowuje ID i pozostałe moduły. Przeniesienie odrzucane przy kolizji obwiedni lub braku miejsca. Starsze zapisane przesunięcia blisko przeciwległej ściany są korygowane przy odczycie, o ile nie ma kolizji; położenia niejednoznaczne pozostają do ręcznej korekty.
+- Pozioma oś elewacji rośnie w prawo na planie dla północy i południa oraz w dół na planie dla wschodu i zachodu. Przeciąganie w elewacji przesuwa wzdłuż tej ściany. Na rzucie wybierz pojedynczy moduł i przycisk konkretnej ściany albo przesuń w odległość do 80 mm od innej ściany: program ustawia tył równolegle do niej, zachowuje ID i pozostałe moduły. Przeniesienie odrzucane przy kolizji obwiedni lub braku miejsca. Starsze zapisane przesunięcia blisko przeciwległej ściany są korygowane przy odczycie, o ile nie ma kolizji; położenia niejednoznaczne pozostają do ręcznej korekty.
 - Zachowany format V2: niezależny prosty odcinek jest istniejącym obiektem furniture z własną rotacją i pozycją; opcjonalne fixedDepthA/B utrzymują głębokość odniesienia pozostałego odcinka. Dodawanie sąsiadów na jednej ścianie może rozszerzyć zgodny odcinek; blaty i cokoły nadal są liczone w obrębie odcinka, nie scalają się automatycznie między osobnymi odcinkami. Dotychczasowy układ L i formatki pozostają.
 - Zakres demonstracyjny: prostokątne obwiednie pokojowe, bez kontroli otwarcia, dokładnych narożnych kolizji, przeszkód instalacyjnych i ścian wewnętrznych. Odbiór wizualny i WebGL w CI nadal wymagany.
 
 
 ### Dodawanie mebli z pomieszczenia
-- Dodaj mebel zachowuje kreator szafy. Dodaj mebel kuchenny wybiera ścianę i rodzaj korpusu lub AGD/blendę; na elewacji pomija wybór ściany. Wykorzystuje istniejący kreator i mechanizm rozmieszczania.
+- Dodaj mebel zachowuje kreator szafy. Dodaj szafkę kuchenną wybiera ścianę i rodzaj korpusu lub AGD/blendę; na elewacji pomija wybór ściany. Wykorzystuje istniejący kreator i mechanizm rozmieszczania.
 
 
 ### Uproszczenie nawigacji kuchni (decyzja właściciela)
@@ -266,3 +269,14 @@ W Pomieszczeniu cztery przyciski poza obrysem otwierają widoki od środka, bez 
 
 ### Nadrzędna zasada UX właściciela
 Minimalizuj widoczne informacje, kliknięcia i poziomy nawigacji. Zachowuj pełną logikę techniczną i zależności w tle; pokazuj kontekstowe opcje, nie strukturę silnika. Automatyzuj bezpieczne decyzje, szczegóły udostępniaj na żądanie, a istotne błędy i ograniczenia komunikuj jasno. Prostota nie może pogarszać poprawności konstrukcyjnej.
+
+## Wspólny model widoków · UI-10 · 27.12.2026
+
+- `resolveViewport()` w `app/viewport.js` odczytuje położenia z `furnitureLayout` oraz płyty, podziały i otwory z `CabinetUI.resolveConstruction`. Każdy element ma jeden identyfikator i położenie w milimetrach. Zmiana kamery, warstwy i powiększenia zachowuje projekt V2.
+- Przy WebGL 2 obie kamery wyświetlają tę samą geometrię. W 2D obrót jest zablokowany, a warstwa Canvas dodaje wymiary, zaznaczenia i uchwyty. Rzut pokoju patrzy z góry. Elewacja filtruje właściwą ścianę i zachowuje kierunek planu, również na północy i wschodzie. Wnętrze zwykłej szafki oglądamy na wprost, obrys narożnika z góry. W widoku zabudowy 2D można wybrać ramię.
+- Przełączenie na 3D zwalnia kamerę i pokazuje pełny wybrany obiekt. Ponowne wybranie 2D przywraca ścianę. Ruch otwierania jest podglądem. Rzut i zestawienia odnoszą się do zamkniętych frontów.
+- Kółko lub dwa palce powiększają 2D. Przeciąganie tła przesuwa powiększony widok. Przycisk wartości procentowej ponownie dopasowuje rysunek. Gest zmiany skali przerywa przeciąganie mebla bez zapisywania przesunięcia.
+- Bez WebGL 2 rysunek 2D i uproszczona aksonometria korzystają z tych samych współrzędnych. Podgląd zastępczy ma ograniczone szczegóły, przesłanianie i sterowanie. Symbole ścian, drzwi i okien wskazują pozycje w planie, bez wyznaczania wysokości i kolizji.
+- Rzut pozwala przesuwać w dwóch osiach, elewacja i 3D prowadzą szafkę wzdłuż ściany. Wszystkie trzy tryby w pomieszczeniu korzystają z `moveInRoom`, które pilnuje obrysu i pozycji sąsiadów. W czasie ruchu przeliczane są położenia i sąsiedztwo. Niezmienione płyty są używane ponownie do końca gestu.
+- Wymienny JSON V2 wymaga prawidłowych współrzędnych ścian i otworów oraz obrotów mebli co 90°. Plik z nieobsługiwaną geometrią zostaje odrzucony z zachowaniem bieżącej pracy.
+- Kontrola automatyczna porównuje punkty rzeczywistych brył przeliczone przez kamerę i transformację płótna z położeniem obszarów edycji. Tolerancja w testowanych przypadkach wynosi 0,1 piksela CSS. Dotyczy zgodności ekranowej, bez wniosków o dokładności wykonawczej.
