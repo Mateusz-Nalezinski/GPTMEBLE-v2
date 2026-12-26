@@ -20,3 +20,6 @@
 - Zakres: app/app.js, app/cabinets.js, app/corners.js, app/viewport.js, tests/prototype.test.cjs, PRODUCT.md, TASKS.md, STATUS.md, HANDOFF.md. SHA kodu: commit zawierający ten wpis na develop (nie main).
 - Wynik: node scripts/check.cjs: 134/134; walidacja paczki PASS. Przeglądarka lokalnie niedostępna. Rzeczywista kontrola WebGL i publikacja w Actions niepotwierdzone.
 - Następny krok: Nowy → Kuchnia L demonstracyjna; edytuj ścianę B, obróć 3D, sprawdź połączenie z narożnikiem i blendę. Potwierdź montaż fizyczny i CI. Zakres i ograniczenia w PRODUCT.md; rezerwacja zwolniona.
+
+## UI-04 · ChatGPT · do odbioru
+Podstawa 440b61d, develop, PR #2. Kod c47d4ea i uzupełnienie w tym commicie. Zakres w TASKS.md, w tym test Chrome WebGL2 w tests/kitchen-browser.test.cjs. Rezerwacja zwolniona. Sprawdzić końcowe Actions i Pages oraz odbiór na telefonie.

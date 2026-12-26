@@ -11,3 +11,5 @@
 
 
 - 26.12.2026 · UI-03: układ L i dwa widoki ścian, rezerwacja słupków, wieńce wpuszczane oraz schemat mocowania blend. `node scripts/check.cjs` 134/134 testów, walidacja przykładu PASS, Node 24.24.0. Chromium lokalnie niedostępny (brak binarnego w /opt/codex/browsers/chromium); CI i odbiór rzeczywistego 3D nadal wymagane. Wzorce próbne zachowane.
+
+- 26.12.2026 · UI-04, develop. Wybór ścian i niezależne przesuwanie. CI c47d4ea 139/139, w tym Chrome WebGL2. Po dodaniu przenoszenia między ścianami lokalnie 139 PASS, 1 pominięty z braku Chrome. Końcowy wynik w Actions.

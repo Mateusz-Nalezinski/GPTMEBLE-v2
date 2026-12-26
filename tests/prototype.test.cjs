@@ -1368,3 +1368,12 @@ test('UI-04 · słupek zatrzymuje się przy wiszącej także po zmianie widoku',
  assert.equal(b.run('furnitureLayout(F()).collision'),false);
  assert.equal(b.run('C().wallX=-1;validProject(project)'),false);
 });
+test('UI-04 · przeniesienie na inną ścianę bez kopiowania, cofnięcie i zapis',()=>{
+ const b=boot();kitchen(b);addRow(b);const id=b.run('C().id');
+ b.click({tool:'otherWall'});
+ assert.equal(b.run('C().arm'),1);assert.equal(b.run('C().id'),id);
+ assert.equal(b.run('F().cabinets.length'),2);assert.equal(b.run('furnitureLayout(F()).collision'),false);
+ assert.equal(boot(b.storage).run('C().arm'),1);
+ b.click({act:'undo'});assert.equal(b.run('kitchenArm'),0);
+ assert.equal(b.run('F().cabinets.every(c=>!c.arm)'),true);
+});

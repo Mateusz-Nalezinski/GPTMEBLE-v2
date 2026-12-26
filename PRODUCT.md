@@ -233,3 +233,11 @@ Decyzja właściciela: bez utraty prostoty UI i dotychczasowych funkcji, stałe 
 - Odbiór: projekt L w widoku A/B, rzut pomieszczenia, widok 3D, obie krawędzie blatu na styku z narożnikiem, okleiny po zmianie wieńca, zapis i cofanie. Testy Node obejmują model i ścieżki UI z atrapą Canvas; WebGL i fizyczne mocowania pozostają do odbioru.
 
 Zasady z sekcji 26.12 zastępują wcześniejszy układ wieńców zwykłych kuchennych korpusów i ograniczenie edycji do jednego prostego rzędu.
+
+## UI-04 · wybór ściany i przesuwanie · 26.12.2026
+
+Zastępuje wymóg rozpoczynania ściany A narożnikiem z UI-03. W Pomieszczeniu i Meblu wybierz na małym rzucie ścianę A albo B. Otwiera to jej elewację bez obracania projektu. Obie ściany są dostępne w zwykłej kuchni, także bez narożnika. Przykład L jest zwykłym projektem V2. Zachowujemy istniejące identyfikatory i kontener mebla do odczytu, zestawień i zapisu. Ręczne przeniesienie na drugą ścianę zachowuje identyfikator.
+
+Przeciąganie w rzucie pomieszczenia, na elewacji i w WebGL dotyczy jednego modułu na osi ściany. Tło 3D obsługuje kamerę. Wysokość górnego rzędu jest parametrem. Po pierwszym ruchu zapisujemy wallX w mm od początku elewacji na korpusach i dodatkach. Brak wartości zachowuje automatyczne rozmieszczanie starych projektów. spanB zachowuje odległość do narożnika. Styk płyt jest dozwolony. Na tej samej ścianie sprawdzamy przedziały wysokości i szerokości, zatrzymujemy ruch na sąsiedzie i dzielimy prosty blat oraz cokół na przerwie. Osobne polecenia kolejności zamieniają miejsca sąsiadów. Stan ruchu jest tymczasowy, zatwierdzenie zajmuje jeden krok cofania.
+
+Zakres kontroli to statyczne obrysy. Brak symulacji otwierania, uchwytów, kontroli całej drogi ruchu między oddzielnymi meblami oraz wszystkich przeszkód pomieszczenia. Podgląd bez WebGL pozostaje uproszczony. Nie zmieniano danych technicznych okuć.
