@@ -33,7 +33,7 @@ function planFrame(r){
 }
 function drawRoomSide(){
  const r=project.room,side=roomSide,vertical=side==='left'||side==='right';
- const span=vertical?r.h:r.w,reverse=side==='right'||side==='top';
+ const span=vertical?r.h:r.w,reverse=side==='left'||side==='bottom';
  const entries=[];
  project.furniture.forEach((f,i)=>{
   for(const a of furnitureLayout(f).items){
@@ -256,7 +256,7 @@ function addWallCabinet(c,extra=false){
  const f={id:uid(),name:'Kuchnia',x:0,y:0,rotation:wallRotation[side],cabinets:extra?[]:[c]};
  setLayout(f,{worktop:true,continuousPlinth:true,upperHeight:z,extras:extra?[c]:[]});
  const a=furnitureLayout(f).items[0],box=roomBox(f,a);
- const reverse=side==='top'||side==='right';
+ const reverse=side==='bottom'||side==='left';
  const candidates=[reverse?span-c.w:0,...project.furniture.flatMap(g=>furnitureLayout(g).items.filter(b=>b.z<a.top&&b.top>a.z).map(b=>{const q=roomBox(g,b);return reverse?q[vertical?1:0]-c.w:q[vertical?3:2]}))].sort((a,b)=>reverse?b-a:a-b);
  for(const start of candidates){
   if(start<0||start+c.w>span)continue;
@@ -875,7 +875,7 @@ if(level==='cabinet'){if(mode==='copyEquipment'){if(h?.type==='cell')copyEquipme
 if(h?.type==='module'){
  fi=h.fi;ci=h.extra?ci:h.i;extraSelected=h.extra?h.i:null;kitchenArm=h.arm;
  const d=startSingle(F(),h.id),angle=(F().rotation+90*h.arm)*Math.PI/180;
- drag=beginPlanDrag({...d,x:p.x,y:p.y,axis:[Math.cos(angle),Math.sin(angle)],wallAxis:roomSide?{bottom:[1,0],left:[0,1],top:[-1,0],right:[0,-1]}[roomSide]:null});
+ drag=beginPlanDrag({...d,x:p.x,y:p.y,axis:[Math.cos(angle),Math.sin(angle)],wallAxis:roomSide?{bottom:[-1,0],left:[0,-1],top:[1,0],right:[0,1]}[roomSide]:null});
  canvas.setPointerCapture(e.pointerId);render();return;
 }
 if(h?.type==='cabinet'||h?.type==='extra'){const before=capture();if(h.type==='extra')extraSelected=h.i;else{ci=h.i;extraSelected=null}selected=null;selectionType='cell';drag=isKitchen(F())?{...startSingle(F(),selectedSlot()),before,x:p.x,y:p.y,axis:[1,0]}:{type:'cabinet',before,x:p.x,start:h.i,target:h.i,moved:false};canvas.setPointerCapture(e.pointerId);render()}if(h?.type==='furniture'){fi=h.i;ci=0;kitchenArm=C()?.arm||0;extraSelected=null;selected=null;selectionType='cell';drag=beginPlanDrag({type:'furniture',f:F(),frame:transform,before:capture(),x:p.x,y:p.y,fx:F().x,fy:F().y,moved:false});canvas.setPointerCapture(e.pointerId);render()}});
