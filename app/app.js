@@ -171,7 +171,7 @@ function cabinetTools(){
  return [['shelf','Półka'],['divider','Przegroda'],['drawers','Szuflady'],...(!applianceCabinet(C())?[['rail','Drążek']]:[]),f,['split','Podział']];
 }
 function field(label,key,val,min=1,max=10000){return '<label class="field">'+t(label)+' [mm]<input type="number" min="'+min+'" max="'+max+'" step="1" data-field="'+key+'" value="'+val+'"></label>'}
-function render(){normalize();if(level==='furniture'&&isKitchen(F())){level='room';view='plan';roomSide=Object.keys(wallRotation).find(k=>wallRotation[k]===((F().rotation+90*((selectedExtra()||C())?.arm||0))%360+360)%360)||'bottom';}if(level!=='room'||view!=='plan')roomSide=null;
+function render(){normalize();if(level!=='room'||view!=='plan')roomSide=null;
 PreviewMotion.sync();
 $('#projectName').textContent=project.name;$('#levels').innerHTML=['room','furniture','cabinet'].map((l,i)=>isKitchen(F())&&l==='furniture'?'':'<button data-level="'+l+'" class="'+(level===l?'active':'')+'" '+(i===1&&!F()||i===2&&(!C()||extraSelected)?'disabled':'')+'>'+['⌂','▤','▥'][i]+' &nbsp;'+t(l==='cabinet'&&isKitchen(F())?'Szafka':labels[l])+(i===1&&F()?' · '+esc(F().name):i===2&&C()?(isKitchen(F())?'':' '+(ci+1)):'')+'</button>').filter(Boolean).join('<span class="sep">/</span>');
 $('#views').innerHTML=(level!=='room'?'<button data-level="room">Rzut z góry</button>':'')+Object.entries(labels).slice(3).map(([v,n])=>'<button data-view="'+v+'" class="'+(view===v?'active':'')+'">'+t(n)+'</button>').join('');
@@ -256,7 +256,7 @@ function addWallCabinet(c,extra=false){
  const f={id:uid(),name:'Kuchnia',x:0,y:0,rotation:wallRotation[side],cabinets:extra?[]:[c]};
  setLayout(f,{worktop:true,continuousPlinth:true,upperHeight:z,extras:extra?[c]:[]});
  const a=furnitureLayout(f).items[0],box=roomBox(f,a);
- const reverse=false;
+ const reverse=side==='top'||side==='right';
  const candidates=[reverse?span-c.w:0,...project.furniture.flatMap(g=>furnitureLayout(g).items.filter(b=>b.z<a.top&&b.top>a.z).map(b=>{const q=roomBox(g,b);return reverse?q[vertical?1:0]-c.w:q[vertical?3:2]}))].sort((a,b)=>reverse?b-a:a-b);
  for(const start of candidates){
   if(start<0||start+c.w>span)continue;
