@@ -1451,7 +1451,7 @@ test('UI-06 · ściana północna i południowa: niezależny moduł, zapis, cofa
  assert.match(b.node('#properties').innerHTML,/data-field="cab.w"/);
  assert.match(b.node('#tools').innerHTML,/Korpus dolny/);
  assert.doesNotMatch(b.node('#properties').innerHTML,/Edytuj mebel/);
- const n=b.run('hits[0]');dragPlan(b,n,-200,0);
+ const n=b.run('hits[0]');dragPlan(b,n,200,0);
  assert.equal(find(upper).box[0],find(lower).box[0]+200);
  assert.equal(find(lower).box.join(),old);
  b.click({act:'undo'});assert.equal(find(upper).box[0],find(lower).box[0]);
