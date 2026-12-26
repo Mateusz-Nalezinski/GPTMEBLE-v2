@@ -262,3 +262,7 @@ W Pomieszczeniu cztery przyciski poza obrysem otwierają widoki od środka, bez 
 
 ### Uproszczenie nawigacji kuchni (decyzja właściciela)
 - Kuchnia: użytkownik widzi pomieszczenie i pojedynczą szafkę, bez pośredniego poziomu Mebel · Kuchnia. Wewnętrzne grupy i zależności pozostają do obliczeń blatów, cokołów, blend i geometrii. Zwykłe meble wielokorpusowe zachowują hierarchię. Bez migracji modelu wyłącznie dla uproszczenia UI.
+
+
+### Nadrzędna zasada UX właściciela
+Minimalizuj widoczne informacje, kliknięcia i poziomy nawigacji. Zachowuj pełną logikę techniczną i zależności w tle; pokazuj kontekstowe opcje, nie strukturę silnika. Automatyzuj bezpieczne decyzje, szczegóły udostępniaj na żądanie, a istotne błędy i ograniczenia komunikuj jasno. Prostota nie może pogarszać poprawności konstrukcyjnej.
