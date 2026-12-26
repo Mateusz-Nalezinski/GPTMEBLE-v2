@@ -31,6 +31,8 @@ function drawRoomSide(){
  const entries=[];
  project.furniture.forEach((f,i)=>{
   for(const a of furnitureLayout(f).items){
+   const facing=((f.rotation+90*a.arm)%360+360)%360;
+   if(facing!=={bottom:0,left:90,top:180,right:270}[side])continue;
    const [x,y,u,v]=roomBox(f,a);
    const depth={top:y,right:r.w-u,bottom:r.h-v,left:x}[side];
    const start=vertical?y:x,end=vertical?v:u;
@@ -48,8 +50,7 @@ function drawRoomSide(){
  for(const {a,i,f,start,w} of entries.sort((a,b)=>a.depth-b.depth)){
   const bx=x+start*s,by=base-a.top*s;
   if(a.extra)drawExtra({...a,c:{...a.c,w}},bx,by,s);
-  else if(((f.rotation+90*a.arm+360)%360)==={bottom:0,left:90,top:180,right:270}[side])drawCab(a.c,bx,by,s,false);
-  else rect(bx,by,w*s,a.c.h*s,'#e1d6c3','#958269');
+  else drawCab(a.c,bx,by,s,false);
   if(i===fi&&a.id===selectedSlot())rect(bx,by,w*s,a.c.h*s,'transparent','#08796d',2);
   hits.push({type:'module',fi:i,id:a.id,arm:a.arm,extra:a.extra,i:a.i,x:bx,y:by,w:w*s,h:a.c.h*s});
  }
