@@ -48,6 +48,19 @@ test('UI-04 · Chrome WebGL2 · przeciąganie szafki, zachowanie sąsiada i blok
     const planEvent=(type,dy)=>canvas.dispatchEvent(new PointerEvent(type,{clientX:plan.left+h.x+h.w/2,clientY:plan.top+h.y+h.h/2+dy,isPrimary:true,pointerId:49,button:0,bubbles:true}));
     planEvent('pointerdown',0);planEvent('pointermove',60);planEvent('pointerup',60);
     if(!(F().cabinets[0].planDepth>0)||F().cabinets[1].planDepth)throw Error('plan drag');
+    // Real wall buttons, real pointer events, and direct edit panel for independent opposing runs.
+    project=sample();fi=ci=0;level='room';view='plan';roomSide=null;
+    F().cabinets=[newCab(600,720,510),newCab(600,720,320)];
+    F().cabinets[0].cabinetConfig=CabinetUI.defaults('counter');F().cabinets[1].cabinetConfig=CabinetUI.defaults('wall');setLayout(F(),{worktop:true});
+    const lower=F().cabinets[0].id,upper=F().cabinets[1].id;
+    act('place-bottom');act('layer-upper');
+    const uh=hits.find(v=>v.id===upper),px=plan.left+uh.x+uh.w/2,py=plan.top+uh.y+uh.h/2;
+    const move=(type,y)=>canvas.dispatchEvent(new PointerEvent(type,{clientX:px,clientY:y,isPrimary:true,pointerId:51,button:0,bubbles:true}));
+    move('pointerdown',py);move('pointermove',py-2000);move('pointerup',py-2000);
+    nav.querySelector('.top').click();
+    if(hits.length!==1||hits[0].id!==upper||F().rotation!==180||!document.querySelector('[data-field="cab.w"]'))throw Error('direct north wall');
+    nav.querySelector('.backPlan').click();nav.querySelector('.bottom').click();
+    if(hits.length!==1||hits[0].id!==lower)throw Error('independent south wall');
     document.body.dataset.result='ok';
    }catch(err){document.body.dataset.result=String(err)}
   `;
