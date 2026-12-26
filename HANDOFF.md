@@ -32,3 +32,6 @@ Praca i publikacja z main. PR #2 scalony w 65f62af. UI-04 przeszło 140/140 test
 
 ## UI-04 · ChatGPT · do odbioru
 Podstawa 440b61d, develop, PR #2. Kod c47d4ea i uzupełnienie w tym commicie. Zakres w TASKS.md, w tym test Chrome WebGL2 w tests/kitchen-browser.test.cjs. Rezerwacja zwolniona. Sprawdzić końcowe Actions i Pages oraz odbiór na telefonie.
+
+## UI-06 · ChatGPT · do odbioru
+Podstawa main cfc1b0d30b726f2a7e9d9036b56f46b5ad1545f0; develop zgodnie z bieżącym poleceniem właściciela, bez scalania z main. Zakres: app/app.js, tests/prototype.test.cjs, tests/kitchen-browser.test.cjs i wpisy koordynacyjne. Wymagany odbiór: Pomieszczenie, górne na północy, dolne na południu, kliknięcie ściany, edycja bez pośredniego widoku, rzut i 3D. Ograniczenia w PRODUCT.md. Rezerwacja zwolniona.

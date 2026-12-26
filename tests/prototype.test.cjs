@@ -1327,8 +1327,8 @@ test('Kuchnia · zwykłe dolne i wysokie korpusy zachowują nakładane dno i wpu
 test('UI-04 · wybór ściany bez szafki narożnej, niezależne moduły i wspólny projekt',()=>{
  const b=boot();kitchen(b);
  assert.doesNotMatch(b.node('#tools').innerHTML,/data-tool="rotate"/);
- b.click({level:'room'});assert.match(b.node('#properties').innerHTML,/wall-plan/);
- b.click({act:'armB'});addRow(b);
+ b.click({level:'room'});assert.doesNotMatch(b.node('#properties').innerHTML,/wall-plan/);assert.match(b.node('#roomNav').innerHTML,/room-left/);
+ b.click({level:'furniture'});assert.match(b.node('#properties').innerHTML,/wall-plan/);b.click({act:'armB'});addRow(b);
  assert.equal(b.run('F().cabinets.length'),2);assert.equal(b.run('project.furniture.length'),1);
  assert.equal(b.run('furnitureLayout(F()).collision'),false);
  assert.equal(b.run('F().rotation'),0);
@@ -1429,4 +1429,66 @@ test('UI-05 · elewacja wybiera tylko moduły skierowane do właściwej ściany'
  for(const [i,side] of ['bottom','left','top','right'].entries()){
   b.click({act:'room-'+side});assert.equal(b.run('hits.length'),1);assert.equal(b.run('hits[0].fi'),i);b.click({act:'room-topview'});
  }
+});
+
+test('UI-06 · ściana północna i południowa: niezależny moduł, zapis, cofanie i bezpośrednia edycja',()=>{
+ const b=boot();kitchen(b);addRow(b,true);
+ b.click({level:'room'});b.click({act:'layer-lower'});
+ const lower=b.run('F().cabinets[0].id'),upper=b.run('F().cabinets[1].id');
+ const find=id=>b.run('project.furniture.flatMap(f=>furnitureLayout(f).items.map(a=>({f,a,box:roomBox(f,a)}))).find(e=>e.a.id==='+JSON.stringify(id)+')');
+ b.pointer('pointerdown',b.run('hits[0].x+hits[0].w/2'),b.run('hits[0].y+hits[0].h/2'));
+ b.pointer('pointerup',0,0);
+ b.click({act:'place-bottom'});
+ const old=find(lower).box.join();
+ b.click({act:'layer-upper'});
+ const h=b.run('hits[0]');dragPlan(b,h,0,-5000);
+ assert.equal(find(upper).box[1],0);
+ assert.equal(find(upper).f.rotation,180);
+ assert.equal(find(lower).box.join(),old);
+ assert.equal(b.run('validProject(project)'),true);
+ b.click({act:'room-top'});
+ assert.equal(b.run('hits.length'),1);assert.equal(b.run('hits[0].id'),upper);
+ assert.match(b.node('#properties').innerHTML,/data-field="cab.w"/);
+ assert.match(b.node('#tools').innerHTML,/Korpus dolny/);
+ assert.doesNotMatch(b.node('#properties').innerHTML,/Edytuj mebel/);
+ const n=b.run('hits[0]');dragPlan(b,n,-200,0);
+ assert.equal(find(upper).box[0],find(lower).box[0]+200);
+ assert.equal(find(lower).box.join(),old);
+ b.click({act:'undo'});assert.equal(find(upper).box[0],find(lower).box[0]);
+ b.click({act:'redo'});assert.equal(find(upper).box[0],find(lower).box[0]+200);
+ const saved=boot(b.storage);assert.equal(saved.run('project.furniture.find(f=>f.cabinets.some(c=>c.id==='+JSON.stringify(upper)+')).rotation'),180);
+ b.click({act:'room-bottom'});assert.equal(b.run('hits.length'),1);assert.equal(b.run('hits[0].id'),lower);
+ const m=b.run('hits[0]');b.pointer('dblclick',m.x+m.w/2,m.y+m.h/2);assert.equal(b.run('level'),'cabinet');assert.equal(b.run('C().id'),lower);
+});
+
+test('UI-06 · pustą ścianę można od razu zabudować, bez zmiany pozostałych mebli',()=>{
+ const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+ b.click({act:'room-right'});assert.equal(b.run('hits.length'),0);
+ b.click({tool:'upperCabinet'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('level'),'room');assert.equal(b.run('roomSide'),'right');assert.equal(b.run('hits.length'),1);
+ assert.equal(b.run('F().rotation'),270);assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[0])[2]'),4400);
+ assert.equal(b.run('validProject(project)'),true);
+});
+
+test('UI-06 · starszy autozapis z wiszącą przesuniętą na przeciwległą ścianę odzyskuje orientację bez utraty dolnej',()=>{
+ const b=boot();kitchen(b);addRow(b,true);
+ b.run('F().cabinets[1].planDepth=-roomBox(F(),furnitureLayout(F()).items[1])[1];saveDraft()');
+ const old=b.run('roomBox(F(),furnitureLayout(F()).items[0]).join()'),id=b.run('F().cabinets[1].id');
+ const next=boot(b.storage);next.click({level:'room'});next.click({act:'room-top'});
+ assert.equal(next.run('hits.length'),1);assert.equal(next.run('hits[0].id'),id);assert.equal(next.run('F().rotation'),180);
+ next.click({act:'room-bottom'});assert.equal(next.run('roomBox(F(),furnitureLayout(F()).items[0]).join()'),old);
+ assert.equal(next.run('validProject(project)'),true);
+});
+
+test('UI-06 · dodawanie sąsiednich dolnych na północy zachowuje jeden blat i położenie pierwszej',()=>{
+ const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+ b.click({act:'room-top'});b.click({tool:'cabinet'});b.drawerClick({cabApply:'1'});
+ const old=b.run('roomBox(F(),furnitureLayout(F()).items[0]).join()');
+ b.click({tool:'cabinet'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('project.furniture.length'),1);
+ assert.equal(b.run('F().cabinets.length'),2);
+ assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[0]).join()'),old);
+ assert.equal(b.run('furnitureLayout(F()).worktops.length'),1);
+ assert.equal(b.run('layoutConfig(F()).upperHeight'),1400);
+ assert.equal(b.run('hits.length'),2);
 });

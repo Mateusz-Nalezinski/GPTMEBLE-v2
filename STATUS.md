@@ -21,3 +21,6 @@ Praca i publikacja z main. PR #2 scalony w 65f62af. UI-04 przeszło 140/140 test
 - 26.12.2026 · UI-03: układ L i dwa widoki ścian, rezerwacja słupków, wieńce wpuszczane oraz schemat mocowania blend. `node scripts/check.cjs` 134/134 testów, walidacja przykładu PASS, Node 24.24.0. Chromium lokalnie niedostępny (brak binarnego w /opt/codex/browsers/chromium); CI i odbiór rzeczywistego 3D nadal wymagane. Wzorce próbne zachowane.
 
 - 26.12.2026 · UI-04, develop. Wybór ścian i niezależne przesuwanie. CI c47d4ea 139/139, w tym Chrome WebGL2. Po dodaniu przenoszenia między ścianami lokalnie 139 PASS, 1 pominięty z braku Chrome. Końcowy wynik w Actions.
+
+- UI-06: poprawiono edycję ściany i indywidualne przenoszenie modułów. Kod na develop zgodnie z bieżącą instrukcją użytkownika; main bez zmian. Rzeczywisty Chrome lokalnie niedostępny, test przeglądarkowy w CI PR.
+- UI-06: lokalnie node scripts/check.cjs — 147 zaliczonych, 1 pominięty (brak Chrome), 0 błędów; walidacja rozszerzenia przeszła.
