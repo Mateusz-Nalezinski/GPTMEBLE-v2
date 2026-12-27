@@ -107,6 +107,8 @@ const CabinetUI=(()=>{
   }
   // Faces in BoxGeometry order: right, left, top, bottom, front, rear.
   function edging(p,c){
+    if(p.edgeDetails)return {edges:p.edgeDetails.map(e=>e.face),raw:p.raw,
+      covered:p.edgeDetails.filter(e=>e.on).map(e=>e.face),mm:p.band};
     if(p.kind!=='panel')return null;
     const flat=p.axis==='y'||(!p.axis&&p.h<=Math.min(p.w,p.d));
     const edges=flat?[0,1,4,5]:p.d<p.h&&p.d<p.w?[0,1,2,3]:[2,3,4,5];
@@ -126,8 +128,9 @@ const CabinetUI=(()=>{
   // The cap covers both ends of a standard wall side. Do not let a
   // coplanar contact show through as a red seam in the assembled view.
   function visibleRaw(p,c){
+    if(p.markRaw===false)return [];
     if(p.kind==='manual')return p.raw||[];
-    const raw=edging(p,c)?.raw||[];
+    const raw=p.edgeDetails?p.raw:edging(p,c)?.raw||[];
     if(p.name==='Góra'&&p.x>0&&!p.notch)return raw.filter(i=>i!==0&&i!==1);
     if(c.cabinetConfig?.location!=='wall')return raw;
     if(p.name.startsWith('Bok ')&&p.z>0&&c.cabinetConfig.purpose!=='hood')return raw.filter(i=>i!==3&&(i!==2||p.z+p.h===c.h));

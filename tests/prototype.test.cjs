@@ -25,7 +25,9 @@ function boot(storage=new Map(),pathname="/"){
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/corners.js'),'utf8'),ctx,{filename:'corners.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/openings.js'),'utf8'),ctx,{filename:'openings.js'});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panels.js'),'utf8'),ctx,{filename:'panels.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/boards.js'),'utf8'),ctx,{filename:'boards.js'});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panel-editor.js'),'utf8'),ctx,{filename:'panel-editor.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/extensions.js'),'utf8'),ctx,{filename:'extensions.js'});
@@ -2266,4 +2268,155 @@ test('UI-15 · dwa stuknięcia i syntetyczny dwuklik nie odwracają ponownie zmi
  input('click',10);input('click',120);input('dblclick',125);
  assert.equal(b.run('BoardUI.current().edges[0]'),false);
  assert.equal(b.run('undoStack.length'),n+1);
+});
+
+function openSheet(b,role){
+ b.click({view:'parts'});
+ const i=b.run('PanelModel.list().all.findIndex(r=>r.sheet.role==='+JSON.stringify(role)+')');
+ assert.ok(i>=0,role);
+ assert.ok(b.node('#doc').innerHTML.includes('data-sheet="'+i+'"'));
+ b.node('#doc').onclick({target:{dataset:{sheet:String(i)}}});
+ assert.equal(b.node('#modal').hidden,false);
+ return i;
+}
+test('UI-16 · jedna formatka w rzucie, 3D i rozkroju także po schowaniu frontów',()=>{
+ for(const b of [boot(),fittedRack(),auditCabinet(),kitchenKit('stack'),kitchenKit('hood','wall'),kitchenKit('cornerFold','counter'),kitchenKit('corner45','counter'),null]){
+   const ui=b||boot();
+   if(!b){ui.click({act:'new'});ui.choose('kitchenLDemo')}
+   ui.click({level:'room'});
+   const project=ui.run('JSON.stringify(project)');
+   ui.run(`const describe16=p=>[p.uid,p.role,p.axis,p.thickness,p.cut,p.edges,p.material,p.grain,p.band,p.cutLength,p.placement,p.holes,p.milling];
+     const sheets16=()=>resolveViewport().groups.flatMap(g=>[...g.items.flatMap(i=>i.panels),...g.shared.map(a=>a.sheet)]).filter(p=>p.cutReady);
+     const list16=()=>PanelModel.list().all.map(r=>r.sheet);`);
+   const expected=ui.run('JSON.stringify(list16().map(describe16).sort())');
+   assert.ok(ui.run('list16().length>0&&new Set(list16().map(p=>p.uid)).size===list16().length'));
+   assert.ok(ui.run(`list16().every(p=>p.cut.every(v=>v>0)&&p.thickness>0&&p.edges.length>=4&&
+      Object.values(p.placement).every(Number.isFinite)&&Math.abs(p.cut[0]*p.cut[1]*p.thickness-p.w*p.h*p.d)<.01&&
+      p.mounts&&p.hardware&&p.connections&&p.holes&&p.milling)`));
+   for(const v of ['iso','plan']){
+     ui.click({view:v});
+     assert.equal(ui.run('showFronts=false;JSON.stringify(sheets16().map(describe16).sort())'),expected);
+     assert.equal(ui.run('showFronts=true;JSON.stringify(sheets16().map(describe16).sort())'),expected);
+   }
+   assert.equal(ui.run('JSON.stringify(project)'),project);
+ }
+});
+test('UI-16 · wspólny edytor blendy zachowuje materiał, kierunek, obrzeża, otwory i frez w V2',()=>{
+ const b=boot();kitchen(b);b.click({tool:'addFiller'});
+ const before=b.run('JSON.stringify(project)');
+ openSheet(b,'filler');b.choose('edge-0');b.choose('grain');b.choose('cancel');
+ assert.equal(b.run('JSON.stringify(project)'),before);
+ openSheet(b,'filler');b.choose('edge-0');b.choose('grain');
+ b.choose('bore',manualFields({face:'Y-',u:8,v:30,diameter:4,depth:21}));
+ assert.match(b.node('#sheetError').textContent,/głębokość/);
+ b.choose('bore',manualFields({face:'Y-',u:8,v:30,diameter:4,depth:5}));
+ b.choose('pocket',manualFields({face:'Y+',u:5,v:70,width:4,height:12,depth:3}));
+ b.choose('ok',manualFields({panelMaterial:'Dąb naturalny'}));
+ const expression='PanelModel.list().all.find(r=>r.sheet.role==="filler").sheet';
+ const p=b.run(expression);
+ assert.equal(p.material,'Dąb naturalny');assert.equal(p.grain,'A');
+ assert.equal(p.holes.length,1);assert.equal(p.milling.length,1);
+ assert.equal(p.band,p.cut[0]+2*p.cut[1]);assert.equal(p.raw.join(),'2');
+ assert.equal(b.run('validProject(project)'),true);
+ assert.match(b.run('partsCSV()'),/diameter/);
+ const saved=boot(b.storage);saved.click({view:'iso'});
+ assert.equal(saved.run('resolveViewport().groups[0].items.find(i=>i.panel).panel.grain'),'A');
+ assert.equal(saved.run('JSON.stringify('+expression+')'),JSON.stringify(p));
+ b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),before);
+ b.click({act:'redo'});assert.equal(b.run(expression+'.holes[0].depth'),5);
+});
+test('UI-16 · ręczne i parametryczne formatki zachowują otwory, po zmniejszeniu płyty ostrzegają',()=>{
+ for(const [b,role] of [[manualFurniture(['left']),'side'],[auditCabinet(),'side']]){
+   const find='parts().find(r=>r.sheet.role==="'+role+'").sheet';
+   openSheet(b,role);
+   b.choose('bore',manualFields({face:'X+',u:430,v:50,depth:6,diameter:8}));b.choose('ok');
+   assert.equal(b.run(find+'.holes.length'),1);assert.ok(b.run('validProject(project)'));
+   assert.equal(boot(b.storage).run(find+'.holes[0].diameter'),8);
+   b.run('if(C().panels)C().panels[0].d=320;else C().d=320');
+   assert.ok(b.run('documentProblems().some(x=>x.includes("obróbki"))'));
+   assert.equal(b.run('partsCSV()'),null);
+   openSheet(b,role);b.choose('remove-holes-0');b.choose('ok');
+   assert.equal(b.run(find+'.holes.length'),0);
+ }
+});
+test('UI-16 · schematy mocowań są osobne od otworów, dane importu podlegają kontroli',()=>{
+ const b=auditCabinet();
+ assert.ok(b.run('parts().some(r=>r.sheet.mounts.length&&r.sheet.connections.length)'));
+ assert.ok(b.run('parts().every(r=>!r.sheet.holes.length)'));
+ for(const o of [{holes:[{face:'Y+',u:4,v:20,diameter:0,depth:5}]},{grain:'Z'},{edges:[1,1,1,1]},
+   {holes:[{face:'x',u:9,v:20,diameter:5,depth:5}]},{milling:[{u:10,v:5}]},{extra:true}]){
+   assert.equal(b.run('C().panelOptions=[{key:"shell/left",...'+JSON.stringify(o)+'}];validProject(project)'),false);
+ }
+ assert.equal(b.run('C().panelOptions=[{key:"shell/left"},{key:"shell/left"}];validProject(project)'),false);
+});
+test('UI-16 · front, front szuflady i półka mają osobne ustawienia po zmianie rozmiaru i skopiowaniu',()=>{
+ const b=fittedRack();
+ for(const role of ['front','drawerFront','shelf']){
+   const p='parts().find(p=>p.sheet.role==="'+role+'").sheet';
+   const before=b.run(p+'.band');
+   openSheet(b,role);b.choose('edge-1');b.choose('grain');b.choose('ok',manualFields({panelMaterial:'Grafit'}));
+   assert.ok(b.run(p+'.band')<before);
+   assert.equal(b.run(p+'.color'),b.run('palette.Grafit'));
+   assert.equal(b.run('validProject(project)'),true);
+ }
+ b.click({view:'iso'});
+ assert.equal(b.run('lastScene.groups[0].items[0].faces[0].l.panels[0].sheet.material'),'Grafit');
+ b.click({level:'room'});b.click({tool:'copy'});
+ assert.equal(b.run('PanelModel.list().all.filter(r=>r.sheet.material==="Grafit").length'),6);
+ const a=auditCabinet();a.click({tool:'shelf'});
+ openSheet(a,'shelf');a.choose('grain');a.choose('edge-0');a.choose('ok');
+ a.run('C().w+=50;let copy16=clone(C());copy16.id=uid();renewTreeIds(copy16);F().cabinets.push(copy16);level="furniture"');
+ assert.equal(a.run('parts().filter(r=>r.sheet.role==="shelf"&&r.sheet.grain==="B"&&!r.sheet.edges[0]).length'),2);
+ assert.ok(a.run('parts().filter(r=>r.sheet.role==="shelf").every(r=>r.w>600)'));
+});
+test('UI-16 · ciągły cokół i blat występują raz, można zmieniać ich krawędzie na modelu',()=>{
+ const b=boot();kitchen(b);addRow(b);
+ b.run('for(const c of F().cabinets)c.cabinetConfig.support="plinth";setLayout(F(),{worktop:true,continuousPlinth:true});view="iso";render()');
+ assert.equal(b.run('PanelModel.list().all.filter(r=>r.sheet.role==="plinth").length'),1);
+ for(const role of ['worktop','plinth']){
+   const q='resolveViewport().groups[0].shared.find(a=>a.sheet.role==="'+role+'").sheet';
+   assert.equal(b.run(q+'.holes.length'),0);
+   const id=b.run(q+'.uid');
+   assert.ok(b.run('toggleModelEdge({fi,run:"'+role+'",panelId:'+JSON.stringify(id)+'},'+(role==='plinth'?2:4)+')'));
+   assert.equal(b.run(q+'.band'),1200);
+   assert.equal(b.run('sharedParts().find(r=>r.sheet.role==="'+role+'").band'),1200);
+   assert.equal(b.run('validProject(project)'),true);
+ }
+});
+test('UI-16 · wycięcia okapu i narożniki mają własny obwód i edytowalne odcinki',()=>{
+ for(const b of [kitchenKit('hood','wall'),kitchenKit('cornerL','counter')]){
+   const get='parts().find(r=>r.sheet.role==="bottom").sheet',p=b.run(get);
+   assert.ok(p.points.length>4);
+   assert.equal(p.cutLength,p.edgeDetails.reduce((n,e)=>n+e.length,0));
+   openSheet(b,'bottom');b.choose('band-all');b.choose('ok');
+   assert.equal(b.run(get+'.band'),p.cutLength);
+   assert.ok(b.run('validProject(project)'));
+ }
+});
+
+test('UI-16 · edycja z zaznaczenia i dwuklik mają jedno ustawienie obrzeża, bez zmiany sąsiada',()=>{
+ const b=auditCabinet();
+ b.click({view:'iso'});
+ b.run('pickedPanelId=lastScene.groups[0].items[0].boards.find(p=>p.role==="side").uid;render()');
+ assert.equal(b.node('#pickedPanel').hidden,false);
+ b.click({act:'editPanel'});assert.match(b.node('#modalTitle').textContent,/Bok lewy/);
+ b.choose('edge-0');b.choose('ok');
+ assert.equal(b.run('C().edgeFlips[0].join()'),'shell/left,4');
+ assert.equal(b.run('C().panelOptions'),undefined);
+ assert.ok(b.run('toggleModelEdge({fi,i:ci,panelId:pickedPanelId},4)'));
+ assert.equal(b.run('C().edgeFlips'),undefined);
+ assert.ok(b.run('parts().filter(r=>r.sheet.role==="side").every(r=>r.sheet.edges[0])'));
+});
+test('UI-16 · rozkrój, montaż i plik projektu rozróżniają obrys oraz strony obróbki',()=>{
+ const b=kitchenKit('hood','wall');
+ const get='parts().find(r=>r.sheet.role==="bottom").sheet';
+ const p=b.run(get);
+ assert.equal(b.run('PanelModel.fits('+get+',{face:"Z+",u:'+p.w/2+',v:'+ (p.d-10) +',diameter:6,depth:4})'),false);
+ assert.equal(b.run('PanelModel.fits('+get+',{face:"Z+",u:30,v:30,diameter:6,depth:4})'),true);
+ openSheet(b,'bottom');b.choose('bore',manualFields({face:'Z+',u:30,v:30,diameter:6,depth:4}));b.choose('ok');
+ b.click({view:'assembly'});
+ assert.match(b.node('#doc').innerHTML,/Rysunek obróbki/);
+ assert.match(b.node('#doc').innerHTML,/Otwór Ø 6/);
+ assert.match(b.run('partsCSV()'),/Obrys XY/);
+ assert.equal(boot(b.storage).run(get+'.holes[0].face'),'Z+');
 });

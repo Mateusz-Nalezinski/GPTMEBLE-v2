@@ -12,29 +12,16 @@ const BoardUI=(()=>{
  const epsilon=.000001,round=n=>Math.round(n*1e6)/1e6,end=(p,k)=>p[k]+p[size[k]];
  const inside=(c,p)=>axes.every(k=>p[k]>=0&&p[size[k]]>0&&end(p,k)<=c[size[k]]+epsilon);
  const overlap=(a,b,keys=axes)=>keys.every(k=>end(a,k)>b[k]+epsilon&&end(b,k)>a[k]+epsilon);
- const cutKeys=p=>({x:['z','y'],y:['x','z'],z:['x','y']})[p.axis];
- const cut=p=>cutKeys(p).map(k=>p[size[k]]);
- // The panel is laid flat. Sides follow the side projection, shelves the top
- // projection and faces the front projection. A1,A2 run along A, B1,B2 along B.
- const edgeFaces={x:[4,5,2,3],y:[2,3,1,0],z:[4,5,1,0]};
- const faceNames=['Prawa','Lewa','Góra','Dół','Przód','Tył'];
- function finish(p){
-   const lengths=cut(p),side=p.axis==='x';
-   const positions=side?['left','right','top','bottom']:['top','bottom','left','right'];
-   const edges=edgeFaces[p.axis].map((face,i)=>({
-     face,name:faceNames[face],pos:positions[i],on:p.edges[i],length:lengths[i<2?0:1]
-   }));
-   return {edges,vertical:side===(p.grain==='A'),width:lengths[side?1:0],height:lengths[side?0:1]};
- }
+ const {cutKeys,cut,edgeFaces,finish}=PanelModel;
  const partSize=p=>[p.w,p.h,p.d].map(docMM).join(' × ')+' mm';
- const allowed=new Set(['id','name','axis','x','y','z','w','d','h','material','grain','edges']);
+ const allowed=new Set(['id','name','axis','x','y','z','w','d','h','material','grain','edges','holes','milling','role']);
  function valid(c,settings=project){
    if(!Object.hasOwn(c,'panels'))return !Object.hasOwn(c,'fittings');
    if(!has(c)||c.panels.length>250||c.cabinetConfig||c.reference||c.tree?.kind!=='empty'||c.tree.axis||c.tree.front||c.tree.frontConfig||c.tree.drawerConfig||c.tree.shelfConfig||c.filler||
       typeof c.material!=='string'||!Object.hasOwn(palette,c.material))return false;
    const ids=new Set([c.tree.id]);
    for(const p of c.panels){
-     if(!p||Object.keys(p).some(k=>!allowed.has(k))||typeof p.id!=='string'||!p.id||p.id.startsWith('field:')||p.id.length>80||ids.has(p.id)||
+     if(!p||!PanelModel.validRole(p.role)||!PanelModel.validOperations(p)||Object.keys(p).some(k=>!allowed.has(k))||typeof p.id!=='string'||!p.id||p.id.startsWith('field:')||p.id.length>80||ids.has(p.id)||
        typeof p.name!=='string'||!p.name.trim()||p.name.length>80||!axes.includes(p.axis)||
        !['A','B'].includes(p.grain)||typeof p.material!=='string'||!Object.hasOwn(palette,p.material)||
        !Array.isArray(p.edges)||p.edges.length!==4||!p.edges.every(v=>typeof v==='boolean')||
@@ -50,13 +37,6 @@ const BoardUI=(()=>{
      }),
      openings:BoardOpenings.detect(c),interior:[],connections:[],mounts:[],supportSites:[],warnings:[],productionReady:false,
      collisionReport:{blocked:[],supportConflicts:[],clashes:[],unresolved:[]}};
- }
- function rows(c){
-   return c.panels.map((p,i)=>{
-     const [w,h]=cut(p);
-     return {name:cabCode(c)+' · '+(i+1)+'. '+p.name,w,h,n:1,material:p.material+' · '+p[size[p.axis]]+' mm',
-       grain:p.material==='Dąb naturalny'?p.grain:'—',band:round(finish(p).edges.reduce((n,e)=>n+(e.on?e.length:0),0))};
-   });
  }
  function assembly(c){
    return '<section><h2>'+esc(cabCode(c))+' · Mebel własny</h2><p>Położenie płyt w mm względem obrysu. Połączenia i okucia wymagają osobnego doboru.</p>'+
@@ -106,7 +86,7 @@ const BoardUI=(()=>{
    return free.sort((a,b)=>b.w*b.h*b.d-a.w*a.h*a.d);
  }
  function make(name,axis,b,material){
-   return {...b,id:uid(),name,axis,material,grain:'A',edges:[true,true,true,true]};
+   return {...b,id:uid(),name,axis,role:PanelModel.manualRole(name),material,grain:'A',edges:[true,true,true,true]};
  }
  function propose(c,kind,board=project.board){
    const axis=['left','right','divider'].includes(kind)?'x':['face','back'].includes(kind)?'y':'z';
@@ -293,23 +273,23 @@ const BoardUI=(()=>{
     (shape?'<path fill="#9adacb" stroke="#126c61" stroke-width="2" d="'+shape+'"/>':
       '<path class="oak" d="M5 31 16 24H43L32 31v4H5Z"/><path d="M5 31h27l11-7v4l-11 7M22 8v12m-6-6h12" stroke-width="2"/>')+'</svg>';
  }
- function finishPanel(p){
-   const {edges,vertical,width,height}=finish(p),total=p.edges.filter(Boolean).length;
+ function finishPanel(p,attr='data-tool="board-'){
+   const {edges,width,height,vertical:normal}=finish(p),total=p.edges.filter(Boolean).length,vertical=p.vertical??normal;
    const direction=vertical?'pionowo':'poziomo';
    const label='Obróć słoje o 90° · teraz '+direction;
    const buttons=edges.map(({pos,name,on,length},i)=>{
      const caption=name+' · '+docMM(length)+' mm';
      const title=caption+' · '+(on?'Usuń obrzeże':'Oklej');
-     return '<button type="button" class="cut-edge '+pos+'" data-tool="board-edge-'+i+'" aria-pressed="'+on+'" aria-label="'+caption+'" title="'+title+'">'+
+     return '<button type="button" class="cut-edge '+pos+'" '+attr+'edge-'+i+'" aria-pressed="'+on+'" aria-label="'+caption+'" title="'+title+'">'+
        '<span><b aria-hidden="true">'+(on?'✓':'+')+'</b>'+name+'</span></button>';
    }).join('');
    return '<div class="cut-finish" role="group" aria-label="Rzut formatki z góry">'+
-     '<div class="cut-face" style="--ratio:'+width/height+';--finish:'+palette[p.material]+'">'+buttons+
-       '<button type="button" class="cut-grain'+(vertical?' vertical':'')+(p.material==='Dąb naturalny'?' oak':'')+'" data-tool="board-grain" title="'+label+'" aria-label="'+label+'">'+
+     '<div class="cut-face" style="--ratio:'+width/height+';--finish:'+(Object.hasOwn(palette,p.material)?palette[p.material]:p.color||'#dce4df')+'">'+buttons+
+       '<button type="button" class="cut-grain'+(vertical?' vertical':'')+(p.material==='Dąb naturalny'?' oak':'')+'" '+attr+'grain" title="'+label+'" aria-label="'+label+'">'+
          '<span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h26M10 9l-7 7 7 7M22 9l7 7-7 7"/></svg>Słoje</span>'+
        '</button>'+
      '</div>'+
-     '<div class="cut-summary"><span>Oklejone '+total+'/4</span><button type="button" data-tool="board-band-all">'+
+     '<div class="cut-summary"><span>Oklejone '+total+'/4</span><button type="button" '+attr+'band-all">'+
        (total===4?'Odznacz wszystkie':'Oklej wszystkie')+'</button></div>'+
      '</div>';
  }
@@ -581,7 +561,7 @@ const BoardUI=(()=>{
    e.preventDefault();const p=current(),[axis,dir]=delta;
    change(axis,round(p[axis]+dir*(e.shiftKey?10:1)));
  }
- return {active,has,current,valid,geometry,finish,toggleFace,toggleAt,edgeClick,rows,assembly,select,setup,example,view:changeProjection,art,renderPanel,tool,change,
+ return {active,has,current,valid,geometry,finish,finishPanel,toggleFace,toggleAt,edgeClick,assembly,select,setup,example,view:changeProjection,art,renderPanel,tool,change,
    frame,dimensionsOnScreen,applySize,drawBoards,hitAt,start,start2D,movement,move2D,keydown,exact};
 })();
 

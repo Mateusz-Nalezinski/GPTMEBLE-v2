@@ -25,27 +25,17 @@ function resolveViewport(motion){
       const c=a.c,part={fi:index,slot:c.id,i:a.i,extra:!!a.extra,arm:a.arm||0};
       const pose=itemPose(a);
       const bounds=room?roomBox(f,a,full):[a.x,a.y,a.x+c.w,a.y+c.d];
-      if(a.extra)return {a,c,part,pose,bounds,panel:extraPanel(c)};
+      if(a.extra)return {a,c,part,pose,bounds,...PanelModel.extra(f,a,full)};
       const geometry=geometryByCabinet?.get(c)||CabinetUI.resolveConstruction(c,project.board);
       geometryByCabinet?.set(c,geometry);
-      const source={geometry,f,full},corner=CornerUI.has(c)?cornerModel(c):null;
-      const faces=showFronts&&!corner?frontGroups(c,source):[];
-      const kit=kitFaces(c);
-      const drawers=new Map(),nodes=new Map();
-      visitEquipment(c,n=>{
-        nodes.set(n.id,n);
-        if(n.axis||n.kind!=='drawers')return;
-        const cell=drawerContext(c,n.id,source),cfg=DrawerUI.config(n);
-        if(cell)drawers.set(n.id,{cell,cfg,rows:DrawerUI.layout(cfg,cell).rows});
-      });
-      const skipPlinth=!single&&layout.plinths.some(p=>(p.arm||0)===(a.arm||0)&&a.x>=p.x&&a.x+c.w<=p.x+p.w);
-      const boards=corner?[]:displayBoards(c,geometry,skipPlinth);
-      return {a,c,part,pose,bounds,geometry,boards,faces,kit,drawers,nodes,corner};
+      const model=PanelModel.item(f,full,a,geometry,!single&&PanelModel.skipToe(a,layout));
+      return {a,c,part,pose,bounds,...model,faces:showFronts?model.faces:[]};
     });
-    const shared=single?[]:[...layout.worktops,...layout.plinths].filter(visible).map(p=>({
-      p,pose:itemPose(p),top:layout.worktops.includes(p),
-      bounds:room?roomBox(f,{...p,c:p},full):[p.x,p.y,p.x+p.w,p.y+p.d]
-    }));
+    const shared=single?[]:[...layout.worktops,...layout.plinths].filter(visible).map(p=>{
+      const top=layout.worktops.includes(p),sheet=PanelModel.shared(f,p,top,full);
+      return {p,pose:itemPose(p),top,sheet,
+        bounds:room?roomBox(f,{...p,c:p},full):[p.x,p.y,p.x+p.w,p.y+p.d]};
+    });
     groups.push({f,index,layout,items,shared,x:room?origin[0]+f.x:0,y:room?origin[1]+f.y:0,angle:room?f.rotation:0});
   }
   const axis=room?(locked?side:lastSide)||'plan':single?
@@ -57,17 +47,6 @@ function itemPose(a){
   return {x:a.worldX??a.x,y:a.worldY??a.y,z:a.z,angle:a.angle||0};
 }
 
-// Both renderers use these same boards, including unconfigured V2 cabinets.
-function displayBoards(c,g,skipPlinth){
- if(BoardUI.has(c))return g.shell;
- if(g.shell.length)return [...g.shell,...g.interior].filter(p=>!skipPlinth||p.name!=='Cokół');
- const t=cabBoard(c),board=(name,x,y,z,w,d,h)=>({kind:'panel',name,x,y,z,w,d,h});
- return [
-   board('Bok lewy',0,0,0,t,c.d,c.h),board('Bok prawy',c.w-t,0,0,t,c.d,c.h),
-   board('Dno',t,0,0,c.w-2*t,c.d,t),board('Góra',t,0,c.h-t,c.w-2*t,c.d,t),
-   board('Plecy',t,c.d-t,t,c.w-2*t,t,c.h-2*t),...g.interior
- ];
-}
 function worktopFixtures(p){
  const parts=[];
  const add=(pos,size,color,round=false)=>parts.push({pos,size,color,round});
@@ -290,7 +269,7 @@ const Studio3D=(()=>{
       parent.add(mesh);mesh.userData.part=data;meshes.push(mesh);return mesh;
     }
     // Schematic tray within the actual opening. No cuts or runner SKUs are inferred.
-    function drawer(parent,c,n,op,d,cell,frontGrain,col,context,fit){
+    function drawer(parent,c,n,op,d,cell,context,fit){
       const shape=drawerPreview(c,op,d,context,fit);
       const group=new T.Group();parent.add(group);
       const data={...cell,motion:'drawer',index:d.index};
@@ -298,8 +277,7 @@ const Studio3D=(()=>{
       if(!locked&&level==='cabinet')for(const edge of [d.x,d.x+d.w])for(const offset of [d.y,d.y+d.h])
         extensions.push(vec(edge,y-context.board-travel,c.h-offset));
       const box=(pos,size,color,grain)=>place(group,pos,size,color,data,grain);
-      const facade=box([d.x,y-context.board,c.h-d.y-d.h],[d.w,context.board,d.h],col,frontGrain);
-      if(facade)facade.userData.part={...data,component:'facade'};
+      placePanel(group,d.sheet,{...data,component:'facade'});
       if(w>32&&h>12&&depth>32){
         const side=wood?14:10,wall=wood?'#d9c2a2':'#abb7bb';
         box([x+side,y,z],[w-2*side,depth,8],'#ede9df');
@@ -314,7 +292,7 @@ const Studio3D=(()=>{
     const rawEdge=new T.MeshBasicMaterial({color:0xe32a35});
     function markEdges(mesh,p,c){
       if(locked||!showRaw||!mesh)return;
-      const raw=CabinetUI.visibleRaw(p,c);
+      const raw=p.markRaw===false?[]:c?CabinetUI.visibleRaw(p,c):p.raw;
       if(!raw.length)return;
       const base=mesh.material;
       mesh.material=Array.from({length:6},(_,i)=>raw.includes(i)?rawEdge:base);
@@ -340,7 +318,7 @@ const Studio3D=(()=>{
         tri(cap[0],cap[i],cap[i+1]);tri(floor[0],floor[i+1],floor[i]);
       }
       for(let i=0;i<points.length;i++){
-        const j=(i+1)%points.length,red=p.raw.includes(i);
+        const j=(i+1)%points.length,red=p.markRaw!==false&&p.raw.includes(i);
         tri(floor[i],floor[j],cap[j],red);tri(floor[i],cap[j],cap[i],red);
       }
       shape.setAttribute('position',new Attr(new Float32Array(xyz),3));
@@ -351,23 +329,33 @@ const Studio3D=(()=>{
       mesh.add(new T.LineSegments(wire,lines));parent.add(mesh);
       mesh.userData.part=data;meshes.push(mesh);return mesh;
     }
+    function placePanel(parent,p,data,c=null,position=[p.x,p.y,p.z]){
+      const pick={...data,panelId:p.uid,edgeFaces:PanelModel.edgeFaces[p.axis]},wood=p.material==='Dąb naturalny'?Number(p.vertical):null;
+      if(p.points){
+        // Two triangles per segment follow the two caps.
+        pick.capTriangles=2*(p.points.length-2);
+        const shape=p.notch?{...p,triangles:[[0,1,4],[0,4,5],[1,2,3],[1,3,4],[0,5,6],[0,6,7]]}:p;
+        return contour(parent,shape,p.color,pick,wood);
+      }
+      const mesh=place(parent,position,[p.w,p.d,p.h],p.color,pick,wood);
+      markEdges(mesh,p,c);
+      return mesh;
+    }
     function corner(parent,c,data,m){
-      const col=palette[c.material]||'#cfb58f',oak=c.material==='Dąb naturalny';
       for(const p of m.pieces){
-        const metal=p.kind==='metal'||p.kind==='support';
-        const finish=metal?'#8a999b':col;
-        const wood=oak&&!metal?Number((p.kind==='wall')!==!!c.rotateBody):null;
-        if(p.points){contour(parent,p,finish,data,wood);continue}
+        if(!p.uid){
+          if(p.points)contour(parent,p,'#8a999b',data);
+          else place(parent,[p.x,p.y,p.z],[p.w,p.d,p.h],'#8a999b',data,null,rod);
+          continue;
+        }
         const pos=p.angle?[p.x-p.w/2,p.y-p.d/2,p.z]:[p.x,p.y,p.z];
-        const mesh=place(parent,pos,[p.w,p.d,p.h],finish,data,wood,metal?rod:cube);
+        const mesh=placePanel(parent,p,data,null,pos);
         if(p.angle)mesh.rotation.y=p.angle;
-        if(p.raw&&!locked&&showRaw)mesh.material=Array.from({length:6},(_,i)=>p.raw.includes(i)?rawEdge:mesh.material);
       }
       if(!showFronts)return;
       for(const f of m.faces){
         const pick={...data,type:'cell',id:c.tree.id,index:f.index,motion:'kit'};
-        const mesh=place(parent,[0,0,f.z],[f.w,f.d,f.h],palette[frontFinish(c)]||col,pick,
-          frontFinish(c)==='Dąb naturalny'?(c.grain==='horizontal'?0:1):null);
+        const mesh=placePanel(parent,f,pick,null,[0,0,f.z]);
         const set=u=>{
           const p=CornerUI.pose(m,f,u);
           mesh.rotation.y=p.angle;mesh.position.set(p.x,f.z+f.h/2,-p.y);
@@ -419,31 +407,15 @@ const Studio3D=(()=>{
       if(item.corner)return corner(parent,c,data,item.corner);
       if(hasBaskets(c))baskets(parent,c,data,cabBoard(c));
       const t=cabBoard(c);
-      const col=palette[c.material]||'#cfb58f',oak=c.material==='Dąb naturalny';
-      const faceColor=palette[frontFinish(c)]||col;
-      const frontGrain=frontFinish(c)==='Dąb naturalny'?(c.grain==='horizontal'?0:1):null;
       const part=(type,id)=>({...data,type,id});
       const box=(...args)=>place(parent,...args);
       for(const p of item.boards){
-        if(p.kind==='manual'){
-          const grain=p.material==='Dąb naturalny'?Number(p.vertical):null;
-          const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,{...part('panel',p.id),panelId:p.id},grain);
-          markEdges(mesh,p,c);
+        if(p.uid){
+          const pick=p.kind==='manual'?part('panel',p.id):p.nodeId?part('partition',p.nodeId):data;
+          placePanel(parent,p,pick,c);
           continue;
         }
-        const vertical=p.axis==='x'||p.name.startsWith('Bok');
-        const wood=oak&&p.kind==='panel'?(vertical!==!!c.rotateBody?1:0):null;
-        if(p.notch){
-          const {x,w,d,notch:n}=p,l=x+(w-n)/2,r=l+n;
-          const points=[[x,0],[x+w,0],[x+w,d],[r,d],[r,d-n],[l,d-n],[l,d],[x,d]];
-          const triangles=[[0,1,4],[0,4,5],[1,2,3],[1,3,4],[0,5,6],[0,6,7]];
-          contour(parent,{...p,points,triangles,raw:c.allEdges?[]:[2,6]},col,data,wood);
-          continue;
-        }
-        const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.kind==='panel'?col:p.color,
-          p.nodeId?part('partition',p.nodeId):data,wood,p.kind==='support'?rod:cube);
-        if(mesh&&p.kind==='panel'&&p.cut&&!p.notch)mesh.userData.part={...mesh.userData.part,panelId:p.id};
-        markEdges(mesh,p,c);
+        box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,data,null,p.kind==='support'?rod:cube);
         if(['Piekarnik','Mikrofala','Urządzenie'].includes(p.name)){
           const {z,h}=p,x=project.gap,w=c.w-2*x;
           box([x,-t,z+2],[w,t,h-4],'#242d31',data);
@@ -457,7 +429,7 @@ const Studio3D=(()=>{
         const cell=part('cell',n.id);
         if(n.kind==='drawers'){
           const stack=item.drawers.get(n.id);
-          if(stack)for(const d of stack.rows)drawer(parent,c,n,op,d,cell,frontGrain,faceColor,stack.cell,stack.cfg.fit);
+          if(stack)for(const d of stack.rows)drawer(parent,c,n,op,d,cell,stack.cell,stack.cfg.fit);
         }else if(n.kind==='rail'){
           const bar=box([op.x,c.d*.45,op.z+op.h*.8],[op.w,24,24],'#95a6aa',cell,null,rod);
           if(bar){bar.rotation.z=Math.PI/2;bar.scale.set(24,op.w,24)}
@@ -472,7 +444,7 @@ const Studio3D=(()=>{
       }
       item.kit.forEach((q,index)=>{
         const id=c.tree.id,pick={...part('cell',id),index,motion:q.action==='fixed'?null:'kit'};
-        const m=showFronts?box([q.x,q.y,q.z],[q.w,t,q.h],faceColor,pick,frontGrain):null;
+        const m=showFronts?placePanel(parent,q,pick):null;
         if(q.action==='pull'){
           const cage=new T.Group();parent.add(cage);
           const w=c.w-2*t-24,d=c.d-60,run=.83*d;
@@ -509,7 +481,7 @@ const Studio3D=(()=>{
         m.matrix.setPosition(pts[0].clone().lerp(pts[6],.5));m.matrixWorldNeedsUpdate=true;
       }
       for(const {n,cfg,l} of item.faces)for(const d of l.panels){
-        const m=box([d.x,cfg.fit==='inset'?0:-t,c.h-d.y-d.h],[d.w,t,d.h],faceColor,{...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'},frontGrain);
+        const m=placePanel(parent,d.sheet,{...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'});
         if(!m||locked||level!=='cabinet'||cfg.type==='slide')continue;
         for(const t of [.5,1])extensions.push(...movingFace(d,cfg,l,c,t).map(p=>vec(...p)));
         moving.push(()=>{
@@ -578,15 +550,13 @@ const Studio3D=(()=>{
           const {c,part,pose,panel:q}=item,group=groupAt(root,pose);
           if(part.extra){
             if(!['gap','filler'].includes(c.type))place(group,[0,0,0],[c.w,c.d,c.h],'#8d9c9b',part);
-            if(q&&(showFronts||c.type==='filler'))place(group,[q.x,-q.d,q.z],[q.w,q.d,q.h],'#cfb58f',part,1);
+            if(q&&(showFronts||c.type==='filler'))placePanel(group,q,part);
           }else cabinet(group,item);
         }
-        for(const {p,pose,top} of shared){
+        for(const {p,pose,top,sheet} of shared){
           const base=groupAt(root,pose);
-          if(p.contour){
-            contour(base,p.contour,'#b4a78e',{fi:index},0);continue;
-          }
-          place(base,[0,0,0],[p.w,p.d,p.h],'#b4a78e',{fi:index},top?0:null);
+          placePanel(base,sheet,{fi:index,run:sheet.role});
+          if(p.contour)continue;
           if(top)for(const {pos,size,color,round} of worktopFixtures(p))
             place(base,pos,size,color,{fi:index},null,round?rod:cube);
         }
@@ -645,6 +615,7 @@ const Studio3D=(()=>{
       ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
       const hit=ray.intersectObjects(meshes,false)[0],part=hit?.object.userData.part;
       if(part?.fi==null)return;
+      pickedPanelId=part.panelId||null;
       if(level==='room'){
         const {point}=hit,f=project.furniture[part.fi];
         const item=roomItemAt(f,part.slot,point.x,-point.z*model.scale.z,point.y);
@@ -699,14 +670,14 @@ const Studio3D=(()=>{
       if(panelDrag?.id===e.pointerId){e.stopImmediatePropagation();finishPanel(type!=='pointerup');return}
       if(sliding?.pointer===e.pointerId){e.stopImmediatePropagation();finishSlide(type!=='pointerup')}
     },true);
-    doublePick(el,e=>{
-      if(locked||drag||sliding)return;
-      projectPointer(e);
-      const h=ray.intersectObjects(meshes,false)[0],part=h?.object.userData.part;
-      if(!part?.panelId)return;
+    function edgeAt(h,part){
+      if(part.capTriangles!=null){
+        const side=h.faceIndex-part.capTriangles;
+        return side>=0?Math.floor(side/2):null;
+      }
       // BoxGeometry uses two triangles per face, even with one material.
       const face=Math.floor(h.faceIndex/2);
-      if(toggleModelEdge(part,face))return;
+      if(part.edgeFaces.includes(face))return face;
       // Also accept the outline seen on the wide face of a board.
       const local=h.object.worldToLocal(h.point.clone()),start=h.point.clone().project(camera);
       const candidates=[0,1,2,3,4,5].filter(i=>Math.floor(i/2)!==Math.floor(face/2));
@@ -715,7 +686,15 @@ const Studio3D=(()=>{
         const v=h.object.localToWorld(q).project(camera);
         return {i,dist:Math.hypot((v.x-start.x)*W/2,(v.y-start.y)*H/2)};
       }).sort((a,b)=>a.dist-b.dist)[0];
-      if(nearest.dist<=7)toggleModelEdge(part,nearest.i);
+      return nearest.dist<=7?nearest.i:null;
+    }
+    doublePick(el,e=>{
+      if(locked||drag||sliding)return;
+      projectPointer(e);
+      const h=ray.intersectObjects(meshes,false)[0],part=h?.object.userData.part;
+      if(!part?.panelId)return;
+      const face=edgeAt(h,part);
+      if(face!=null)toggleModelEdge(part,face);
     });
     let press=null;
     el.addEventListener('pointerdown',e=>{press=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null});
@@ -727,7 +706,8 @@ const Studio3D=(()=>{
       press=null;if(moved>5)return;
       const r=el.getBoundingClientRect();
       ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
-      const hit=ray.intersectObjects(meshes,false)[0]?.object.userData.part;
+      const intersection=ray.intersectObjects(meshes,false)[0],hit=intersection?.object.userData.part;
+      pickedPanelId=hit?.panelId||null;
       if(!hit)return;
       if(level==='room'){
         if(hit.fi==null)return;
@@ -735,14 +715,16 @@ const Studio3D=(()=>{
         kitchenArm=hit.arm||0;selected=null;selectionType='cell';
       }
       else if(level==='furniture'){
-        if(hit.i==null)return;
+        if(hit.i==null)return render();
         extraSelected=hit.extra?hit.i:null;if(!hit.extra)ci=hit.i;kitchenArm=hit.arm||0;
         selected=null;selectionType='cell';
       }else{
-        if(!hit.id)return;
+        if(!hit.id)return render();
         if(mode==='copyEquipment'){if(hit.type==='cell')copyEquipmentTo(hit.id);return}
         selected=hit.id;selectionType=hit.type;
-        if(hit.motion)return PreviewMotion.toggle(hit.motion,hit.id,hit.index);
+        // A first click on an edge must not move the door away from a second click.
+        if(hit.motion&&(!hit.panelId||edgeAt(intersection,hit)==null))
+          return PreviewMotion.toggle(hit.motion,hit.id,hit.index);
       }
       render();
     });
