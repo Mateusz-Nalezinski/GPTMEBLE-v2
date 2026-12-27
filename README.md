@@ -12,11 +12,22 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 - Wybierz **Pomieszczenie** i kliknij nazwę ściany. Dwuklik szafki otwiera jej wnętrze. W 2D kółko myszy lub dwa palce zmieniają skalę. Przeciągnij tło po powiększeniu. Naciśnij wartość procentową, aby przywrócić cały widok.
 - W **Zestawieniach** znajdziesz formatki, okucia, instrukcję montażu i wycenę.
 - Wybierz Nowy projekt → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
-- Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front.
+- W **Korpus → 2D** przeciągnij bok, górę albo dół. Kliknij wymiar, aby wpisać dokładną wartość w mm, np. 600,5. Enter zatwierdza, Esc anuluje. Na ścianie lub w widoku mebla chwyć zielony uchwyt zaznaczonej szafki.
+- Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front. **Front** i **Edytuj front** otwierają ten sam panel. Ustaw rodzaj frontu i sposób otwierania, sprawdź podgląd i zatwierdź.
 - W kreatorze szuflad ilość i typ frontu dotyczą zestawu; kliknij konkretną szufladę na rysunku, aby edytować jej ustawienia. Przeciągaj krawędź albo kliknij wymiar. GTV/Blum i warianty na dole są demonstracyjnym doborem rodziny. Dla GTV skrzynka płytowa na prowadnicach kulkowych ma niezależną wysokość boku; Metalbox pokazuje cztery wysokości metalowych boków i opcjonalny domyk. Dla Blum TANDEM wybiera się pełny/częściowy wysuw i grubość boku (sprzęgło lub bolce w zaawansowanych), MOVENTO — klasę obciążenia i cieńszy bok 16 mm, a METABOX — wysokość, reling/BOXSIDE i opcjonalny BLUMOTION. Zatwierdzenie zapisuje cały zestaw; dwuklik szuflad w korpusie otwiera ponowną edycję.
 - Kliknij półkę, szuflady lub front, aby zobaczyć pasujące kafelki. Przeciągnij krawędź podziału albo wpisz jej położenie. Przycisk Pokaż wnętrze / Pokaż fronty przełącza widok.
 - Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
 - W 3D przeciągnij tło, aby obrócić model. Przycisk 2D przywraca rzut bez perspektywy. Kółko przybliża, prawy przycisk przesuwa. Na telefonie użyj dwóch palców do przybliżania i przesuwania. Kliknij półkę lub front, żeby wyświetlić kafelki. Przy braku WebGL 2 pozostaje prosty podgląd. Zapis i odczyt używają lokalnego JSON. Autozapis przechowuje ostatni projekt w tej samej przeglądarce; nowy projekt lub import zastępuje kopię. Zachowuj osobne pliki JSON na dłużej.
+
+## Mebel własny
+
+1. W menu projektu wybierz **Nowy projekt → Mebel własny**. W istniejącym pomieszczeniu użyj bezpośrednio kafelka **Mebel własny**. Podaj szerokość, wysokość i głębokość obrysu w mm.
+2. Spróbuj kolejno dodać lewy i prawy bok, dno, górę, półkę i plecy. Przy obrysie 600 × 720 × 510 mm oraz bokach 18 mm półka ma szerokość 564 mm. Po dodaniu pleców 3 mm i potwierdzeniu skrócenia płyt ma głębokość 507 mm. **Inna płyta** pozwala wpisać własne wymiary, ułożenie i odległości.
+3. Wybierz płytę na rysunku lub na liście pod kafelkami. Przeciągnij ją w widoku z przodu, z boku albo z góry. Zielone uchwyty zmieniają rozmiar. Kliknięcie liczby otwiera pole wymiaru. Aby zmienić cały mebel, wybierz **Obrys mebla**.
+4. W 3D z WebGL przeciągaj płytę, a tło chwytaj do obrotu. W 2D strzałki przesuwają zaznaczoną płytę o 1 mm, z Shift o 10 mm. Alt podczas przeciągania wyłącza przyciąganie. **Powiel** i **Usuń** mają skróty Ctrl+D i Delete.
+5. W **Edytuj** ustaw materiał, słoje i krawędzie do oklejenia. Sprawdź **Zestawienia → Formatki**. Łączniki i okucia dla własnych płyt dobierasz samodzielnie.
+
+Gotowy projekt do ćwiczeń znajdziesz w **Nowy projekt → Przykłady i wzorce → Regał z płyt**. Przed jego otwarciem zapisz własną pracę do pliku.
 
 ## Testy
 

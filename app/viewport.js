@@ -7,7 +7,7 @@ function resolveViewport(motion){
   const geometryByCabinet=reuse?(motion.geometryByCabinet??=new WeakMap()):null;
   const room=level==='room',single=level==='cabinet',locked=view==='plan';
   const side=room&&locked?roomSide:null;
-  const plan=locked&&(room&&!side||single&&CornerUI.has(C()));
+  const plan=locked&&(room&&!side||single&&(CornerUI.has(C())||BoardUI.active()&&BoardUI.view()==='top'));
   const groups=[];
   for(const f of room?project.furniture:[F()]){
     if(!f)continue;
@@ -56,6 +56,7 @@ function itemPose(a){
 
 // Both renderers use these same boards, including unconfigured V2 cabinets.
 function displayBoards(c,g,skipPlinth){
+ if(BoardUI.has(c))return g.shell;
  if(g.shell.length)return [...g.shell,...g.interior].filter(p=>!skipPlinth||p.name!=='Cokół');
  const t=cabBoard(c),board=(name,x,y,z,w,d,h)=>({kind:'panel',name,x,y,z,w,d,h});
  return [
@@ -387,6 +388,14 @@ const Studio3D=(()=>{
     }
     function cabinet(parent,item){
       const {c,part:data,geometry:g}=item;
+      if(BoardUI.has(c)){
+        for(const p of item.boards){
+          const pick={...data,type:'panel',id:p.id};
+          const grain=p.material==='Dąb naturalny'?Number((p.axis==='x')===(p.grain==='A')):null;
+          place(parent,[p.x,p.y,p.z],[p.w,p.d,p.h],p.color,pick,grain);
+        }
+        return;
+      }
       if(item.corner)return corner(parent,c,data,item.corner);
       if(hasBaskets(c))baskets(parent,c,data,cabBoard(c));
       const t=cabBoard(c);
@@ -552,12 +561,14 @@ const Studio3D=(()=>{
       }
       if(locked){shade.visible=false;paint();return}
       bounds=new T.Box3().setFromObject(model);
+      if(BoardUI.active())bounds.set(vec(0,C().d,0),vec(C().w,0,C().h));
       if(bounds.isEmpty())bounds.set(vec(-300,300,0),vec(300,-300,720));
       const center=bounds.getCenter(new T.Vector3()),dimensions=bounds.getSize(new T.Vector3());
       shade.visible=level!=='room'&&meshes.length>0;
       shade.position.set(center.x,bounds.min.y-2,center.z);
       shade.scale.set(dimensions.x*1.65,dimensions.z*1.85,1);
-      const id=[level,level==='room'?'':F()?.id,level==='cabinet'?C()?.id:'',W,H].join('/');
+      const id=[level,level==='room'?'':F()?.id,level==='cabinet'?C()?.id:'',W,H,
+        BoardUI.active()?[C().w,C().d,C().h].join('/'):''].join('/');
       if(scope!==id){scope=id;position('iso')}
       animate();percent();
     }
@@ -568,8 +579,33 @@ const Studio3D=(()=>{
       const d=sliding;if(!d)return;
       sliding=null;orbit.enabled=true;press=null;endSingle(d,cancel);
     }
+    // Drag a manual panel on the principal plane most directly facing the camera.
+    // The camera is left to OrbitControls on empty space.
+    let panelDrag=null;
+    function projectPointer(e){
+      const r=el.getBoundingClientRect();
+      ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
+    }
+    function finishPanel(cancel){
+      panelDrag=null;orbit.enabled=true;press=null;
+      if(drag?.type!=='panel')return;
+      if(cancel)restore(drag.before);else stopDrag();
+    }
     el.addEventListener('pointerdown',e=>{
       if(locked)return;
+      if(panelDrag){finishPanel(true);return}
+      if(BoardUI.active()&&e.isPrimary&&e.button===0){
+        projectPointer(e);
+        const hit=ray.intersectObjects(meshes,false)[0],p=hit?.object.userData.part;
+        if(p?.type==='panel'){
+          const direction=ray.ray.direction;
+          const normal=['x','y','z'].sort((a,b)=>Math.abs(direction[b])-Math.abs(direction[a]))[0];
+          BoardUI.start(p.id);
+          panelDrag={id:e.pointerId,normal,point:hit.point.clone(),x:e.clientX,y:e.clientY};
+          orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
+          render();orbit.enabled=false;return;
+        }
+      }
       if(sliding){finishSlide(true);return}
       if(!e.isPrimary||e.button!==0||level==='cabinet')return;
       const r=el.getBoundingClientRect();
@@ -593,6 +629,18 @@ const Studio3D=(()=>{
       orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
     },true);
     el.addEventListener('pointermove',e=>{
+      if(panelDrag&&panelDrag.id===e.pointerId){
+        if(drag?.type!=='panel'){finishPanel(true);return}
+        const {point,normal,x,y}=panelDrag;
+        if(!drag.moved&&Math.hypot(e.clientX-x,e.clientY-y)<4)return;
+        projectPointer(e);
+        const {origin,direction}=ray.ray;
+        if(Math.abs(direction[normal])<.00001)return;
+        const diff=origin.clone().addScaledVector(direction,(point[normal]-origin[normal])/direction[normal]).sub(point);
+        diff[normal]=0;
+        BoardUI.movement(drag,{x:diff.x,y:-diff.z,z:diff.y},e.altKey?0:5);
+        refresh();orbit.enabled=false;return;
+      }
       const d=sliding;if(!d||d.pointer!==e.pointerId)return;
       const x=e.clientX-d.x,y=e.clientY-d.y;
       if(!d.moved&&Math.hypot(x,y)<5)return;
@@ -602,6 +650,7 @@ const Studio3D=(()=>{
       refresh();
     },true);
     for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
+      if(panelDrag?.id===e.pointerId){e.stopImmediatePropagation();finishPanel(type!=='pointerup');return}
       if(sliding?.pointer===e.pointerId){e.stopImmediatePropagation();finishSlide(type!=='pointerup')}
     },true);
     let press=null;

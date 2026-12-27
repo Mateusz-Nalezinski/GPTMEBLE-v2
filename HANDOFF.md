@@ -1,9 +1,8 @@
 # Przekazanie pracy · 27.12.2026
 
-UI-09 i UI-10 wykonał ChatGPT na `develop`. Rezerwacja plików zwolniona. Podstawa `4b3d1f1` zawiera wcześniejsze poprawki z `main`. W [PR #4](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/pull/4) kod `8319790` wraz z poprawką `cb763a92eea738fb8d98fddde8d614609a2d46b3` zmienia app/app.js, app/viewport.js, app/index.html, app/style.css, app/three.min.js, tests/prototype.test.cjs i tests/kitchen-browser.test.cjs.
+**UI-12** · ChatGPT · `develop` · kod [439a281](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/439a281cad9e165db68cb9d87e71e7846419e029) na podstawie `84bf18d`. [PR #5](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/pull/5) zawiera także UI-11 w `9d6c63a`. Właściciel zlecił publikację całości. Rezerwacja zwolniona.
 
-Lokalne `node scripts/check.cjs` z Node 24 i Chromium 143 przez `CHROME_BIN` zakończyło się wynikiem 157/157. Dodatkowo sprawdzono w Chromium menu, zmianę ściany, widoki, zapis i odczyt JSON oraz cofanie na ekranach o szerokości 320–1366 px, z WebGL 2 i bez niego. Symulacja dotyku nie zastępuje testu na fizycznym telefonie.
+- `app/boards.js` zawiera edycję płyt i przykład regału. `app/app.js`, `app/cabinets.js`, `app/dimensions.js`, `app/viewport.js`, `app/index.html` i `app/style.css` łączą ją z modelem, wyborem i dokumentami. Opis zapisu znajduje się w PRODUCT.md, obsługa w README.md.
+- Zaktualizowano `tests/prototype.test.cjs` i `tests/kitchen-browser.test.cjs`. Lokalnie `node scripts/check.cjs` z Chromium 143 przez CHROME_BIN dał 174/174 bez pominięć. Sprawdzono projekcje wszystkich płyt w trzech rzutach, ruch 3D i cofanie. Osobno sprawdzono mysz, emulację dotyku, przeciąganie zasłoniętej półki, JSON i odświeżenie w 1280 × 800 i 390 × 844 z WebGL oraz 360 × 700 bez WebGL.
 
-Do odbioru otwórz **Nowy projekt → Przykłady i wzorce → Kuchnia L → Pomieszczenie**. Przesuń szafkę, wybierz ścianę i przełącz 2D → 3D → 2D. Sprawdź stronę ściany, położenie, płynność i możliwość edycji wnętrza. Wynik odbioru zapisz wyłącznie w [TASKS.md](TASKS.md). Wersję do testów pobierz z udanego przebiegu Actions dla PR. Scalenie do `main` wymaga zgody właściciela.
-
-Kolejna sesja zastępuje ten wpis, podając ID, wykonawcę, podstawę, gałąź, rezerwację, pliki, SHA kodu, weryfikację, ograniczenia i następny krok. Historia jest w Git.
+Do odbioru otwórz **Nowy projekt → Przykłady i wzorce → Regał z płyt**. Przesuń półkę, zmień jej głębokość w rzucie z boku, porównaj z formatką i wczytaj zapisany JSON. Zmiany UI-11 sprawdź w zwykłej szafce z frontem. Wyniki i ograniczenia zapisuj w [TASKS.md](TASKS.md).

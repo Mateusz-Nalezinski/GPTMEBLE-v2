@@ -327,7 +327,46 @@ const FrontUI=(()=>{
   function mount(root,initial,scopes,{apply,cancel,remove}){
     let scope=0,draft=normalize(initial),active=-1,advanced=false,drag=null,notice='';
     const $=s=>root.querySelector(s), c=()=>scopes[scope].cell, L=()=>layout(draft,c()), current=()=>draft.rows[active<0?0:active], selectedRows=()=>active<0?draft.rows:[current()];
-    root.innerHTML='<div class="drawer-layout"><section class="drawer-controls"><label class="field">Zakres frontów<select id="frontArea"></select></label><div id="instantDoors" class="instant-doors"></div><details id="frontCustom" class="front-special"><summary>Dostosuj front</summary><div class="drawer-label">Rodzaj otwierania</div><div id="frontTypes" class="drawer-cards drawer-three"></div><details class="front-special"><summary>Nietypowe fronty narożne i przy blendzie</summary><div id="frontSpecial" class="drawer-cards drawer-three"></div><div class="drawer-note">Podgląd informacyjny. Wymaga osobnej geometrii korpusu; nie jest dostępny do dodania w prostym korpusie.</div></details><div id="frontCountWrap"><div class="drawer-label">Liczba drzwiczek</div><div class="drawer-count"><button data-front-count="-1">−</button><input id="frontCount" type="number" min="1" max="4" aria-label="Liczba drzwiczek"><button data-front-count="1">+</button></div></div><div class="drawer-label">Rodzaj frontu</div><div id="frontFits" class="drawer-cards drawer-three"></div><div class="drawer-scope"><strong id="frontScope"></strong><button data-front-all>Wszystkie</button></div><div class="drawer-label">Sposób otwierania</div><div id="frontMethods" class="drawer-cards drawer-three"></div><label id="frontGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="frontGrip" type="number" min="15" max="60"></label><div id="frontSideWrap"><div class="drawer-label">Zawiasy po stronie</div><div id="frontSides" class="drawer-brand"></div></div><section class="drawer-tech"><button data-front-advanced class="drawer-advanced-btn">Okucia i masa ▾</button><div id="frontAdvanced" hidden><label class="field">Materiał frontu<select id="faceDensity"><option value="680">Płyta wiórowa</option><option value="760">MDF</option></select></label><label class="field">Masa bez uchwytu [kg] · puste = oblicz<input type="number" min="0" step="0.01" id="faceMass"></label><label class="field" id="handleWrap">Uchwyt [g]<input type="number" id="handleG" min="0" max="5000"></label><div id="frontBrands" class="drawer-brand"></div><label id="frontSystemWrap" class="field">System<select id="frontSystem"></select></label><div id="frontHingeWrap" hidden><div class="drawer-label">Komplet zawiasów</div><div id="frontHingeKits" class="drawer-variants"></div></div><div id="frontTechNote" class="drawer-note"></div><small>Przy froncie łamanym wpisz masę obu części razem. Sprawdź dobór przed zakupem.</small></div></section></details></section><section class="drawer-preview"><div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small>Kliknij front • przeciągnij krawędź • kliknij wymiar</small></div><button data-front-equal>Wyrównaj</button></div><div class="drawer-paper"><svg id="frontPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok drzwiczek"></svg></div><div id="frontWidthWrap" class="drawer-inline-dimension" hidden><label class="field">Szerokość zaznaczonego frontu [mm]<input id="frontWidth" type="number" min="45"></label><button data-front-width-ok>Zastosuj</button></div><div id="frontSummary" class="drawer-summary"></div><div id="frontWarning" class="drawer-warning" role="status"></div><div id="frontNotice" class="drawer-note" role="status"></div></section></div><div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span><div class="actions"><button id="frontRemove" data-front-remove>Usuń front</button><button data-front-cancel>Anuluj</button><button class="primary" data-front-apply>Zatwierdź</button></div></div>';
+    root.innerHTML=`<div class="drawer-layout front-layout">
+      <section class="drawer-controls">
+      <label class="field" id="frontAreaWrap">Zakres frontów<select id="frontArea"></select></label>
+      <div class="drawer-label">Rodzaj frontu</div>
+      <div id="frontTypes" class="drawer-cards"></div>
+      <div id="frontCountWrap">
+      <div class="drawer-label">Liczba drzwiczek</div><div class="drawer-count"><button data-front-count="-1" aria-label="Mniej drzwiczek">−</button><input id="frontCount" type="number" min="1" max="4" aria-label="Liczba drzwiczek"><button data-front-count="1" aria-label="Więcej drzwiczek">+</button></div></div>
+      <div class="drawer-label" id="frontFitLabel">Osadzenie frontu</div>
+      <div id="frontFits" class="drawer-cards drawer-three"></div>
+      <div class="drawer-scope" id="frontSelection"><strong id="frontScope"></strong><button data-front-all>Wszystkie</button></div>
+      <div class="drawer-label">Sposób otwierania</div>
+      <div id="frontMethods" class="drawer-cards drawer-three"></div>
+      <label id="frontGripWrap" class="field" hidden>Szczelina na dłoń [mm]<input id="frontGrip" type="number" min="15" max="60"></label>
+      <div id="frontSideWrap">
+      <div class="drawer-label">Zawiasy po stronie</div>
+      <div id="frontSides" class="drawer-brand"></div></div>
+      <section class="drawer-tech"><button data-front-advanced class="drawer-advanced-btn">Okucia i masa ▾</button>
+      <div id="frontAdvanced" hidden>
+      <label class="field">Materiał frontu<select id="faceDensity"><option value="680">Płyta wiórowa</option><option value="760">MDF</option></select></label>
+      <label class="field">Masa bez uchwytu [kg] · puste = oblicz<input type="number" min="0" step="0.01" id="faceMass"></label>
+      <label class="field" id="handleWrap">Uchwyt [g]<input type="number" id="handleG" min="0" max="5000"></label>
+      <div id="frontBrands" class="drawer-brand"></div>
+      <label id="frontSystemWrap" class="field">System<select id="frontSystem"></select></label>
+      <div id="frontHingeWrap" hidden>
+      <div class="drawer-label">Komplet zawiasów</div>
+      <div id="frontHingeKits" class="drawer-variants"></div></div>
+      <div id="frontTechNote" class="drawer-note"></div><small>Przy froncie łamanym wpisz masę obu części razem. Sprawdź dobór przed zakupem.</small></div></section>
+      <details class="front-special"><summary>Nietypowe fronty narożne i przy blendzie</summary>
+      <div id="frontSpecial" class="drawer-cards drawer-three"></div><div class="drawer-note">Podgląd informacyjny. Tych frontów nie można dodać do prostego korpusu.</div></details></section>
+      <section class="drawer-preview">
+      <div class="drawer-preview-head"><div><strong>Widok od przodu</strong><small><span id="frontHelp"></span></small></div><button data-front-equal>Wyrównaj</button></div>
+      <div class="drawer-paper"><svg id="frontPreview" viewBox="0 0 420 435" role="img" aria-label="Interaktywny widok drzwiczek"></svg></div>
+      <div id="frontWidthWrap" class="drawer-inline-dimension" hidden>
+      <label class="field">Szerokość zaznaczonego frontu [mm]<input id="frontWidth" type="number" min="45"></label><button data-front-width-ok>Zastosuj</button></div>
+      <div id="frontSummary" class="drawer-summary"></div>
+      <div id="frontWarning" class="drawer-warning" role="status"></div>
+      <div id="frontNotice" class="drawer-note" role="status"></div></section></div>
+      <div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span>
+      <div class="actions"><button id="frontRemove" data-front-remove>Usuń front</button><button data-front-cancel>Anuluj</button><button class="primary" data-front-apply>Zatwierdź</button></div></div>`;
+    $('#frontAreaWrap').hidden=scopes.length<2;
     $('#frontSpecial').innerHTML=[['corner','Łamane w bok','GTV 135° + 165° / Blum 79T8500 + 155°'],['angled','Front ukośny','GTV HCKT 45°'],['blind','Przy blendzie','GTV HCKT 90° / Blum 79B9550']].map(([k,label,models])=>'<div class="drawer-card front-info">'+specialArt(k)+'<span>'+label+'</span><small>'+models+'</small></div>').join('');
     $('#frontArea').innerHTML=scopes.map((s,i)=>'<option value="'+i+'">'+s.label+'</option>').join('');
     const tile=(key,value,label,graphic,pressed,disabled=false)=>'<button type="button" class="drawer-card" data-'+key+'="'+value+'" aria-pressed="'+pressed+'" '+(disabled?'disabled':'')+'>'+graphic+'<span>'+label+'</span></button>';
@@ -343,35 +382,39 @@ const FrontUI=(()=>{
         if(r.method==='handle')svg+='<path d="'+(draft.type==='swing'?'M'+hx+' '+(hy-9)+'v18':'M'+(x+w/2-9)+' '+(y+h-9)+'h18')+'" stroke="#64776d" stroke-width="2.5" pointer-events="none"/>';
         if(r.method==='push')svg+='<circle cx="'+(x+w/2)+'" cy="'+hy+'" r="4" fill="none" stroke="#64776d" pointer-events="none"/>';
         if(draft.type==='swing'){const xx=r.side==='left'?x+3:x+w-3;for(const axis of l.plans[i].axes||[])svg+='<circle cx="'+xx+'" cy="'+(y+axis*s)+'" r="3" fill="#326953" pointer-events="none"/>'}
-        if(w>35&&h>30)svg+=t(x+w/2,y+h/2+17,mm(d.w)+' mm','class="drawer-dim drawer-dim-click" data-front-dim="'+i+'"');
+        if(w>35&&h>30){
+          const vertical=w<100&&h>115,tx=x+w/2,ty=y+h/2+(vertical?0:Math.min(17,h*.24));
+          const attrs=draft.rows.length>1?'class="drawer-dim drawer-dim-click" data-front-dim="'+i+'"':'class="drawer-dim" pointer-events="none"';
+          const turn=vertical?' transform="rotate(-90 '+tx+' '+ty+')"':'';
+          const limit=vertical?h:w;
+          svg+=t(tx,ty,mm(d.w)+' mm',attrs+turn+' style="font-size:min(var(--dim-size),'+Math.max(8,limit/5.5)+'px)"');
+        }
       }
       l.rows.slice(0,-1).forEach(d=>{const x=ox+(d.x+d.w+c().gap/2)*s,y=oy+d.y*s;svg+='<rect x="'+(x-5)+'" y="'+y+'" width="10" height="'+(d.h*s)+'" fill="transparent" class="front-boundary" data-front-boundary="'+d.index+'"/>'});
       svg+=t(ox+(e.x+e.w/2)*s,oy+(e.y+e.h)*s+22,mm(e.h)+' mm wysokości','class="drawer-dim"');$('#frontPreview').innerHTML=svg;return {s,ox,oy}
     }
     function render(){const r=current(),l=L();
-      const quick=$('#instantDoors');
-      quick.innerHTML=[['left','Lewe'],['right','Prawe'],['pair','Podwójne'],['inset','Wpuszczane'],['wide','Szerokokątne'],['lift','Klapa'],['fold','Łamane'],['over','Nad korpus'],['parallel','Równoległe']].map(([key,title])=>'<button data-instant="'+key+'">'+title+'</button>').join('');
-      quick.hidden=!!scopes[scope].config||!!scopes[scope].warning;
-      if(quick.hidden||l.problems.length||l.plans.some(p=>p.reason))$('#frontCustom').open=true;
+      const many=draft.rows.length>1;
+      $('#frontSelection').hidden=!many;
+      $('[data-front-equal]').hidden=!many;
+      $('#frontFits').hidden=$('#frontFitLabel').hidden=draft.type!=='swing';
+      $('#frontHelp').textContent=many?'Kliknij skrzydło lub jego wymiar. Przeciągnij podział.':'';
+      $('[data-front-count="-1"]').disabled=draft.rows.length<=1;
+      $('[data-front-count="1"]').disabled=draft.rows.length>=4;
       $('#faceMass').value=r.massKg??'';$('#faceDensity').value=r.density||680;
       $('#handleWrap').hidden=r.method!=='handle';$('#handleG').value=r.handleG||0;
       $('#frontTypes').innerHTML=Object.entries(types).map(([k,v])=>tile('front-type',k,v,art(k),draft.type===k)).join('');$('#frontCountWrap').hidden=!['swing','slide'].includes(draft.type);$('#frontCount').value=draft.rows.length;
       $('#frontFits').innerHTML=Object.entries(fits).map(([k,v])=>tile('front-fit',k,v,art('swing',k,'handle','left','fit'),draft.fit===k,draft.type!=='swing'&&k!=='overlay')).join('');
       $('#frontScope').textContent=active<0?'Wszystkie fronty':'Front '+(active+1);$('#frontMethods').innerHTML=Object.entries(methods).map(([k,v])=>tile('front-method',k,v,art('swing',draft.fit,k,'left','method'),r.method===k,draft.type==='slide'?k==='push':!['GTV','Blum'].some(b=>choices(draft.type,draft.fit,b,k).length))).join('');
-      $('#frontGripWrap').hidden=r.method!=='grip';$('#frontGrip').value=r.grip;$('#frontSideWrap').hidden=draft.type!=='swing';$('#frontSides').innerHTML=btn('front-side','left','Lewa',r.side==='left')+btn('front-side','right','Prawa',r.side==='right');
+      $('#frontGripWrap').hidden=r.method!=='grip';$('#frontGrip').value=r.grip;$('#frontSideWrap').hidden=draft.type!=='swing'||(draft.rows.length===2&&active<0);$('#frontSides').innerHTML=btn('front-side','left','Lewa',r.side==='left')+btn('front-side','right','Prawa',r.side==='right');
       $('#frontBrands').innerHTML=['GTV','Blum'].map(b=>btn('front-brand',b,b,r.brand===b,!choices(draft.type,draft.fit,b,r.method).length)).join('');
       const systems=choices(draft.type,draft.fit,r.brand,r.method);$('#frontSystemWrap').hidden=!systems.length||draft.type==='swing';$('#frontHingeWrap').hidden=draft.type!=='swing';$('#frontHingeKits').innerHTML=draft.type==='swing'?systems.map(([id])=>{const k=hingeKits[r.brand][id];return '<button type="button" class="drawer-variant" data-front-kit="'+id+'" aria-pressed="'+(r.system===id)+'">'+hingeArt(draft.fit,['wide','widePush'].includes(id),r.method==='push',k.pack,id)+'<b>'+k.name+'</b><small>'+k.label+'</small></button>'}).join(''):'';$('#frontSystem').innerHTML=systems.map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join('');$('#frontSystem').value=r.system||'';
       $('#frontTechNote').textContent=draft.type==='swing'?kitDescription({...draft,fit:l.plans[Math.max(0,active)].fit||draft.fit},r,l.rows[Math.max(0,active)]?.h):draft.type==='slide'?'System przesuwny do późniejszego doboru; pokazano tylko schemat podziału.':family(draft,r)+' · '+summary(l.plans[0])+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
       $('#frontRemove').hidden=!scopes[scope].config;$('#frontAdvanced').hidden=!advanced;$('#frontWidthWrap').hidden=active<0||draft.rows.length<2;$('#frontWidth').value=active<0?'':mm(l.rows[active]?.w||0);
-      $('#frontSummary').innerHTML='<strong>'+types[draft.type]+'</strong> · '+[...new Set(l.plans.map(p=>fits[p.fit||draft.fit]))].join(' / ')+' · '+l.panels.length+' front(y)<br>'+l.plans.map((p,i)=>summary(p)+(!p.reason&&draft.rows[i].method==='handle'&&!draft.rows[i].handleG?' · bez masy uchwytu':'')).join('<br>');
+      $('#frontSummary').innerHTML='<strong>'+types[draft.type]+'</strong> · '+[...new Set(l.plans.map(p=>fits[p.fit||draft.fit]))].join(' / ')+' · '+l.panels.length+(l.panels.length===1?' front':' fronty')+'<br>'+l.plans.map((p,i)=>summary(p)+(!p.reason&&draft.rows[i].method==='handle'&&!draft.rows[i].handleG?' · bez masy uchwytu':'')).join('<br>');
       $('[data-front-apply]').disabled=!l.ok;$('[data-front-apply]').textContent=l.problems.length||l.plans.some(p=>p.reason)?'Zapisz szkic':'Zatwierdź';$('#frontWarning').textContent=[...l.problems,scopes[scope].warning].filter(Boolean).join(' ');$('#frontNotice').textContent=notice;draw();
     }
     root.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;notice='';
-      if(d.instant&&!scopes[scope].config&&!scopes[scope].warning){
-        draft=preset(d.instant);active=-1;const l=L();
-        if(l.ok&&!l.problems.length&&!l.plans.some(p=>p.reason))return apply(clone(draft),scopes[scope].id);
-        render();return;
-      }
       if('frontCancel'in d)return cancel();if('frontRemove'in d)return remove(scopes[scope].id);if('frontApply'in d){if(L().ok)apply(clone(draft),scopes[scope].id);return}
       if(d.frontType){draft=normalize({...draft,rows:draft.rows.map(r=>({...r,massKg:null,...(d.frontType==='lift'&&draft.type!=='lift'?{brand:'Blum',system:'hk'}:{})})),type:d.frontType,fit:d.frontType==='swing'?draft.fit:'overlay'});active=-1}
       if(d.frontFit&&(draft.type==='swing'||d.frontFit==='overlay'))draft=normalize({...draft,rows:draft.rows.map(r=>({...r,massKg:null})),fit:d.frontFit});

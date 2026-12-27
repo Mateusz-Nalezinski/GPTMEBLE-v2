@@ -37,6 +37,11 @@ const CabinetUI=(()=>{
       [n,n.a,n.b].every(x=>x&&!x.front&&!x.frontConfig)&&[n.a,n.b].every(x=>!x.axis&&x.kind==='empty');
   }
   // Optional kitchen presets. Old projects retain their original free-form interiors.
+  function sizeRange(cfg,key){
+    if(key==='h')return [200,4000];
+    if(key==='d')return [150,1500];
+    return [cfg?.kit&&cfg.purpose==='cargo'?150:200,cfg?.purpose==='corner45'?1500:3000];
+  }
   function kitError(c,t,gap=3){
     if(CornerUI.has(c))return CornerUI.problem(c,t,gap);
     if(c.cabinetConfig?.purpose==='hood'){
@@ -188,6 +193,7 @@ const CabinetUI=(()=>{
   function partition(span,ratio,t){const offset=span*ratio,valid=Number.isFinite(offset)&&offset-t/2>=1&&span-offset-t/2>=1;return {offset,thickness:t,valid}}
   function shelfSettings(n){const s=n?.shelfConfig;return {version:1,kind:s?.version===1&&s.kind==='adjustable'?'adjustable':'fixed',front:s?.version===1&&Number.isFinite(s.front)?clamp(s.front,0,200):constructionPolicy.front,rear:constructionPolicy.rear}}
   function resolveConstruction(c,fallback){
+    if(Array.isArray(c.panels))return BoardUI.geometry(c);
     if(CornerUI.has(c)){
       const m=CornerUI.model(c,board(c,fallback));
       return {version:1,reference:false,kit:null,policy:'corner-preview',shell:m.pieces.map((p,i)=>({...p,id:c.id+'/corner/'+i})),
@@ -477,11 +483,11 @@ const CabinetUI=(()=>{
         return 'W tym korpusie jest wyposażenie. Dodaj osobną szafkę.';
       return kitError(draft(),cfg.board??projectBoard,actions.gap);
     }
-    function valid(){const t=cfg.board??projectBoard;return !issue()&&cfg.purpose!=='dishwasher'&&[w,h,d].every(Number.isFinite)&&w>=(cfg.kit&&cfg.purpose==='cargo'?150:200)&&w<=3000&&h>=200&&h<=4000&&d>=150&&d<=1500&&w>2*t+20&&h>2*t+20&&d>t+30&&(!['legs','plinth'].includes(cfg.support)||Number.isFinite(cfg.leg)&&cfg.leg>=50&&cfg.leg<=300)}
+    function valid(){const t=cfg.board??projectBoard;return !issue()&&cfg.purpose!=='dishwasher'&&Object.entries({w,h,d}).every(([key,v])=>{const [lo,hi]=sizeRange(cfg,key);return Number.isFinite(v)&&v>=lo&&v<=hi})&&w>2*t+20&&h>2*t+20&&d>t+30&&(!['legs','plinth'].includes(cfg.support)||Number.isFinite(cfg.leg)&&cfg.leg>=50&&cfg.leg<=300)}
     const cards=(id,choices,value,graphic=true)=>`<div class="drawer-cards cabinet-cards" id="${id}">${choices.map(([v,n])=>`<button type="button" class="drawer-card" data-cab-key="${id}" data-cab-value="${v}" aria-pressed="${v===value}">${graphic?art(v):''}<span>${esc(n)}</span></button>`).join('')}</div>`;
     const field=(id,n,v,min,max)=>`<label class="field">${n}<input type="number" id="cab-${id}" min="${min}" max="${max}" value="${Number.isFinite(v)?v:''}"></label>`;
     let previousDecor=material==='Biały'?'Dąb naturalny':material;
-    const fields=()=>`<div class="cabinet-dim">${field('w',CornerUI.is(cfg.purpose)?'Ramię A':'Szer. [mm]',w,cfg.kit&&cfg.purpose==='cargo'?150:200,3000)}${field('h','Wys. [mm]',h,200,4000)}${field('d',CornerUI.is(cfg.purpose)?'Ramię B':'Głęb. [mm]',d,150,1500)}</div>`;
+    const fields=()=>`<div class="cabinet-dim">${field('w',CornerUI.is(cfg.purpose)?'Ramię A':'Szer. [mm]',w,...sizeRange(cfg,'w'))}${field('h','Wys. [mm]',h,...sizeRange(cfg,'h'))}${field('d',CornerUI.is(cfg.purpose)?'Ramię B':'Głęb. [mm]',d,...sizeRange(cfg,'d'))}</div>`;
     function setup(){
       if(!cfg.kit)return '';
       let out='';
@@ -525,6 +531,6 @@ const CabinetUI=(()=>{
     el.onchange=null;el.oninput=e=>{const k=e.target.id?.replace('cab-',''),v=e.target.value===''?NaN:Number(e.target.value);if(k==='w')w=v;if(k==='h')h=v;if(k==='d')d=v;if(k==='leg')cfg.leg=v;if(cfg.purpose==='corner45'&&['w','d'].includes(k)){w=d=v;el.querySelector(k==='w'?'#cab-d':'#cab-w').value=e.target.value}
     if(['panelH','motorH','duct','arm','shelves','sill','ovenH','microH','blind','niche','splitHeight'].includes(k))cfg[k]=v;const ok=valid();el.querySelector('#kitError').textContent=issue();el.querySelector('#cabinetPreview').innerHTML=ok?preview(draft(),projectBoard,exploded,reverse,actions.gap):'<text x="180" y="150" text-anchor="middle">Sprawdź wymiary</text>';el.querySelector('[data-cab-apply]').disabled=!ok;el.querySelector('#cab-summary').innerHTML=`✓ ${cfg.purpose==='hood'?'Góra z wycięciem':label[cfg.roof]}<br>✓ ${label[cfg.back]}<br>✓ ${label[cfg.support]}${['legs','plinth'].includes(cfg.support)&&ok?` · wysokość całkowita ${h+cfg.leg} mm`:''}`};refresh();
   }
-  return {mount,config,board,geometry,visualPieces,visibleRaw,kitchen,kitError,edging,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy,mountingPlan,assemblyPlan};
+  return {mount,config,board,sizeRange,geometry,visualPieces,visibleRaw,kitchen,kitError,edging,defaults,normalize,options,preview,partition,shelfSettings,resolveConstruction,constructionPolicy,mountingPlan,assemblyPlan};
 })();
 
