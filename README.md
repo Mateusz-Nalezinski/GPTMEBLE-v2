@@ -25,9 +25,10 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 2. Spróbuj kolejno dodać lewy i prawy bok, dno, górę, półkę i plecy. Przy obrysie 600 × 720 × 510 mm oraz bokach 18 mm półka ma szerokość 564 mm. Po dodaniu pleców 3 mm i potwierdzeniu skrócenia płyt ma głębokość 507 mm. **Inna płyta** pozwala wpisać własne wymiary, ułożenie i odległości.
 3. Wybierz płytę na rysunku lub na liście pod kafelkami. Przeciągnij ją w widoku z przodu, z boku albo z góry. Zielone uchwyty zmieniają rozmiar. Kliknięcie liczby otwiera pole wymiaru. Aby zmienić cały mebel, wybierz **Obrys mebla**.
 4. W **2D → Przód** kliknij **+** w prostokątnej wnęce między pionowymi płytami. Wybierz **Front** lub **Szuflady**. W pustym polu możesz też wstawić półkę lub przegrodę. Przesunięcie półki dopasuje wyposażenie do nowego wymiaru. Kafelek **Płyty** przywraca narzędzia do budowy mebla. **Płyta czołowa** to samodzielna formatka bez mechanizmu otwierania.
-5. W **3D** zaznacz płytę. Przeciągnij strzałkę, żeby zmienić wymiar z wybranej strony, albo kliknij ją i wpisz wartość w mm. Przy WebGL przeciąganie samej płyty przesuwa ją, a przeciąganie tła obraca widok.
+5. W **3D** zaznacz płytę. Strzałkami zmienisz dwa wymiary formatki. Przeciągnij strzałkę albo kliknij ją i wpisz wymiar w mm. Grubość możesz ustawić w **Edytuj**. Przy WebGL przeciąganie samej płyty przesuwa ją, a przeciąganie tła obraca widok.
 6. W 2D strzałki na klawiaturze przesuwają zaznaczoną płytę o 1 mm, z Shift o 10 mm. Alt podczas przeciągania wyłącza przyciąganie. **Powiel** i **Usuń** mają skróty Ctrl+D i Delete.
-7. W **Edytuj** ustaw materiał, słoje i krawędzie do oklejenia. Sprawdź **Zestawienia → Formatki**. Łączniki płyt i zgodność proponowanych okuć z konstrukcją wymagają sprawdzenia.
+7. Wybierz płytę i spójrz na rysunek w panelu **Formatka**. Kliknij środek, żeby obrócić słoje o 90°. Klikaj podpisane krawędzie, żeby wyłączyć lub przywrócić oklejanie. Zielony znak ✓ oznacza obrzeże, czerwona linia przerywana oznacza surową krawędź. Nowe płyty mają zaznaczone wszystkie cztery krawędzie. Kopie zachowują ustawienia oryginału.
+8. W **Edytuj** zmienisz materiał, ułożenie i wymiary. Sprawdź **Zestawienia → Formatki**. Łączniki płyt i zgodność proponowanych okuć z konstrukcją wymagają sprawdzenia.
 
 Gotowy projekt do ćwiczeń znajdziesz w **Nowy projekt → Przykłady i wzorce → Regał z płyt**. Przed jego otwarciem zapisz własną pracę do pliku.
 
@@ -39,7 +40,7 @@ Node.js 24 (bez instalowania zależności):
 node scripts/check.cjs
 ```
 
-Skrypt sprawdza składnię, rozszerzenia, model i interakcje. Test WebGL 2 uruchamia Chrome i porównuje położenie brył z miejscami edycji w 2D. Podaj ścieżkę do Chrome w `CHROME_BIN`, jeśli polecenie `google-chrome` jest niedostępne. Bez przeglądarki ten test jest pomijany lokalnie i wymagany w GitHub Actions.
+Skrypt sprawdza składnię, rozszerzenia, model, obsługę edytora w Node.js i zgodność zapisu. Sprawdzenie wyglądu i działania w przeglądarce wykonuje właściciel.
 
 ## Pochodzenie
 
@@ -51,6 +52,6 @@ Założenia i kryteria odbioru: [PRODUCT.md](PRODUCT.md). Zasady pracy: [AGENTS.
 
 ## Rozwój hybrydowy
 
-Pracujemy na `develop`. Scalenie do `main` wymaga zgody właściciela. Zacznij od AGENTS.md, PRODUCT.md, TASKS.md, STATUS.md i HANDOFF.md.
+Pracujemy na `main`. Zacznij od AGENTS.md, PRODUCT.md, TASKS.md, STATUS.md i HANDOFF.md.
 Uruchom `node scripts/check.cjs`. Kontrakt rozszerzeń jest w app/extensions/README.md.
-GitHub Actions testuje PR i udostępnia archiwum aplikacji. Pages publikuje wyłącznie `main`. Adres `/dev/` zawiera kopię wydania z osobnym autozapisem.
+GitHub Actions sprawdza kod i publikuje stronę z `main`. Gdy reguły GitHuba wymagają PR, jego bazą jest bieżące `main`. Adres `/dev/` zawiera kopię wydania z osobnym autozapisem.

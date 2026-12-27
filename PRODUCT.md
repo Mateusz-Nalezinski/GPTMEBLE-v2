@@ -224,7 +224,7 @@ Three.js 0.187.0 z OrbitControls, PerspectiveCamera i OrthographicCamera ładuje
 
 ## Rozwój hybrydowy · 25.12.2026
 
-Decyzja właściciela: bez utraty prostoty UI i dotychczasowych funkcji, stałe main (wydania) i develop (integracja), wspólne zasady AGENTS.md. Import rozszerzenia JSON v1 używa istniejącego modelu projektu V2 i zwykłego Otwórz. W pierwszej iteracji dopuszczamy jedynie prosty szablon projektu i odrzucamy nieznane pola; nie jest to jeszcze system rejestracji nowych okuć. Rozwój rozszerzeń nie może wymagać od użytkownika programowania. Preview ma oddzielny lokalny autozapis.
+Zasady współpracy zapisujemy w AGENTS.md. Bieżące ustalenia zawiera sekcja „Wersja robocza i wydanie”. Import rozszerzenia JSON v1 używa istniejącego modelu projektu V2 i zwykłego Otwórz. W pierwszej iteracji dopuszczamy jedynie prosty szablon projektu i odrzucamy nieznane pola; nie jest to jeszcze system rejestracji nowych okuć. Rozwój rozszerzeń nie może wymagać od użytkownika programowania. Preview ma oddzielny lokalny autozapis.
 
 
 ## Kuchnia na dwóch ścianach i konstrukcja · 26.12.2026
@@ -247,7 +247,7 @@ Zakres kontroli to statyczne obrysy. Brak symulacji otwierania, uchwytów, kontr
 
 ## Wersja robocza i wydanie · 27.12.2026
 
-Prace prowadzimy na `develop`. GitHub Actions sprawdza PR do `main` i udostępnia archiwum aplikacji. Publikacja Pages następuje z `main` po zaakceptowaniu zmian. Ścieżka `/dev/` zawiera dziś tę samą wersję co strona główna, z osobnym kluczem autozapisu.
+Decyzją właściciela prace i wydania prowadzimy na `main`. Gdy ochrona GitHuba wymaga PR, korzystamy z niego do scalenia na `main`. GitHub Actions sprawdza kod w Node.js i publikuje Pages. Testy w przeglądarce wykonuje właściciel. Ścieżka `/dev/` zawiera dziś tę samą wersję co strona główna, z osobnym kluczem autozapisu.
 
 ## UI-05 · rzut z góry
 W Pomieszczeniu cztery przyciski poza obrysem otwierają rzuty ścian zgodne z kierunkami planu, bez obracania projektu. Wysokość pola widoku jest umowna, otwory opisane szerokością. Rzędy A/B nadal służą do edycji kuchni. Na rzucie przeciągamy moduł kuchenny w dwóch osiach, pozostałe meble jako całość. Można ograniczyć wybór do dolnych lub wiszących. Zakres kontroli to prostokąt pokoju i prostokątne obrysy modułów z uwzględnieniem wysokości, bez ścian wewnętrznych, otwierania i uchwytów. V2 opcjonalnie zapisuje planDepth (przesunięcie prostopadłe) i planOffset (pozostała część przesunięcia wzdłuż rzędu poza jego bazowym zakresem), oba w mm. Wartość domyślna 0.
@@ -303,5 +303,19 @@ Minimalizuj widoczne informacje, kliknięcia i poziomy nawigacji. Zachowuj pełn
 - W korpusie z podziałami półka lub przegroda tworząca bezpośrednią krawędź frontu albo zewnętrznych szuflad dochodzi do lica korpusu. Dotyczy też zagnieżdżonych podziałów. Płyta schowana za wspólnym frontem zachowuje cofnięcie. Dla wpuszczanego frontu i płyty 18 mm jest to minimum 20 mm. Pozostawiamy luz tylny, ustawienie półki wraca po usunięciu frontu. Ręcznie ustawionych płyt mebla własnego nie przesuwamy automatycznie.
 - W meblu własnym widok 2D z przodu wyznacza prostokątne wnęki między pionowymi płytami. Dno i górę mogą zastąpić granice obrysu. Plecy ograniczają głębokość. Płyta czołowa zasłaniająca pole blokuje dodanie wyposażenia w tym samym miejscu. Kliknięcie wolnej wnęki udostępnia front, szuflady i podział półką lub przegrodą. Korzystamy z tych samych edytorów co w zwykłym korpusie. Szuflady za drzwiami są wewnętrzne.
 - W JSON V2 opcjonalna tablica `fittings` znajduje się obok `panels`. Dla każdego wyposażonego pola zapisujemy raz `id` będące ciągiem `"field:" + JSON.stringify([lewy, prawy, dół, góra])` z identyfikatorów płyt. Brakująca dolna lub górna płyta to `null`. Przykładowy identyfikator to `field:["L","P","D","S1"]`. Dla samych drzwi węzeł ma `kind="empty"` i `frontConfig`, dla szuflad `kind="drawers"` i `drawerConfig` oraz opcjonalne `frontConfig`. Wymiary pola wynikają z płyt. Zmiana prowadząca do utraty wyposażonego pola jest blokowana. Zapis bez `fittings` pozostaje poprawny.
-- Kierunek wejścia do 3D pochodzi z bieżącego rzutu w `resolveViewport()`. Dotyczy planu, czterech ścian, ramienia kuchni i rzutów ręcznego mebla. Obrót swobodny pozostaje lokalnym stanem widoku. Strzałki przy zaznaczonej płycie reagują na mysz i dotyk. Kliknięcie pozwala wpisać wymiar, przeciąganie przesuwa jedną powierzchnię, przeciwległa zostaje na miejscu. Cały gest można cofnąć jednym krokiem.
+- Kierunek wejścia do 3D pochodzi z bieżącego rzutu w `resolveViewport()`. Dotyczy planu, czterech ścian, ramienia kuchni i rzutów ręcznego mebla. Obrót swobodny pozostaje lokalnym stanem widoku. Strzałki przy zaznaczonej płycie reagują na mysz i dotyk. Od UI-14 obejmują dwa wymiary formatki. Kliknięcie pozwala wpisać wymiar, przeciąganie przesuwa jedną powierzchnię, przeciwległa zostaje na miejscu. Cały gest można cofnąć jednym krokiem.
 - Reguła lica pochodzi z decyzji właściciela. Kontekst konstrukcyjny podają Tomasz Wasiak „Jak zrobić meble kuchenne na wymiar” v.2, s. PDF 41 i „Jak zrobić szafę na wymiar”, s. PDF 6–13. Wymiary i ograniczenia okuć zachowują wcześniejsze zasady sekcji frontów i szuflad. Dopasowanie pola nie potwierdza wykonalności wierceń, mocowań ani pełnego toru ruchu.
+
+## Formatka mebla własnego · UI-14 · 27.12.2026
+
+- Po zaznaczeniu ręcznie dodanej płyty w 2D lub 3D panel pokazuje płytę na płasko. Kliknięcie środka obraca słoje o 90°. Kierunek w materiale o jednolitym kolorze pozostaje zapisany, rysunek drewna widać na dekorze dębowym. Kliknięcie paska włącza lub wyłącza obrzeże. Widok 3D oznacza surowe krawędzie na czerwono przy włączonym podglądzie.
+- Nowa płyta w `panels` otrzymuje `edges: [true,true,true,true]`. Dotyczy też płyt czołowych, pleców i podziałów dodanych w polu. Import i kopiowanie zachowują zapisane wartości. Reguły oklejania gotowych korpusów pozostają bez zmian. Są to ustawienia użytkownika, niezależne od technologii i rodzaju materiału.
+- Identyfikatory krawędzi są stałe przy obrocie słojów. Oklejanie i długości wynikają z tego samego przypisania co kolory w 3D, lista formatek i wycena. Rysunek zachowuje minimalną powierzchnię dotyku także dla wąskich płyt.
+
+| Oś grubości | Poziomo × pionowo na rysunku | A1 | A2 | B1 | B2 |
+|---|---|---|---|---|---|
+| x · bok | głębokość × wysokość | przód | tył | góra | dół |
+| y · płyta czołowa | szerokość × wysokość | góra | dół | lewa | prawa |
+| z · półka | szerokość × głębokość | przód | tył | lewa | prawa |
+
+Strzałki w 3D dotyczą wyłącznie dwóch wymiarów pokazanych na rysunku. Oś grubości wynika z `axis`, także gdy grubość nie jest najmniejszym wymiarem. Nadal można edytować grubość w formularzu płyty.
