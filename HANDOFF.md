@@ -1,9 +1,9 @@
-# Przekazanie · UI-14 · 27.12.2026
+# Przekazanie · UI-15 · 27.12.2026
 
-Kod [3ba11e4](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/3ba11e4a9e4cefba01be3b18f9710a5547a2d5be). Praca na `main`. Uwzględniono wpisy o wydaniu UI-13 z `296ce92`. Właściciel zlecił prowadzenie dalszych prac bezpośrednio na `main` i przejął testy w przeglądarce. Rezerwacja zwolniona.
+Kod [d2e9ae8](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/d2e9ae80831f06b2926d60d559a33de9b1d53b5f) na podstawie `64a01a5` z `main`. Rezerwacja zwolniona.
 
-- `app/boards.js` wiąże krawędzie formatki z powierzchniami modelu i długościami obrzeży. Rysunek jest w górnej części panelu od razu po wyborze płyty. Strzałki 3D omijają oś grubości. `app/style.css`, `app/app.js`, `app/cabinets.js`, `app/viewport.js` i `app/index.html` obsługują panel, czerwone krawędzie, kierunek słojów i wersje zasobów.
-- Skrypt `scripts/check.cjs` i automatyczna kontrola w `.github/workflows/pages.yml` obejmują składnię, rozszerzenia i testy w Node.js. Lokalnie 187/187. W `tests/prototype.test.cjs` sprawdzono trzy orientacje płyt, cztery uchwyty, dwa kierunki słojów, krawędzie, długości, cofanie i zapis. Osobny scenariusz `tests/kitchen-browser.test.cjs` dostosowano do panelu i pozostawiono wyłączony. Nie uruchamiano przeglądarki.
-- Zasady pracy są w AGENTS.md, znaczenie A1, A2, B1 i B2 w PRODUCT.md, obsługa w README.md. Stan odbioru wyłącznie w [TASKS.md](TASKS.md).
+- `app/app.js` i `app/viewport.js` obsługują przeciąganie w pokoju, wybór modułu, obrót i dodawanie w wolnym miejscu. `app/boards.js` i `app/cabinets.js` obsługują oklejanie. `app/index.html` odświeża adresy zmienionych skryptów.
+- `node scripts/check.cjs` lokalnie 196/196. W `tests/prototype.test.cjs` sprawdzono m.in. oba kierunki ruchu, chwyt blatu, pozycje sąsiadów po obrocie, brak miejsca, cofanie, dwuklik, podwójne stuknięcie i zapis oklejenia.
+- Zasady i dane są w PRODUCT.md, obsługa w README.md. Dwuklik dotyczy prostokątnych formatek. Przy poziomej kamerze ruch jest boczny.
 
-Przykład do odbioru przez właściciela to **Regał z płyt → Półka**. Na rysunku formatki dotknij środka i krawędzi „Przód”. Po przejściu do 3D powinna być widoczna surowa krawędź. Grubość pozostaje w formularzu **Edytuj**.
+Przeglądarkę sprawdza właściciel. W **Pomieszczenie → 3D** przeciągnij szafkę z kuchni L, obróć ją osobno i sprawdź pozycję sąsiadów. W **Korpus** kliknij dwukrotnie tę samą krawędź w 2D, a potem w 3D. Powinien wrócić pierwotny stan oklejenia.

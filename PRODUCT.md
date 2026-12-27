@@ -241,7 +241,7 @@ Zasady z sekcji 26.12 zastępują wcześniejszy układ wieńców zwykłych kuche
 
 Zastępuje wymóg rozpoczynania ściany A narożnikiem z UI-03. W Pomieszczeniu i Meblu wybierz na małym rzucie ścianę A albo B. Otwiera to jej elewację bez obracania projektu. Obie ściany są dostępne w zwykłej kuchni, także bez narożnika. Przykład L jest zwykłym projektem V2. Zachowujemy istniejące identyfikatory i kontener mebla do odczytu, zestawień i zapisu. Ręczne przeniesienie na drugą ścianę zachowuje identyfikator.
 
-Przeciąganie w rzucie pomieszczenia, na elewacji i w WebGL dotyczy jednego modułu na osi ściany. Tło 3D obsługuje kamerę. Wysokość górnego rzędu jest parametrem. Po pierwszym ruchu zapisujemy wallX w mm od początku elewacji na korpusach i dodatkach. Brak wartości zachowuje automatyczne rozmieszczanie starych projektów. spanB zachowuje odległość do narożnika. Styk płyt jest dozwolony. Na tej samej ścianie sprawdzamy przedziały wysokości i szerokości, zatrzymujemy ruch na sąsiedzie i dzielimy prosty blat oraz cokół na przerwie. Osobne polecenia kolejności zamieniają miejsca sąsiadów. Stan ruchu jest tymczasowy, zatwierdzenie zajmuje jeden krok cofania.
+Przeciąganie na elewacji prowadzi moduł po osi ściany. Ruch na planie i w 3D opisuje UI-15. Tło 3D obsługuje kamerę. Wysokość górnego rzędu jest parametrem. Po pierwszym ruchu zapisujemy wallX w mm od początku elewacji na korpusach i dodatkach. Brak wartości zachowuje automatyczne rozmieszczanie starych projektów. spanB zachowuje odległość do narożnika. Styk płyt jest dozwolony. Na tej samej ścianie sprawdzamy przedziały wysokości i szerokości, zatrzymujemy ruch na sąsiedzie i dzielimy prosty blat oraz cokół na przerwie. Osobne polecenia kolejności zamieniają miejsca sąsiadów. Stan ruchu jest tymczasowy, zatwierdzenie zajmuje jeden krok cofania.
 
 Zakres kontroli to statyczne obrysy. Brak symulacji otwierania, uchwytów, kontroli całej drogi ruchu między oddzielnymi meblami oraz wszystkich przeszkód pomieszczenia. Podgląd bez WebGL pozostaje uproszczony. Nie zmieniano danych technicznych okuć.
 
@@ -260,7 +260,7 @@ W Pomieszczeniu cztery przyciski poza obrysem otwierają rzuty ścian zgodne z k
 
 
 ### Dodawanie mebli z pomieszczenia
-- Dodaj mebel zachowuje kreator szafy. Dodaj szafkę kuchenną wybiera ścianę i rodzaj korpusu lub AGD/blendę; na elewacji pomija wybór ściany. Wykorzystuje istniejący kreator i mechanizm rozmieszczania.
+- **Dodaj mebel** otwiera kreator szafy. **Dodaj korpus** otwiera od razu ustawienia korpusu. Na planie i w 3D program szuka wolnego miejsca w pokoju. Na elewacji dodaje korpus do wybranej ściany. Sprzęty i blendy są w **AGD i dodatki**.
 
 
 ### Uproszczenie nawigacji kuchni (decyzja właściciela)
@@ -277,7 +277,7 @@ Minimalizuj widoczne informacje, kliknięcia i poziomy nawigacji. Zachowuj pełn
 - Przełączenie na 3D zwalnia kamerę i pokazuje pełny wybrany obiekt z kierunku bieżącego rzutu (UI-13). Ponowne wybranie 2D przywraca ścianę. Ruch otwierania jest podglądem. Rzut i zestawienia odnoszą się do zamkniętych frontów.
 - Kółko lub dwa palce powiększają 2D. Przeciąganie tła przesuwa powiększony widok. Przycisk wartości procentowej ponownie dopasowuje rysunek. Gest zmiany skali przerywa przeciąganie mebla bez zapisywania przesunięcia.
 - Bez WebGL 2 rysunek 2D i uproszczona aksonometria korzystają z tych samych współrzędnych. Podgląd zastępczy ma ograniczone szczegóły, przesłanianie i sterowanie. Symbole ścian, drzwi i okien wskazują pozycje w planie, bez wyznaczania wysokości i kolizji.
-- Rzut pozwala przesuwać w dwóch osiach, elewacja i 3D prowadzą szafkę wzdłuż ściany. Wszystkie trzy tryby w pomieszczeniu korzystają z `moveInRoom`, które pilnuje obrysu i pozycji sąsiadów. W czasie ruchu przeliczane są położenia i sąsiedztwo. Niezmienione płyty są używane ponownie do końca gestu.
+- Rzut i 3D pozwalają przesuwać meble w dwóch osiach. Elewacja prowadzi szafkę wzdłuż ściany. Wszystkie trzy tryby w pomieszczeniu korzystają z `moveInRoom`, które pilnuje obrysu i pozycji sąsiadów. W czasie ruchu przeliczane są położenia i sąsiedztwo. Niezmienione płyty są używane ponownie do końca gestu.
 - Wymienny JSON V2 wymaga prawidłowych współrzędnych ścian i otworów oraz obrotów mebli co 90°. Plik z nieobsługiwaną geometrią zostaje odrzucony z zachowaniem bieżącej pracy.
 - Kontrola automatyczna porównuje punkty rzeczywistych brył przeliczone przez kamerę i transformację płótna z położeniem obszarów edycji. Tolerancja w testowanych przypadkach wynosi 0,1 piksela CSS. Dotyczy zgodności ekranowej, bez wniosków o dokładności wykonawczej.
 
@@ -319,3 +319,10 @@ Minimalizuj widoczne informacje, kliknięcia i poziomy nawigacji. Zachowuj pełn
 | z · półka | szerokość × głębokość | przód | tył | lewa | prawa |
 
 Strzałki w 3D dotyczą wyłącznie dwóch wymiarów pokazanych na rysunku. Oś grubości wynika z `axis`, także gdy grubość nie jest najmniejszym wymiarem. Nadal można edytować grubość w formularzu płyty.
+
+## Pomieszczenie i oklejanie · UI-15 · 27.12.2026
+
+- W 3D uchwyt na meblu porusza nim w poziomie. Przy kamerze ustawionej poziomo można przesuwać w bok. W WebGL chwyt wspólnego blatu wybiera najbliższy moduł. Anulowanie przywraca położenie, a zakończony ruch to jeden krok cofania.
+- W zestawie kuchennym **Obróć szafkę** wydziela jedną szafkę i obraca ją o 90°. **Powiel** i **Usuń** też działają na zaznaczoną szafkę. Sąsiedzi pozostają na miejscu. **Obróć zestaw** obraca całość. Jeśli brak miejsca, program wycofuje zmianę.
+- Dwuklik lub dwa stuknięcia w krawędź prostokątnej formatki zmieniają jej oklejenie. Dotyczy płyt własnych oraz boków, płyt poziomych i przegród korpusu z danymi rozkroju. Pomijamy elementy z wycięciami i wzorce tylko do odczytu. Podgląd, długości obrzeży i koszt korzystają z tych samych ustawień.
+- Płyty własne zachowują `edges`. W zwykłym korpusie opcjonalne `edgeFlips` zawiera pary klucza płyty względem korpusu i numeru powierzchni, np. `[["shell/left",4]]` dla przedniej krawędzi lewego boku. Wpis odwraca stan domyślny. Kolejny dwuklik usuwa wpis, a **Oklej wszystkie krawędzie** zeruje wyjątki.

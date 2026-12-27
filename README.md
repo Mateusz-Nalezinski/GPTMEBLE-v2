@@ -10,6 +10,8 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 
 - Kliknij nazwę projektu, aby otworzyć plik JSON lub utworzyć projekt. Wypróbuj **Nowy projekt → Przykłady i wzorce → Kuchnia L**.
 - Wybierz **Pomieszczenie** i kliknij nazwę ściany. Dwuklik szafki otwiera jej wnętrze. W 2D kółko myszy lub dwa palce zmieniają skalę. Przeciągnij tło po powiększeniu. Naciśnij wartość procentową, aby przywrócić cały widok.
+- W **Pomieszczeniu** wybierz **Dodaj korpus**. Po zatwierdzeniu program znajdzie wolne miejsce. W 2D i 3D przeciągnij szafkę, aby ją przesunąć. W zestawie kuchennym **Obróć szafkę** oddziela i obraca wskazany element, a **Obróć zestaw** obraca całość.
+- Kliknij dwukrotnie lub stuknij dwa razy widoczną krawędź prostokątnej formatki w **Korpus → 2D** albo w 3D. Powtórzenie przywraca poprzedni stan oklejenia.
 - W **Zestawieniach** znajdziesz formatki, okucia, instrukcję montażu i wycenę.
 - Wybierz Nowy projekt → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
 - W **Korpus → 2D** przeciągnij bok, górę albo dół. Kliknij wymiar, aby wpisać dokładną wartość w mm, np. 600,5. Enter zatwierdza, Esc anuluje. Na ścianie lub w widoku mebla chwyć zielony uchwyt zaznaczonej szafki.
