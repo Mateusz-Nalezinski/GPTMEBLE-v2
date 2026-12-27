@@ -24,6 +24,7 @@ function boot(storage=new Map(),pathname="/"){
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/corners.js'),'utf8'),ctx,{filename:'corners.js'});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/openings.js'),'utf8'),ctx,{filename:'openings.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/boards.js'),'utf8'),ctx,{filename:'boards.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
@@ -1912,4 +1913,147 @@ test('UI-12 · przykład z menu jest zwykłym edytowalnym projektem i można cof
  pickBoard(b,7);assert.equal(b.run('BoardUI.current().name'),'Przegroda');
  b.click({tool:'board-delete'});assert.equal(b.run('parts().length'),7);
  b.click({act:'undo'});b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),original);
+});
+
+function selectOpening(b,index){
+ const h=JSON.parse(b.run("JSON.stringify(hits.filter(a=>a.type==='opening')["+index+"])"));
+ b.pointer('pointerdown',h.x+h.w/2,h.y+h.h/2);b.pointer('pointerup',h.x+h.w/2,h.y+h.h/2);
+ assert.equal(b.run('BoardOpenings.current()?.id'),h.id);
+ return h.id;
+}
+function fittedRack(){
+ const b=manualFurniture(rack);
+ b.click({tool:'board-back'});b.choose('ok');
+ selectOpening(b,0);b.click({tool:'board-field-front'});b.drawerClick({frontFit:'inset'});b.drawerClick({frontApply:''});
+ selectOpening(b,1);b.click({tool:'board-field-drawers'});b.drawerClick({fit:'inset'});b.drawerClick({drawerApply:''});
+ return b;
+}
+test('UI-13 · półka na granicy wpuszczanego frontu lub szuflad jest zlicowana, półka za frontem pozostaje cofnięta',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabApply:'1'});b.click({tool:'shelf'});
+ const result=()=>JSON.parse(b.run("JSON.stringify(CabinetUI.resolveConstruction(C(),18).interior.map(p=>[p.y,p.d]))"));
+ b.click({tool:'front'});b.drawerClick({frontFit:'inset'});b.drawerClick({frontApply:''});
+ assert.deepEqual(result(),[[0,505]]);
+ assert.equal(b.run("parts().find(p=>p.name.includes('Półka')).h"),505);
+ b.click({act:'undo'});assert.deepEqual(result(),[[20,485]]);
+ b.click({tool:'drawers'});b.drawerClick({fit:'inset'});b.drawerClick({drawerApply:''});
+ assert.deepEqual(result(),[[0,505]]);
+ b.click({act:'undo'});b.run("C().tree.front='Wpuszczany';C().tree.shelfConfig.front=0");
+ assert.deepEqual(result(),[[20,485]]);
+ b.run("C().tree.shelfConfig.front=32");assert.deepEqual(result(),[[32,473]]);
+});
+test('UI-13 · tylko bezpośrednia krawędź przy froncie, również po zagnieżdżeniu podziału',()=>{
+ const b=boot();
+ b.run("C().tree=split('y',split('y',leaf(),leaf()),split('x',leaf(),leaf()));C().tree.a.a.front='Wpuszczany'");
+ const ys=()=>JSON.parse(b.run("JSON.stringify(CabinetUI.resolveConstruction(C(),18).interior.map(p=>p.y))"));
+ assert.deepEqual(ys(),[20,0,20]);
+ b.run("C().tree.b.a.kind='drawers';C().tree.b.a.drawerConfig={fit:'inset',rows:[{}]}");
+ assert.deepEqual(ys(),[0,0,0]);
+ b.run("C().tree.b.a.drawerConfig.fit='internal';C().tree.b.front='Wpuszczany'");
+ assert.deepEqual(ys(),[0,0,20]);
+});
+test('UI-13 · pola regału z przykładu wykrywane w 2D mimo pleców, bez zaznaczania ich jako płyty',()=>{
+ const b=boot();b.click({act:'new'});b.choose('boardDemo');
+ assert.deepEqual(JSON.parse(b.run('JSON.stringify(BoardOpenings.detect(C()).map(a=>[a.x,a.z,a.w,a.h,a.depth]))')),
+  [[18,549,423,513,347],[459,549,423,513,347],[18,283.5,864,247.5,347],[18,18,864,247.5,347]]);
+ const before=b.run('JSON.stringify(project)');
+ selectOpening(b,1);
+ assert.match(b.node('#tools').innerHTML,/board-field-drawers/);
+ b.click({tool:'board-field-front'});b.drawerClick({frontFit:'inset'});b.drawerClick({frontCancel:''});
+ assert.equal(b.run('JSON.stringify(project)'),before);
+ b.click({tool:'board-field-drawers'});b.drawerClick({drawerCancel:''});
+ assert.equal(b.run('JSON.stringify(project)'),before);
+ b.click({tool:'board-field-panels'});b.click({tool:'board-view-top'});
+ assert.equal(b.run("hits.filter(h=>h.type==='opening').length"),0);
+});
+test('UI-13 · oba edytory mebla własnego, wymiary, okucia, CSV, WebGL i Canvas korzystają z tych samych pól',()=>{
+ const b=fittedRack();assert.equal(b.run('C().fittings.length'),2);
+ assert.equal(b.run("C().fittings[0].frontConfig.fit"),'inset');
+ assert.equal(b.run("C().fittings[1].drawerConfig.fit"),'inset');
+ assert.equal(b.run('frontGroups(C())[0].l.panels[0].w'),558);
+ assert.equal(b.run('frontGroups(C())[0].l.panels[0].h'),327);
+ const d=b.run('C().fittings[1].drawerConfig.rows.length');
+ assert.equal(b.run('parts().length'),7+d);assert.ok(b.run('hardware().length')>2);
+ assert.match(b.run('partsCSV()'),/Front szuflady/);
+ assert.equal(b.run("parts().filter(p=>p.name.includes('Front szuflady')).every(p=>p.w===558)"),true);
+ const json=b.run('JSON.stringify(project)');
+ for(const view of ['iso','plan']){
+   b.click({view});
+   assert.equal(b.run('resolveViewport().groups[0].items[0].faces.length'),1);
+   assert.equal(b.run('resolveViewport().groups[0].items[0].drawers.size'),1);
+   assert.equal(b.run('JSON.stringify(project)'),json);
+ }
+ const restored=boot(b.storage);assert.equal(restored.run('JSON.stringify(project)'),json);
+ assert.equal(restored.run('validProject(project)'),true);
+ assert.equal(restored.run('BoardOpenings.current().z'),18);
+ restored.click({tool:'board-field-drawers'});assert.equal(restored.node('#modalTitle').textContent,'Edytuj szuflady');
+});
+test('UI-13 · przesunięcie półki przelicza front i szuflady, utrata pola jest blokowana, cofnięcie przywraca wymiary',()=>{
+ const b=fittedRack(),before=b.run('JSON.stringify(project)');
+ pickBoard(b,4);
+ b.run("BoardUI.change('z',301)");
+ assert.equal(b.run('frontGroups(C())[0].l.panels[0].h'),377);
+ assert.equal(b.run('drawerContext(C(),C().fittings[1].id).h'),283);
+ assert.equal(b.run('validProject(project)'),true);
+ const updated=b.run('JSON.stringify(project)');
+ b.click({tool:'board-delete'});assert.equal(b.run('JSON.stringify(project)'),updated);
+ b.run("BoardUI.change('z',690)");assert.equal(b.run('JSON.stringify(project)'),updated);
+ b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),before);
+ pickBoard(b,null);enterSize(b,'w',680);
+ assert.equal(b.run('frontGroups(C())[0].l.panels[0].w'),638);
+ assert.equal(b.run('drawerGeometry(C(),C().fittings[1]).width'),638);
+});
+test('UI-13 · front nad szufladami korzysta z szuflad wewnętrznych, edycja i usuwanie pozostają w jednym polu',()=>{
+ const b=fittedRack();selectOpening(b,1);b.click({tool:'board-field-front'});b.drawerClick({frontApply:''});
+ assert.equal(b.run('getNode(selected).drawerConfig.fit'),'internal');
+ assert.equal(b.run('frontGroups(C()).length'),2);
+ b.click({tool:'board-field-front'});b.drawerClick({frontRemove:''});
+ assert.equal(b.run('getNode(selected).kind'),'drawers');
+ b.click({tool:'board-field-remove-drawers'});b.choose('ok');
+ assert.equal(b.run('C().fittings.length'),1);assert.equal(b.run('BoardOpenings.current().z'),18);
+ b.click({act:'undo'});assert.equal(b.run('C().fittings.length'),2);
+});
+test('UI-13 · import odrzuca utracone, powtórzone, niespójne lub niepoprawne wyposażenie',()=>{
+ const b=fittedRack();
+ for(const bad of ["c.panels.pop();c.panels.pop()", "n.id='field:bad'",'c.fittings.push(n)','n.frontConfig.rows=[]',
+   'n.frontConfig.rows=[null]','n.w=500',"n.kind='drawers'",'delete c.panels','c.fittings=null']){
+  assert.equal(b.run("(()=>{const p=clone(project),c=p.furniture[0].cabinets[0],n=c.fittings[0];"+bad+";return validProject(p)})()"),false,bad);
+ }
+});
+test('UI-13 · ruch strzałki każdego wymiaru od obu stron zachowuje przeciwległą powierzchnię i jeden wpis historii',()=>{
+ const b=manualFurniture();b.click({tool:'board-free'});
+ b.choose('ok',manualFields({name:'Test',w:250,h:90,d:200,x:100,y:100,z:100}));
+ b.click({view:'iso'});
+ for(const [axis,key] of [['x','w'],['y','d'],['z','h']])for(const sign of [-1,1]){
+  const old=b.run('JSON.stringify(project)'),hist=b.run('undoStack.length'),value=b.run('BoardUI.current().'+key);
+  b.run("BoardUI.start(selected,{axis:'"+axis+"',sign:"+sign+"});BoardUI.movement(drag,{"+axis+":"+sign*20+"});stopDrag()");
+  assert.equal(b.run('BoardUI.current().'+key),value+20);
+  assert.equal(b.run('BoardUI.current().'+axis),sign===1?100:80);
+  assert.equal(b.run('undoStack.length'),hist+1);
+  b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),old);
+ }
+});
+test('UI-13 · podział w konkretnym prawym polu zostawia sąsiednie pole i jego front bez zmian',()=>{
+ const b=boot();b.click({act:'new'});b.choose('boardDemo');
+ const left=selectOpening(b,0);
+ b.click({tool:'board-field-front'});b.drawerClick({frontApply:''});
+ selectOpening(b,1);assert.equal(b.node('#sizeW').hidden,true);
+ const original=b.run('JSON.stringify(project)');
+ for(const k of ['shelf','divider']){
+  b.click({tool:'board-field-'+k});
+  assert.equal(b.run('BoardOpenings.detect(C()).length'),5);
+  assert.equal(b.run('BoardUI.current().x>=459&&BoardUI.current().z>=549&&BoardUI.current().d===347'),true);
+  assert.equal(b.run('frontGroups(C())[0].n.id'),left);
+  assert.equal(b.run('validProject(project)'),true);
+  b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),original);
+ }
+});
+test('UI-13 · import zwykłego JSON mebla własnego odtwarza widoczne fronty i szuflady, błędny import zachowuje pracę',async()=>{
+ const b=boot(),file=fittedRack().run('JSON.stringify(project)');
+ const open=text=>b.node('#file').onchange({target:{files:[{text:async()=>text}]}});
+ await open(file);
+ assert.equal(b.run('JSON.stringify(project)'),file);
+ assert.equal(b.run('resolveViewport().groups[0].items[0].faces.length'),1);
+ assert.equal(b.run('resolveViewport().groups[0].items[0].drawers.size'),1);
+ const broken=JSON.parse(file);broken.furniture[0].cabinets[0].fittings[0].id='field:missing';
+ await open(JSON.stringify(broken));assert.equal(b.run('JSON.stringify(project)'),file);
 });

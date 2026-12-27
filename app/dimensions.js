@@ -118,7 +118,7 @@ const CabinetSize=(()=>{
     const single=scene.single,frame=transform;
     if(!scene.locked||mode||!C()||extraSelected||scene.room&&!scene.side)return clear();
     if(BoardUI.has(C())){
-      if(!single)return clear();
+      if(!single||selectionType==='opening')return clear();
       const {x,y,w,h,obj}=BoardUI.dimensionsOnScreen();
       if(editing&&editing.obj!==obj)clear();
       edges=[];

@@ -32,7 +32,7 @@ function resolveViewport(motion){
       const faces=showFronts&&!corner?frontGroups(c,source):[];
       const kit=kitFaces(c);
       const drawers=new Map(),nodes=new Map();
-      visit(c.tree,n=>{
+      visitEquipment(c,n=>{
         nodes.set(n.id,n);
         if(n.axis||n.kind!=='drawers')return;
         const cell=drawerContext(c,n.id,source),cfg=DrawerUI.config(n);
@@ -48,7 +48,10 @@ function resolveViewport(motion){
     }));
     groups.push({f,index,layout,items,shared,x:room?origin[0]+f.x:0,y:room?origin[1]+f.y:0,angle:room?f.rotation:0});
   }
-  return {groups,room,single,locked,side,plan,lines:room&&!side?roomLines(project.room):[]};
+  const axis=room?(locked?side:lastSide)||'plan':single?
+    (BoardUI.active()?({side:'left',top:'plan',front:'bottom'})[BoardUI.view()]:CornerUI.has(C())?'plan':'bottom'):
+    kitchenArm?'left':'bottom';
+  return {groups,room,single,locked,axis,side,plan,lines:room&&!side?roomLines(project.room):[]};
 }
 function itemPose(a){
   return {x:a.worldX??a.x,y:a.worldY??a.y,z:a.z,angle:a.angle||0};
@@ -103,25 +106,27 @@ function roomLines(r){
  return lines;
 }
 
-// Map the same drawing frame to a true orthographic camera. Flips are applied to
-// the rendered canvas only, preserving triangle winding and plan-aligned axes.
-function fixedCamera(camera,frame,el){
+// Map room plan and elevation axes once at the scene root. The camera, mesh
+// picking, projected drag vectors and Canvas all use this convention.
+function viewBasis(axis){
+  const reverse=axis==='plan'||axis==='top'||axis==='right';
+  const lateral=axis==='left'||axis==='right';
+  return {reverse,lateral,project:([x,y,z])=>lateral?[y,reverse?x:-x,z]:[x,reverse?-y:y,z]};
+}
+function fixedCamera(camera,frame){
   const {x,y,s,top,axis}=frame,halfW=W/(2*s),halfH=H/(2*s);
   const u=(W/2-x)/s,v=(H/2-y)/s,z=top-v;
   const far=1000000,distance=far/2;
   Object.assign(camera,{left:-halfW,right:halfW,bottom:-halfH,top:halfH,near:1,far});
   camera.up.set(0,1,0);
-  el.style.transform='';
   if(axis==='plan'){
     camera.up.set(0,0,-1);
-    camera.position.set(u,distance,-v);camera.lookAt(u,0,-v);
-    el.style.transform='scaleY(-1)';
+    camera.position.set(u,distance,v);camera.lookAt(u,0,v);
   }else if(axis==='left'||axis==='right'){
-    camera.position.set(axis==='left'?distance:-distance,z,-u);camera.lookAt(0,z,-u);
-    if(axis==='right')el.style.transform='scaleX(-1)';
+    const sign=axis==='left'?1:-1;
+    camera.position.set(sign*distance,z,-sign*u);camera.lookAt(0,z,-sign*u);
   }else{
-    camera.position.set(u,z,axis==='top'?-distance:distance);camera.lookAt(u,z,0);
-    if(axis==='top')el.style.transform='scaleX(-1)';
+    camera.position.set(u,z,distance);camera.lookAt(u,z,0);
   }
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }
@@ -170,7 +175,7 @@ const Studio3D=(()=>{
     const renderer=new T.WebGLRenderer({canvas:el,context:gl,antialias:true});
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,1,100000);
     const ortho=new T.OrthographicCamera(-1,1,1,-1,1,1000000);
-    let locked=false;
+    let locked=false,topPreset=false,basis=viewBasis('bottom');
     const orbit=new T.OrbitControls(camera,el),ray=new T.Raycaster();
     const model=new T.Group(),cube=new T.BoxGeometry(),edges=new T.EdgesGeometry(cube);
     const rod=new T.CylinderGeometry(.5,.5,1,24),plane=new T.PlaneGeometry();
@@ -220,10 +225,20 @@ const Studio3D=(()=>{
       return cache.get(id);
     }
     let meshes=[],moving=[],extensions=[],scope='',base=1,bounds,setting=false;
-    const paint=()=>renderer.render(scene,locked?ortho:camera);
+    const paint=()=>{
+      renderer.render(scene,locked?ortho:camera);
+      if(!locked)BoardArrows.paint(point=>{
+        const local=vec(...point).multiply(model.scale).applyMatrix4(camera.matrixWorldInverse);
+        const distance=-local.z;
+        const ndc=local.applyMatrix4(camera.projectionMatrix);
+        return [(1+ndc.x)*W/2,(1-ndc.y)*H/2,distance];
+      });
+    };
     function position(preset){
       const center=bounds.getCenter(new T.Vector3());
-      const dir=({front:[0,0,1],side:[1,0,0],top:[0,1,.0001],iso:[.62,.45,1]})[preset];
+      const side=basis.reverse?-1:1;
+      const iso=basis.lateral?[side,.55,0]:basis.reverse||level==='room'?[0,1.15,1]:[.62,.45,1];
+      const dir=({front:[0,0,1],side:[side,0,0],top:[0,1,.0001],iso})[preset];
       const forward=dir?new T.Vector3(...dir).normalize():camera.position.clone().sub(orbit.target).normalize();
       const right=new T.Vector3().crossVectors(camera.up,forward).normalize();
       const up=new T.Vector3().crossVectors(forward,right);
@@ -236,7 +251,7 @@ const Studio3D=(()=>{
       }
       // Frame the reachable front corners at the initial angle without moving the camera on click.
       if(preset)for(const point of extensions){
-        const v=point.clone().sub(center);
+        const v=point.clone().multiply(model.scale).sub(center);
         base=Math.max(base,v.dot(forward)+1.12*Math.max(Math.abs(v.dot(right))/camera.aspect,Math.abs(v.dot(up)))/tan);
       }
       setting=true;orbit.target.copy(center);camera.position.copy(center).addScaledVector(forward,base);
@@ -248,7 +263,10 @@ const Studio3D=(()=>{
     orbit.addEventListener('change',()=>{if(!setting&&visible&&!locked){percent();paint()}});
     function adjust(a){
       if(a==='fit'){if(meshes.length)bounds.setFromObject(model);return position()}
-      if(a.startsWith('cam-'))return position(a.slice(4));
+      if(a.startsWith('cam-')){
+        if(topPreset!==(a==='cam-top')){topPreset=a==='cam-top';refresh()}
+        return position(a.slice(4));
+      }
       camera.position.sub(orbit.target).multiplyScalar(a==='zoomin'?.83:1.2).add(orbit.target);
       orbit.update();
     }
@@ -271,7 +289,8 @@ const Studio3D=(()=>{
       if(!locked&&level==='cabinet')for(const edge of [d.x,d.x+d.w])for(const offset of [d.y,d.y+d.h])
         extensions.push(vec(edge,y-context.board-travel,c.h-offset));
       const box=(pos,size,color,grain)=>place(group,pos,size,color,data,grain);
-      box([d.x,y-context.board,c.h-d.y-d.h],[d.w,context.board,d.h],col,frontGrain);
+      const facade=box([d.x,y-context.board,c.h-d.y-d.h],[d.w,context.board,d.h],col,frontGrain);
+      if(facade)facade.userData.part={...data,component:'facade'};
       if(w>32&&h>12&&depth>32){
         const side=wood?14:10,wall=wood?'#d9c2a2':'#abb7bb';
         box([x+side,y,z],[w-2*side,depth,8],'#ede9df');
@@ -388,14 +407,6 @@ const Studio3D=(()=>{
     }
     function cabinet(parent,item){
       const {c,part:data,geometry:g}=item;
-      if(BoardUI.has(c)){
-        for(const p of item.boards){
-          const pick={...data,type:'panel',id:p.id};
-          const grain=p.material==='Dąb naturalny'?Number((p.axis==='x')===(p.grain==='A')):null;
-          place(parent,[p.x,p.y,p.z],[p.w,p.d,p.h],p.color,pick,grain);
-        }
-        return;
-      }
       if(item.corner)return corner(parent,c,data,item.corner);
       if(hasBaskets(c))baskets(parent,c,data,cabBoard(c));
       const t=cabBoard(c);
@@ -405,6 +416,11 @@ const Studio3D=(()=>{
       const part=(type,id)=>({...data,type,id});
       const box=(...args)=>place(parent,...args);
       for(const p of item.boards){
+        if(p.kind==='manual'){
+          const grain=p.material==='Dąb naturalny'?Number((p.axis==='x')===(p.grain==='A')):null;
+          box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,part('panel',p.id),grain);
+          continue;
+        }
         const vertical=p.axis==='x'||p.name.startsWith('Bok');
         const wood=oak&&p.kind==='panel'?(vertical!==!!c.rotateBody?1:0):null;
         if(p.notch){
@@ -436,7 +452,7 @@ const Studio3D=(()=>{
           if(bar){bar.rotation.z=Math.PI/2;bar.scale.set(24,op.w,24)}
         }
         if(!locked&&level==='cabinet'){
-          const rear=g.shell.find(p=>p.name.startsWith('Plecy'))?.y??c.d-t;
+          const rear=op.depth??g.shell.find(p=>p.name.startsWith('Plecy'))?.y??c.d-t;
           const active=selected===n.id&&selectionType==='cell';
           const field=new T.Mesh(plane,active?fieldTint:clear);
           field.position.copy(vec(op.x+op.w/2,rear-1,op.z+op.h/2));field.scale.set(op.w,op.h,1);
@@ -511,13 +527,18 @@ const Studio3D=(()=>{
     };
     let lastSize='',lastResolved=null;
     function refresh(resolved=resolveViewport(sliding),frame){
+      const entering=locked&&!resolved.locked;
       locked=resolved.locked;
+      if(locked)topPreset=false;
+      const axis=locked?frame.axis:resolved.axis;
+      basis=viewBasis(topPreset?'plan':axis);
+      model.scale.z=basis.reverse?-1:1;
       orbit.enabled=!locked&&!sliding;
       el.hidden=false;$('#angles').hidden=locked;
       el.style.pointerEvents=locked?'none':'auto';
       el.style.transform='';
       scene.background=locked?null:sky;
-      if(locked)fixedCamera(ortho,frame,el);
+      if(locked)fixedCamera(ortho,frame);
       const ratio=Math.min(1.75,devicePixelRatio||1),size=[W,H,ratio].join('/');
       if(lastSize!==size){
         renderer.setPixelRatio(ratio);renderer.setSize(W,H,false);
@@ -561,15 +582,15 @@ const Studio3D=(()=>{
       }
       if(locked){shade.visible=false;paint();return}
       bounds=new T.Box3().setFromObject(model);
-      if(BoardUI.active())bounds.set(vec(0,C().d,0),vec(C().w,0,C().h));
+      if(BoardUI.active())bounds.set(vec(0,C().d,0),vec(C().w,0,C().h)).applyMatrix4(model.matrixWorld);
       if(bounds.isEmpty())bounds.set(vec(-300,300,0),vec(300,-300,720));
       const center=bounds.getCenter(new T.Vector3()),dimensions=bounds.getSize(new T.Vector3());
       shade.visible=level!=='room'&&meshes.length>0;
       shade.position.set(center.x,bounds.min.y-2,center.z);
       shade.scale.set(dimensions.x*1.65,dimensions.z*1.85,1);
-      const id=[level,level==='room'?'':F()?.id,level==='cabinet'?C()?.id:'',W,H,
+      const id=[level,axis,level==='room'?'':F()?.id,level==='cabinet'?C()?.id:'',W,H,
         BoardUI.active()?[C().w,C().d,C().h].join('/'):''].join('/');
-      if(scope!==id){scope=id;position('iso')}
+      if(scope!==id||entering){scope=id;position('iso')}
       animate();percent();
     }
     function animate(){for(const move of moving)move();paint()}
@@ -614,7 +635,8 @@ const Studio3D=(()=>{
       if(!part?.slot||!isKitchen(project.furniture[part.fi]))return;
       const f=project.furniture[part.fi],angle=((level==='room'?f.rotation:0)+90*part.arm)*Math.PI/180;
       const origin=hit.point.clone().project(camera);
-      const end=hit.point.clone().add(vec(100*Math.cos(angle),100*Math.sin(angle),0)).project(camera);
+      const vector=vec(100*Math.cos(angle),100*Math.sin(angle),0).multiply(model.scale);
+      const end=hit.point.clone().add(vector).project(camera);
       const dx=(end.x-origin.x)*r.width/2,dy=(origin.y-end.y)*r.height/2,n=dx*dx+dy*dy;
       if(n<1)return;
       fi=part.fi;kitchenArm=part.arm;extraSelected=part.extra?part.i:null;
@@ -638,7 +660,7 @@ const Studio3D=(()=>{
         if(Math.abs(direction[normal])<.00001)return;
         const diff=origin.clone().addScaledVector(direction,(point[normal]-origin[normal])/direction[normal]).sub(point);
         diff[normal]=0;
-        BoardUI.movement(drag,{x:diff.x,y:-diff.z,z:diff.y},e.altKey?0:5);
+        BoardUI.movement(drag,{x:diff.x,y:-diff.z*model.scale.z,z:diff.y},e.altKey?0:5);
         refresh();orbit.enabled=false;return;
       }
       const d=sliding;if(!d||d.pointer!==e.pointerId)return;

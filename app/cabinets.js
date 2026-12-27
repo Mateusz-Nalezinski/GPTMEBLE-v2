@@ -213,20 +213,31 @@ const CabinetUI=(()=>{
     if(cfg?.location==='wall')issue('wall','Zawieszenie: pokazano strefy do doboru zawieszek, nie otwory ani kotwy. Wymaga właściwego systemu i oceny ściany oraz nośności.');
     if(cfg&&!['general','open','cargo'].includes(cfg.purpose))issue('appliance','AGD/instalacje: przestrzeń i mocowania urządzenia nie są zweryfikowane.');
     if(t!==18)issue('board','Profil mocowań dotyczy płyty 18 mm. Pozostałe grubości: tylko geometria.');
-    function walk(n,x,z,w,h,bounds,insetFront=false){
-      insetFront=insetFront||n.frontConfig?.fit==='inset'||n.front==='Wpuszczany';
+    // A partition borders a face only when its plane is the actual edge of the
+    // opening. Following the touching children avoids flushing unrelated shelves.
+    function meetsFace(n,axis,high){
+      if(n.frontConfig||n.front||n.kind==='drawers'&&n.drawerConfig?.fit!=='internal')return true;
+      if(!n.axis)return false;
+      if(n.axis===axis)return meetsFace(high?n.b:n.a,axis,high);
+      return meetsFace(n.a,axis,high)||meetsFace(n.b,axis,high);
+    }
+    function walk(n,x,z,w,h,bounds,behind=null){
+      behind=behind||n.frontConfig?.fit||(n.front==='Wpuszczany'?'inset':n.front?'overlay':null);
       if(!(w>0&&h>0)){issue(n.id,'Pole ma nieprawidłowy wymiar.');return}
       openings.push({id:n.id,x,z,w,h});
       if(!n.axis)return;
       const isX=n.axis==='x',s=partition(isX?w:h,n.ratio,t);
       if(!s.valid){issue(n.id,'Brak miejsca na płytę o zadanej grubości. Zmień podział.');return}
-      const id=c.id+'/interior/'+n.id,settings=shelfSettings(n),adjustable=!isX&&settings.kind==='adjustable',front=Math.max(isX?policy.front:settings.front,insetFront?t+2:0),y=front,depth=limit-y-(isX?policy.rear:settings.rear),side=adjustable?policy.sideClearance:0;
+      const id=c.id+'/interior/'+n.id,settings=shelfSettings(n),adjustable=!isX&&settings.kind==='adjustable';
+      const boundary=!behind&&(meetsFace(n.a,n.axis,true)||meetsFace(n.b,n.axis,false));
+      const y=boundary?0:Math.max(isX?policy.front:settings.front,behind==='inset'?t+2:0);
+      const depth=limit-y-settings.rear,side=adjustable?policy.sideClearance:0;
       let p;
       if(isX)p=box(id,'Przegroda',x+s.offset-t/2,y,z,t,depth,h,[h,depth],{nodeId:n.id,axis:'x',supports:[bounds.bottom,bounds.top]});
       else p=box(id,adjustable?'Półka wyjmowana':'Półka stała',x+side,y,z+h-s.offset-t/2,w-2*side,depth,t,[w-2*side,depth],{nodeId:n.id,axis:'y',adjustable,supports:[bounds.left,bounds.right]});
       if(p.w>0&&p.h>0&&p.d>0)interior.push(p);else issue(n.id,'Brak przestrzeni na półkę lub przegrodę przy wybranym cofnięciu.');
-      if(isX){walk(n.a,x,z,s.offset-t/2,h,{...bounds,right:id},insetFront);walk(n.b,x+s.offset+t/2,z,w-s.offset-t/2,h,{...bounds,left:id},insetFront)}
-      else{walk(n.a,x,z+h-s.offset+t/2,w,s.offset-t/2,{...bounds,bottom:id},insetFront);walk(n.b,x,z,w,h-s.offset-t/2,{...bounds,top:id},insetFront)}
+      if(isX){walk(n.a,x,z,s.offset-t/2,h,{...bounds,right:id},behind);walk(n.b,x+s.offset+t/2,z,w-s.offset-t/2,h,{...bounds,left:id},behind)}
+      else{walk(n.a,x,z+h-s.offset+t/2,w,s.offset-t/2,{...bounds,bottom:id},behind);walk(n.b,x,z,w,h-s.offset-t/2,{...bounds,top:id},behind)}
     }
     const root=c.id+'/shell/';
     if(cfg?.purpose==='hood'){
