@@ -70,6 +70,14 @@
       <div class="stage" id="stage">
         <canvas id="canvas" tabindex="0" aria-label="Rysunek projektu"></canvas>
         <canvas id="orbit" hidden aria-label="Model mebla"></canvas>
+        <button id="sizeW" type="button" class="size-label" hidden></button>
+        <button id="sizeH" type="button" class="size-label" hidden></button>
+        <form id="sizeEntry" hidden autocomplete="off">
+          <input id="sizeValue" type="text" inputmode="decimal" enterkeyhint="done" maxlength="12" aria-label="Wymiar korpusu w milimetrach">
+          <span>mm</span>
+          <button type="submit" class="primary" aria-label="Zatwierdź wymiar"><svg viewBox="0 0 24 24" class="symbol" aria-hidden="true"><path d="M5 12l5 5L20 6"/></svg></button>
+          <button type="button" id="sizeCancel" aria-label="Anuluj zmianę wymiaru"><svg viewBox="0 0 24 24" class="symbol" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
+        </form>
         <div id="roomNav" hidden></div>
         <div id="angles" hidden aria-label="Kamera">
           <button data-act="cam-front">Przód</button>
@@ -95,6 +103,7 @@
   <script src="corners.js"></script>
   <script src="cabinets.js"></script>
   <script src="viewport.js"></script>
+  <script src="dimensions.js"></script>
   <script src="extensions.js"></script>
   <script src="app.js"></script>
 </body>

@@ -5,7 +5,7 @@ const {spawnSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
 const chrome=process.env.CHROME_BIN||'google-chrome';
 const available=spawnSync(chrome,['--version']).status===0;
-test('UI-04/10 · WebGL2 · przeciąganie, kolizje i zgodność rzutów z bryłami 3D',
+test('UI-04/10/11 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzutów z bryłami 3D',
  {skip:!available&&!process.env.GITHUB_ACTIONS?'Brak Chrome':false},()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kitchen-ui-'));
  try{
@@ -135,6 +135,49 @@ test('UI-04/10 · WebGL2 · przeciąganie, kolizje i zgodność rzutów z bryła
       last.scene.traverse(n=>{if(n.userData.part?.id===s.model.id)board=n});
       aligned(board.getWorldPosition(new ThreeView.Vector3()),[s.x+s.w/2,s.y+s.h/2],'partition '+s.axis);
     }
+    // Real editor, input, and resize grips. Verify board extents, not just model fields.
+    act('fit');
+    const click=selector=>document.querySelector(selector).click();
+    click('[data-tool="front"]');
+    if(document.querySelector('[data-instant],#frontCustom')||!document.querySelector('#frontTypes').offsetWidth)
+      throw Error('duplicate or hidden editor');
+    click('[data-front-fit="inset"]');
+    if(frontGroups(C()).length)throw Error('premature save');
+    click('[data-front-apply]');
+    click('[data-tool="front"]');
+    if(!document.querySelector('[data-front-fit="inset"][aria-pressed="true"]'))throw Error('lost fit');
+    click('[data-front-cancel]');
+    click('#sizeW');
+    const input=document.querySelector('#sizeValue');
+    if(document.activeElement!==input)throw Error('no keyboard focus');
+    input.value='680,5';document.querySelector('#sizeEntry').requestSubmit();
+    const beforeDrag=JSON.stringify(project),initial=transform;
+    const rect2d=canvas.getBoundingClientRect(),atX=rect2d.left+initial.x+initial.w*initial.s/2;
+    const sizeEvent=(type,delta)=>canvas.dispatchEvent(new PointerEvent(type,{
+      clientX:atX,clientY:rect2d.top+initial.y-delta*initial.s,pointerId:59,isPrimary:true,button:0,bubbles:true
+    }));
+    function checkBoards(width,height,projected){
+      const group=meshFor(C().id).parent;
+      const shell=group.children.filter(n=>n.isMesh&&n.userData.part?.slot===C().id&&!n.userData.part.type);
+      const right=Math.max(...shell.map(n=>n.position.x+n.scale.x/2));
+      const top=Math.max(...shell.map(n=>n.position.y+n.scale.y/2));
+      if(right!==width||top!==height)throw Error('actual bounds '+right+' x '+top);
+      if(projected){
+        const {x,y,s}=transform;
+        aligned(group.localToWorld(new ThreeView.Vector3(right,top,0)),[x+width*s,y],'resized top');
+        aligned(group.localToWorld(new ThreeView.Vector3(0,0,0)),[x,y+height*s],'resized bottom');
+      }
+    }
+    checkBoards(680.5,2100,true);
+    sizeEvent('pointerdown',0);sizeEvent('pointermove',90);
+    checkBoards(680.5,2190,true);
+    sizeEvent('pointerup',90);checkBoards(680.5,2190,true);
+    click('[data-view="iso"]');
+    if(!document.querySelector('#sizeW').hidden||!last.camera.isPerspectiveCamera)throw Error('size controls in 3D');
+    checkBoards(680.5,2190,false);
+    click('[data-view="plan"]');checkBoards(680.5,2190,true);
+    click('[data-act="undo"]');
+    if(JSON.stringify(project)!==beforeDrag)throw Error('resize undo');
     document.body.dataset.result='ok';
    }catch(err){document.body.dataset.result=String(err)}
   `;
