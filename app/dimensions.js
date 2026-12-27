@@ -25,7 +25,7 @@ const CabinetSize=(()=>{
   function target(key){
     if(!BoardUI.active())return {obj:C(),name:t(names[key])+' korpusu',value:C()[key]};
     const {obj,keys,caption}=BoardUI.dimensionsOnScreen();
-    return {obj,name:caption[keys[key]]+(obj===C()?' obrysu':' płyty'),value:obj[keys[key]]};
+    return {obj,name:caption[keys[key]]+(obj===BoardMode.work()?' obrysu':' płyty'),value:obj[keys[key]]};
   }
   function open(key){
     if(drag||labels[key].hidden||!C())return;
@@ -62,6 +62,7 @@ const CabinetSize=(()=>{
     return CabinetUI.kitError(c,t,project.gap);
   }
   function contentsError(c){
+    const edited=BoardMode.problem(c);if(edited)return edited;
     const geometry=CabinetUI.resolveConstruction(c,project.board);
     const source={geometry,f:F(),full:furnitureLayout(F())};
     const panels=new Set(geometry.interior.map(p=>p.nodeId));
@@ -117,7 +118,7 @@ const CabinetSize=(()=>{
   function paint(scene){
     const single=scene.single,frame=transform;
     if(!scene.locked||mode||!C()||extraSelected||scene.room&&!scene.side)return clear();
-    if(BoardUI.has(C())){
+    if(BoardUI.has(C())||BoardMode.active()){
       if(!single||selectionType==='opening')return clear();
       const {x,y,w,h,obj}=BoardUI.dimensionsOnScreen();
       if(editing&&editing.obj!==obj)clear();

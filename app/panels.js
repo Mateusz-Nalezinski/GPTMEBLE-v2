@@ -104,6 +104,7 @@ const PanelModel=(()=>{
    p.cutReady=base.cutReady!==false;
    p.editable=!owner.reference&&p.cutReady;
    p.code=base.code||'';
+   if(source.displayName)p.name=source.displayName;
    p.label=base.label||p.name;
    p.shared=!!base.shared;
    owners.set(p,{owner,manual,base,defaults});
@@ -115,7 +116,8 @@ const PanelModel=(()=>{
    const source=owners.get(p);
    if(!source||!p.editable)return false;
    const {owner,manual,base,defaults}=source;
-   const old=manual?owner.panels.find(q=>q.id===p.id):owner.panelOptions?.find(o=>o.key===p.key);
+   const manualList=owner.panels||owner.freePanels;
+   const old=manual?manualList.find(q=>q.id===p.id):owner.panelOptions?.find(o=>o.key===p.key);
    const next={...old,...change,key:p.key};
    if(!validOperations(next)||change.edges&&(!Array.isArray(change.edges)||change.edges.length!==p.edges.length||
       !change.edges.every(v=>typeof v==='boolean')))return false;
@@ -124,7 +126,7 @@ const PanelModel=(()=>{
      if(!old)return false;
      delete next.key;
      if(!['A','B'].includes(next.grain)||!Object.hasOwn(palette,next.material))return false;
-     owner.panels[owner.panels.indexOf(old)]=next;
+     manualList[manualList.indexOf(old)]=next;
      return true;
    }
    if(next.grain===base.grain)delete next.grain;
@@ -193,7 +195,7 @@ const PanelModel=(()=>{
    // Older files use shell/item-N for unnamed parts. Use a semantic key for
    // new overrides so a change in the leg count cannot reassign a plinth.
    const stable=key.startsWith('shell/item-')?'shell/'+role+'/'+(p.name==='Cokół'?'toe':p.name+'-'+i):key;
-   return {key:stable,role,thickness,hdf};
+   return {key:p.boardKey||stable,role,thickness:p.thicknessAxis||thickness,hdf};
  }
  function legacy(c){
    const {w,h,d}=c,t=cabBoard(c);
@@ -242,19 +244,22 @@ const PanelModel=(()=>{
        flips:!hdf&&!p.notch&&p.id===c.id+'/'+key&&/^(shell|interior)\//.test(key)});
    };
    const nodes=new Map(),drawers=new Map();
+   const free=(c.freePanels||[]).map(p=>make({...p,kind:'manual',raw:edgeFaces[p.axis].filter((face,i)=>!p.edges[i])}));
    if(corner){
      corner.pieces=corner.pieces.map((p,i)=>{
        if(!p.cut)return p;
        const axis=p.points?'z':p.w===cabBoard(c)?'x':'y',toe=p.kind==='toe';
        const key=toe?'toe/'+(p.angle?'diag':axis):p.name.split(' · ')[0];
+       const changed=BoardMode.apply(c,p,'corner/'+key,axis);
+       if(!changed)return null;
        return add('corner/'+key,toe?'plinth':p.points?(i===0?'bottom':i===1?'top':'shelf'):
-         p.name.startsWith('Plecy')?'back':'side',p,axis,{material,grain,raw:p.raw||[],aVertical:p.kind==='wall'});
-     });
+         p.name.startsWith('Plecy')?'back':'side',changed,axis,{material,grain,raw:p.raw||[],aVertical:p.kind==='wall'});
+     }).filter(Boolean).concat(free);
      corner.faces=corner.faces.map((p,i)=>add('kit/'+c.cabinetConfig.purpose+'/'+i,'front',p,'y',fronts));
-     return {panels,geometry:g,corner,boards:[],faces:[],kit:corner.faces,nodes,drawers};
+     return {panels,geometry:g,corner,boards:corner.pieces.filter(p=>p.uid),faces:[],kit:corner.faces,nodes,drawers};
    }
-   const shell=g.shell.length||BoardUI.has(c)||CabinetUI.config(c)?g.shell:legacy(c);
-   const boards=[...shell,...g.interior].filter(p=>!skipPlinth||p.name!=='Cokół').map(make);
+   const shell=g.shell.length||BoardUI.has(c)||CabinetUI.config(c)?g.shell:BoardMode.resolve(c,legacy(c));
+   const boards=[...shell,...g.interior].filter(p=>!skipPlinth||p.name!=='Cokół').map(make).concat(free);
    if(c.filler>0&&!BoardUI.has(c)){
      const q={name:'Blenda',x:c.w,y:0,z:0,w:c.filler,d:cabBoard(c),h:c.h,kind:'panel'};
      boards.push(add('legacy/filler','filler',q,'y',fronts));
@@ -340,6 +345,6 @@ const PanelModel=(()=>{
    }
    return {local,shared:sharedRows,all:[...local,...sharedRows]};
  }
- return {cutKeys,cut,edgeFaces,faceNames,faces,finish,manualRole,validRole,validOperations,validOptions,fits,item,skipToe,
+ return {body,cutKeys,cut,edgeFaces,faceNames,faces,finish,manualRole,validRole,validOperations,validOptions,fits,item,skipToe,
    extra,shared,list,set,toggle,resetEdges,allEdges};
 })();

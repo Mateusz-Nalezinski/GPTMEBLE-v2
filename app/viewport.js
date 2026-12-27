@@ -7,7 +7,7 @@ function resolveViewport(motion){
   const geometryByCabinet=reuse?(motion.geometryByCabinet??=new WeakMap()):null;
   const room=level==='room',single=level==='cabinet',locked=view==='plan';
   const side=room&&locked?roomSide:null;
-  const plan=locked&&(room&&!side||single&&(CornerUI.has(C())||BoardUI.active()&&BoardUI.view()==='top'));
+  const plan=locked&&(room&&!side||single&&(BoardUI.active()?BoardUI.view()==='top':CornerUI.has(C())));
   const groups=[];
   for(const f of room?project.furniture:[F()]){
     if(!f)continue;
@@ -16,8 +16,8 @@ function resolveViewport(motion){
     const layout=!room&&!single&&locked?full.arms[kitchenArm]:full;
     const origin=room?rotatePlan(f,0,0,full):[0,0];
     const visible=a=>{
-      if(side)return facingWall(f,a)===side;
-      if(room&&locked&&isKitchen(f)&&planLayer!=='all')return (a.row||'lower')===planLayer;
+      if(side)return Surfaces.visible(f,a,side,full);
+      if(room&&locked&&planLayer!=='all')return Surfaces.inLayer(a,planLayer);
       return true;
     };
     const source=single?[{c:C(),id:C().id,x:0,y:0,z:0,top:C().h,i:ci}]:layout.items.filter(visible);
@@ -38,6 +38,7 @@ function resolveViewport(motion){
     });
     groups.push({f,index,layout,items,shared,x:room?origin[0]+f.x:0,y:room?origin[1]+f.y:0,angle:room?f.rotation:0});
   }
+  if(room)attachFixtures(groups);
   const axis=room?(locked?side:lastSide)||'plan':single?
     (BoardUI.active()?({side:'left',top:'plan',front:'bottom'})[BoardUI.view()]:CornerUI.has(C())?'plan':'bottom'):
     kitchenArm?'left':'bottom';
@@ -47,16 +48,35 @@ function itemPose(a){
   return {x:a.worldX??a.x,y:a.worldY??a.y,z:a.z,angle:a.angle||0};
 }
 
+// An independent top has no permanent owner. Show appliance previews only
+// above a cabinet still touching it and fully covered by its footprint.
+function attachFixtures(groups){
+ const items=groups.flatMap(g=>g.items.map(item=>({item,side:facingWall(g.f,item.a)})));
+ const bases=items.filter(({item})=>['sink','hob'].includes(item.c.cabinetConfig?.purpose));
+ if(!bases.length)return;
+ for(const {item,side} of items){
+   if(Surfaces.piece(item.c)?.role!=='worktop')continue;
+   const box=item.bounds,members=[];
+   for(const {item:b,side:direction} of bases){
+     const q=b.bounds;
+     if(side!==direction||Math.abs(item.a.z-b.a.top)>.01||box[0]>q[0]||box[1]>q[1]||box[2]<q[2]||box[3]<q[3])continue;
+     const x=({bottom:q[0]-box[0],left:q[1]-box[1],top:box[2]-q[2],right:box[3]-q[3]})[side];
+     const y=({bottom:q[1]-box[1],left:box[2]-q[2],top:box[3]-q[3],right:q[0]-box[0]})[side];
+     members.push({x,c:b.c,offset:y,depth:b.c.d});
+   }
+   if(members.length)item.fixtures=worktopFixtures({x:0,h:item.c.h,d:item.c.d,members});
+ }
+}
 function worktopFixtures(p){
  const parts=[];
  const add=(pos,size,color,round=false)=>parts.push({pos,size,color,round});
  for(const a of p.members){
-   const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.h,dx=a.x-p.x;
-   if(use==='hob')add([dx+w*.1,p.d*.15,z],[.8*w,p.d*.7,5],'#344446');
+   const use=CabinetUI.config(a.c)?.purpose,w=a.c.w,z=p.h,dx=a.x-p.x,d=a.depth??p.d,y=a.offset||0;
+   if(use==='hob')add([dx+w*.1,y+d*.15,z],[.8*w,d*.7,5],'#344446');
    if(use==='sink'){
-     add([dx+w*.18,p.d*.22,z],[.64*w,p.d*.55,5],'#96aaa8');
-     add([dx+w*.55,p.d*.75,z],[14,14,80],'#899d9a',true);
-     add([dx+w*.55,p.d*.6,z+65],[14,p.d*.15,14],'#899d9a');
+     add([dx+w*.18,y+d*.22,z],[.64*w,d*.55,5],'#96aaa8');
+     add([dx+w*.55,y+d*.75,z],[14,14,80],'#899d9a',true);
+     add([dx+w*.55,y+d*.6,z+65],[14,d*.15,14],'#899d9a');
    }
  }
  return parts;
@@ -261,7 +281,7 @@ const Studio3D=(()=>{
     function place(parent,pos,size,color,data,wood,shape=cube){
       if(size.some(v=>!Number.isFinite(v)||v<=0))return;
       const [x,y,z]=pos,[w,d,h]=size;
-      const active=data&&(level==='room'?data.fi===fi&&(!isKitchen(F())||data.slot===selectedSlot()):level==='furniture'?
+      const active=data&&(Surfaces.active()?Surfaces.selected(data.fi,data.slot):level==='room'?data.fi===fi&&(!isKitchen(F())||data.slot===selectedSlot()):level==='furniture'?
         data.slot===selectedSlot():data.id===selected&&data.type===selectionType&&PreviewMotion.matches(data));
       const mesh=new T.Mesh(shape,material(color,wood,!!active));
       mesh.position.copy(vec(x+w/2,y+d/2,z+h/2));mesh.scale.set(w,h,d);
@@ -331,6 +351,7 @@ const Studio3D=(()=>{
     }
     function placePanel(parent,p,data,c=null,position=[p.x,p.y,p.z]){
       const pick={...data,panelId:p.uid,edgeFaces:PanelModel.edgeFaces[p.axis]},wood=p.material==='Dąb naturalny'?Number(p.vertical):null;
+      if(BoardMode.active()&&BoardMode.linked(BoardMode.panelId(p))){pick.type='panel';pick.id=BoardMode.panelId(p)}
       if(p.points){
         // Two triangles per segment follow the two caps.
         pick.capTriangles=2*(p.points.length-2);
@@ -405,6 +426,7 @@ const Studio3D=(()=>{
     function cabinet(parent,item){
       const {c,part:data,geometry:g}=item;
       if(item.corner)return corner(parent,c,data,item.corner);
+      for(const {pos,size,color,round} of item.fixtures||[])place(parent,pos,size,color,data,null,round?rod:cube);
       if(hasBaskets(c))baskets(parent,c,data,cabBoard(c));
       const t=cabBoard(c);
       const part=(type,id)=>({...data,type,id});
@@ -615,6 +637,9 @@ const Studio3D=(()=>{
       ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
       const hit=ray.intersectObjects(meshes,false)[0],part=hit?.object.userData.part;
       if(part?.fi==null)return;
+      if(Surfaces.active()){
+        e.stopImmediatePropagation();Surfaces.toggle(part.fi,part.slot);return;
+      }
       pickedPanelId=part.panelId||null;
       if(level==='room'){
         const {point}=hit,f=project.furniture[part.fi];
@@ -624,7 +649,9 @@ const Studio3D=(()=>{
         // A level camera sees the floor edge-on. In this case allow lateral travel.
         const normal=camera.getWorldDirection(new T.Vector3());
         if(Math.abs(normal.y)>.08&&Math.abs(ray.ray.direction.y)>.05)normal.set(0,1,0);
-        sliding={...d,pointer:e.pointerId,x:e.clientX,y:e.clientY,point,normal};
+        const step=point.clone().add(new T.Vector3(0,100,0)).project(camera);
+        const scale=Math.max(.04,Math.abs(step.y-point.clone().project(camera).y)*r.height/200);
+        sliding={...d,lifting:d.lifting||e.shiftKey,scale,pointer:e.pointerId,x:e.clientX,y:e.clientY,point,normal};
         orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
         return;
       }
@@ -658,13 +685,15 @@ const Studio3D=(()=>{
       const d=sliding;if(!d||d.pointer!==e.pointerId)return;
       const x=e.clientX-d.x,y=e.clientY-d.y;
       if(!d.moved&&Math.hypot(x,y)<5)return;
-      if(d.boxes){
+      if(d.boxes&&d.lifting){
+        Guides.elevate(d,Math.round(-y/d.scale));
+      }else if(d.boxes){
         projectPointer(e);
         const delta=roomDragDelta(d.point,d.normal,ray.ray,model.scale.z);
         if(!delta)return;
         moveInRoom(d,delta);
       }else slideSingle(d,100*(x*d.screenAxis[0]+y*d.screenAxis[1])/d.n);
-      refresh();
+      Guides.feedback(d);refresh();
     },true);
     for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
       if(panelDrag?.id===e.pointerId){e.stopImmediatePropagation();finishPanel(type!=='pointerup');return}

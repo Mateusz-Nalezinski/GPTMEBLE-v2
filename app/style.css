@@ -525,7 +525,43 @@ canvas {display:block;width:100%;height:100%;touch-action:none;outline-offset:-3
 #sheetWork .fields{align-items:end}
 #sheetError:empty{display:none}
 #sheetError{color:#a63626;font-size:13px}
+#finishBoards{width:100%;margin-bottom:10px;min-height:38px}
+#properties .edit-boards{width:100%;color:#086359;background:#eff8f6;border:1px solid #94c6be;font-weight:600}
+#properties .edit-boards:hover{background:#dff3ed}
 #pickedPanel{width:100%;margin:0 0 12px;border:1px solid #aacfc7;background:#f0faf7;color:#086359;font-weight:600;min-height:38px;overflow-wrap:anywhere}
 .sheet-work{break-inside:avoid}
 .sheet-work svg{display:block;width:min(100%,360px);height:auto;max-height:230px;margin:12px auto;overflow:visible}
 .sheet-work svg *{vector-effect:non-scaling-stroke}
+
+/* Workspace controls share the edge with zoom, keeping the drawing clear. */
+#measureTools{position:absolute;z-index:4;right:15px;bottom:64px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);padding:3px;gap:2px}
+#measureTools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;font-size:12px;padding:5px 8px}
+#measureTools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#measureTools button[aria-pressed=true]{color:white;background:#08776b}
+.live-mm{z-index:5;pointer-events:none;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);border-radius:11px;box-shadow:var(--shadow);background:#123d3aec;color:white;font-size:13px;font-weight:600;line-height:1.45;letter-spacing:.02em;padding:8px 13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#moveGaps{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 11px;max-width:90%;width:max-content;bottom:110px}
+#moveGaps b{color:#92f2d8}
+#tools:has([data-tool="cornerCab"]){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#tools:has([data-tool="cornerCab"]) .tile{min-height:71px;font-size:12px;line-height:1.15;padding:6px 2px;gap:3px}
+#tools:has([data-tool="cornerCab"]) .tile:nth-child(n+7){min-height:61px}
+#tools:has([data-tool="cornerCab"]) .tile:nth-child(n+7) svg{height:28px}
+#tools :is([data-tool="worktop"],[data-tool="toe"],[data-tool="custom"]){background:#f3faf8;border-color:#badbd3}
+#tools:has([data-tool="cornerCab"]) .tile[data-tool="furniture"]:last-child{grid-column:span 3}
+.surface-actions,.surface-presets{display:flex;flex-wrap:wrap;gap:6px}
+.surface-actions{margin-top:12px}
+#properties .surface-actions button,.surface-presets button{flex:1 1 auto;width:auto;font-size:12px;margin:0;padding:7px;min-height:34px}
+#properties .surface-actions button:first-child{color:#066759;background:#e8f7f2;border-color:#acd6ca}
+#properties .surface-actions button[data-act="surface-multi"]{flex-basis:100%}
+.height-field{margin:12px 0}
+.height-field label.field{display:flex;flex-direction:row;align-items:center;justify-content:space-between}
+.height-field input{width:96px}
+@container(max-width:620px){
+ #measureTools{right:9px;bottom:53px}
+ #measureTools button{font-size:11px;padding:4px 6px}
+ #plateSize{left:10px;bottom:11px;transform:none;padding:7px 9px;font-size:12px}
+ #moveGaps{font-size:11px;bottom:95px}
+}
+@media(max-width:700px){
+ #tools:has([data-tool="cornerCab"]) .tile{min-height:55px;font-size:11px}
+ #tools:has([data-tool="cornerCab"]) .tile svg{height:28px}
+}

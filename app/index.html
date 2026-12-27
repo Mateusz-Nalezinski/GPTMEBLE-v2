@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>GPTMEBLE V2 — Studio</title>
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
   <header>
@@ -51,6 +51,7 @@
         <span id="panelLabel"></span>
       </div>
       <p id="panelHint"></p>
+      <button id="finishBoards" class="primary" data-act="finishBoards" hidden>Gotowe</button>
       <button id="pickedPanel" data-act="editPanel" hidden></button>
       <div id="tools" class="tiles"></div>
       <div id="properties"></div>
@@ -69,6 +70,12 @@
         </div>
       </div>
       <div class="stage" id="stage">
+        <div id="measureTools" class="switch" role="group" aria-label="Narzędzia widoku" hidden>
+          <button type="button" id="measureTool" data-act="measure" aria-pressed="false" title="Pokaż wymiary i odstępy w mm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5v14M22 5v14M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4"/></svg>Wymiaruj</button>
+          <button type="button" id="liftTool" data-act="lift" aria-pressed="false" title="Przeciągaj pionowo lub przytrzymaj Shift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M7 7l5-5 5 5M7 17l5 5 5-5"/></svg>Podnoś</button>
+        </div>
+        <output id="plateSize" class="live-mm" hidden></output>
+        <output id="moveGaps" class="live-mm" hidden></output>
         <canvas id="canvas" tabindex="0" aria-label="Rysunek projektu"></canvas>
         <canvas id="orbit" hidden aria-label="Model mebla"></canvas>
         <button id="sizeW" type="button" class="size-label" hidden></button>
@@ -104,14 +111,17 @@
   <script src="drawers.js"></script>
   <script src="fronts.js"></script>
   <script src="corners.js"></script>
-  <script src="openings.js"></script>
-  <script src="panels.js?v=16"></script>
-  <script src="boards.js?v=16"></script>
-  <script src="panel-editor.js?v=16"></script>
-  <script src="cabinets.js?v=16"></script>
-  <script src="viewport.js?v=16"></script>
-  <script src="dimensions.js"></script>
+  <script src="openings.js?v=18"></script>
+  <script src="panels.js?v=18"></script>
+  <script src="board-mode.js?v=18"></script>
+  <script src="boards.js?v=18"></script>
+  <script src="panel-editor.js?v=18"></script>
+  <script src="cabinets.js?v=18"></script>
+  <script src="viewport.js?v=18"></script>
+  <script src="surfaces.js?v=18"></script>
+  <script src="guides.js?v=18"></script>
+  <script src="dimensions.js?v=18"></script>
   <script src="extensions.js"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

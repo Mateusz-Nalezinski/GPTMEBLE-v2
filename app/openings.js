@@ -128,10 +128,10 @@ const BoardOpenings=(()=>{
    const tr=transform;
    for(const op of item.geometry.openings){
      const x=tr.x+op.x*tr.s,y=tr.y+(item.c.h-top(op))*tr.s,w=op.w*tr.s,h=op.h*tr.s;
-     const n=node(item.c,op.id),active=selected===op.id;
+     const n=BoardMode.active()?item.nodes.get(op.id):node(item.c,op.id),active=selected===op.id;
      hits.push({type:'opening',id:op.id,x,y,w,h});
      if(active)rect(x+1,y+1,w-2,h-2,'#0eac9a1f','#00776c',2);
-     if(!n&&Math.min(w,h)>33){
+     if((!n||BoardMode.active()&&n.kind==='empty'&&!FrontUI.config(n))&&Math.min(w,h)>33){
        const cx=x+w/2,cy=y+h/2;
        ctx.save();ctx.beginPath();ctx.arc(cx,cy,12,0,Math.PI*2);ctx.fillStyle=active?'#00776c':'#ffffffdc';ctx.fill();
        const col=active?'#fff':'#46817b';line(cx-5,cy,cx+5,cy,col,1.8);line(cx,cy-5,cx,cy+5,col,1.8);ctx.restore();

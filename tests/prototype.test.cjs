@@ -26,9 +26,11 @@ function boot(storage=new Map(),pathname="/"){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/corners.js'),'utf8'),ctx,{filename:'corners.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/openings.js'),'utf8'),ctx,{filename:'openings.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panels.js'),'utf8'),ctx,{filename:'panels.js'});
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/board-mode.js'),'utf8'),ctx,{filename:'board-mode.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/boards.js'),'utf8'),ctx,{filename:'boards.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panel-editor.js'),'utf8'),ctx,{filename:'panel-editor.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
+  for(const name of ['surfaces.js','guides.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/extensions.js'),'utf8'),ctx,{filename:'extensions.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/dimensions.js'),'utf8'),ctx,{filename:'dimensions.js'});
@@ -345,8 +347,8 @@ test('Szerokokątne bez sprężyny: komplet z odbojnikiem, tylko nakładany',()=
 
 test('Kreator korpusu: tryb prosty i zaawansowany, kontekst wiszącego, zapis i cofanie',()=>{
   const b=boot();b.click({level:'furniture'});const old=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
-  b.click({tool:'cabinet'});assert.match(b.node('#modalBody').innerHTML,/Gdzie będzie mebel/);assert.doesNotMatch(b.node('#modalBody').innerHTML,/Grubość płyty/);
-  b.drawerClick({cabKey:'location',cabValue:'wall'});b.drawerClick({cabMode:'1'});let body=b.node('#modalBody').innerHTML;assert.match(body,/Grubość płyty/);assert.match(body,/HDF cofnięty/);assert.doesNotMatch(body,/Wys\. nóżek|data-cab-key="support"|data-cab-value="overlay"/);
+  b.click({tool:'upperCabinet'});assert.doesNotMatch(b.node('#modalBody').innerHTML,/Gdzie będzie mebel/);assert.doesNotMatch(b.node('#modalBody').innerHTML,/Grubość płyty/);
+  b.drawerClick({cabMode:'1'});let body=b.node('#modalBody').innerHTML;assert.match(body,/Gdzie będzie mebel/);assert.match(body,/Grubość płyty/);assert.match(body,/HDF cofnięty/);assert.doesNotMatch(body,/Wys\. nóżek|data-cab-key="support"|data-cab-value="overlay"/);
   b.drawerClick({cabKey:'board',cabValue:'22'});assert.equal(b.run('JSON.stringify(project)'),old);b.drawerClick({cabApply:'1'});assert.equal(b.run('C().cabinetConfig.location'),'wall');assert.equal(b.run('C().cabinetConfig.back'),'groove');assert.equal(b.run('cabBoard(C())'),22);assert.equal(b.run('project.board'),18);assert.equal(b.run('undoStack.length'),history+1);assert.equal(b.run('CabinetUI.geometry(C(),project.board).filter(x=>x.kind==="support").length'),0);
   b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),old);b.click({act:'redo'});assert.equal(b.run('C().cabinetConfig.location'),'wall');
 });
@@ -440,11 +442,15 @@ test('Mobile: przycisk frontów nie jest częścią ukrywanego zoomu, ostrzeżen
   assert.match(css,/#panelHint\.appliance-warning\{display:block/);
   assert.match(html,/id="draftStatus"/);
 });
+// Existing files can still opt into the original derived top and joined toe kick.
+function legacySurfaces(b){
+ b.run('for(const c of F().cabinets)if(c.cabinetConfig?.support==="legs"){c.cabinetConfig.support="plinth";c.plinth=c.cabinetConfig.leg}setLayout(F(),{worktop:true,continuousPlinth:true});render()');
+}
 function kitchen(b){b.click({act:'new'});b.choose('kitchen');b.drawerClick({cabApply:'1'});assert.equal(b.run('level'),'furniture')}
 function addRow(b,upper=false){b.click({tool:upper?'upperCabinet':'cabinet'});b.drawerClick({cabApply:'1'});b.click({level:'furniture'})}
 function changeField(b,field,value,min,max){b.listeners.get('change')({target:{dataset:{field},type:'number',value:String(value),min:String(min),max:String(max)}})}
 test('Kuchnia: dwa rzędy, osobne domyślne wymiary, prawdziwa wysokość i wspólny tył',()=>{
- const b=boot();kitchen(b);addRow(b);addRow(b,true);
+ const b=boot();kitchen(b);addRow(b);addRow(b,true);legacySurfaces(b);
  assert.equal(b.run('C().cabinetConfig.location'),'wall');assert.equal(b.run('C().d'),320);
  assert.deepEqual(JSON.parse(b.run('JSON.stringify(furnitureLayout(F()).items.map(a=>[a.row,a.x,a.y,a.z]))')),[['lower',0,25,100],['lower',600,25,100],['upper',0,215,1400]]);
  assert.equal(b.run('furnitureWidth(F())'),1200);assert.equal(b.run('furnitureLayout(F()).height'),2120);
@@ -499,7 +505,7 @@ test('Kuchnia demonstracyjna: prawdziwe wnęki, blat, cokół, blendy i fronty �
  b.click({view:'iso'});b.click({level:'room'});b.click({tool:'rotate'});b.click({view:'iso'});
 });
 test('AGD jako niezależna wnęka między korpusami: geometria, szczeliny, cofanie i zapis',()=>{
- const b=boot();kitchen(b);addRow(b);const id=b.run('F().cabinets[1].id');pickExtra(b,'dishwasher');
+ const b=boot();kitchen(b);addRow(b);legacySurfaces(b);const id=b.run('F().cabinets[1].id');pickExtra(b,'dishwasher');
  assert.equal(b.run('F().cabinets.length'),2);assert.equal(b.run('selectedExtra().type'),'dishwasher');assert.doesNotMatch(b.node('#properties').innerHTML,/Edytuj wnętrze/);
  b.click({tool:'cabLeft'});assert.equal(b.run('slotEntries(F())[1].c.type'),'dishwasher');
  assert.equal(b.run('drawerContext(F().cabinets[0],F().cabinets[0].tree.id).edge.r'),3);
@@ -512,7 +518,7 @@ test('AGD jako niezależna wnęka między korpusami: geometria, szczeliny, cofan
  b.click({act:'undo'});assert.equal(b.run('selectedExtra().type'),'dishwasher');
 });
 test('Wolna przestrzeń dzieli blat; świadome przykrycie łączy odcinki; zmiana poziomu ostrzega',()=>{
- const b=boot();kitchen(b);addRow(b);pickExtra(b,'gap');b.click({tool:'cabLeft'});
+ const b=boot();kitchen(b);addRow(b);legacySurfaces(b);pickExtra(b,'gap');b.click({tool:'cabLeft'});
  assert.equal(b.run('furnitureLayout(F()).worktops.length'),2);b.click({act:'toggleCover'});
  assert.equal(b.run('furnitureLayout(F()).worktops.length'),1);assert.equal(b.run('furnitureLayout(F()).worktops[0].w'),1500);
  changeField(b,'extra.h',780,100,4000);assert.equal(b.run('furnitureLayout(F()).worktops.length'),2);assert.match(b.node('#panelHint').textContent,/Różne wysokości/);
@@ -766,7 +772,7 @@ test('Równe pola uwzględniają wszystkie grubości i wadliwy import nie przech
  assert.equal(b.run('C().tree.frontConfig={type:"swing",rows:[null]};validProject(project)'),false);
 });
 test('Dokumentacja zachowuje K5 i wykazuje blat i cokół jednokrotnie',()=>{
- const b=auditCabinet();
+ const b=auditCabinet();legacySurfaces(b);
  b.run('const base=clone(C());F().cabinets=Array.from({length:5},(_,i)=>({...clone(base),id:"c"+i}));ci=4;render()');
  assert.match(b.run('parts()[0].name'),/^K5/);assert.match(b.run('mountingDoc()'),/Korpus 5/);
  b.run('F().cabinets.length=2;ci=0;level="furniture";setLayout(F(),{continuousPlinth:true,worktop:true})');
@@ -1145,7 +1151,7 @@ test('Narożniki · wszystkie poziomy, zapis, dokumenty i powrót do 2D',()=>{
 });
 test('Narożna L · dwa różne ramiona, wycięcie i długość obrzeża',()=>{
  assert.equal(kitchenKit('cornerL','built').run('furnitureLayout(F()).worktops.length'),0);
- const b=kitchenKit('cornerL','counter');b.run('C().d=730;C().w=878');
+ const b=kitchenKit('cornerL','counter');legacySurfaces(b);b.run('C().d=730;C().w=878');
  const a=b.run('cornerModel(C()).pieces[0]');
  assert.equal(a.area,878*730-368*220);assert.equal(a.band,368+220+2*510);
  assert.equal(a.cutLength,2*(878+730));
@@ -1204,7 +1210,7 @@ test('Narożnik → blenda → zlew · wspólna linia frontów, blatu i cokołu'
  for(const purpose of ['cornerL','cornerFold','corner45']){
   const b=kitchenKit(purpose,'counter');
   b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'sink'});b.drawerClick({cabApply:'1'});
-  b.click({level:'furniture'});b.run('ci=0');b.click({tool:'addFiller'});
+  b.click({level:'furniture'});legacySurfaces(b);b.run('ci=0');b.click({tool:'addFiller'});
   for(const overhang of [25,0,50]){
    b.run('setLayout(F(),{overhang:'+overhang+'})');
    const l=b.run('furnitureLayout(F())'),[corner,filler,sink]=l.items;
@@ -1302,7 +1308,7 @@ test('Kuchnia · słupek w środku automatycznie rozdziela górny rząd',()=>{
 });
 test('Kuchnia · rama L z drugim ramieniem w 2D, zapis i obie krawędzie blatu',()=>{
  const b=kitchenKit('cornerL','counter');b.click({act:'armB'});assert.equal(b.run('kitchenArm'),1);
- addRow(b);assert.equal(b.run('C().arm'),1);
+ addRow(b);legacySurfaces(b);assert.equal(b.run('C().arm'),1);
  b.click({tool:'addFiller'});assert.equal(b.run('selectedExtra().arm'),1);
  assert.equal(b.run('validProject(project)'),true);
  const l=b.run('furnitureLayout(F())'),a=l.items.find(x=>!x.arm),r=l.items.filter(x=>x.arm).at(-1);
@@ -1350,7 +1356,7 @@ test('UI-04 · wybór ściany bez szafki narożnej, niezależne moduły i wspól
  b.click({act:'undo'});assert.equal(b.run('F().layout.spanB'),undefined);
 });
 test('UI-04 · wolny ruch 2D tworzy przerwę, nie przesuwa sąsiada i nie pozwala przeskoczyć przez niego',()=>{
- const b=boot();kitchen(b);addRow(b);
+ const b=boot();kitchen(b);addRow(b);legacySurfaces(b);
  const h=b.run('hits.find(x=>x.i===1)'),x=h.x+h.w/2,y=h.y+h.h/2;
  b.pointer('pointerdown',x,y);b.pointer('pointermove',x+70,y);b.pointer('pointerup',x+70,y);
  assert.ok(b.run('C().wallX')>600);
@@ -1490,7 +1496,7 @@ test('UI-06 · starszy autozapis z wiszącą przesuniętą na przeciwległą śc
  assert.equal(next.run('validProject(project)'),true);
 });
 
-test('UI-06 · dodawanie sąsiednich dolnych na północy zachowuje jeden blat i położenie pierwszej',()=>{
+test('UI-06 · dolne na północy zachowują położenie, wspólny blat powstaje na żądanie',()=>{
  const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
  b.click({act:'room-top'});b.click({tool:'cabinet'});b.drawerClick({cabApply:'1'});
  const old=b.run('roomBox(F(),furnitureLayout(F()).items[0]).join()');
@@ -1498,9 +1504,16 @@ test('UI-06 · dodawanie sąsiednich dolnych na północy zachowuje jeden blat i
  assert.equal(b.run('project.furniture.length'),1);
  assert.equal(b.run('F().cabinets.length'),2);
  assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[0]).join()'),old);
- assert.equal(b.run('furnitureLayout(F()).worktops.length'),1);
+ assert.equal(b.run('furnitureLayout(F()).worktops.length'),0);
  assert.equal(b.run('layoutConfig(F()).upperHeight'),1400);
  assert.equal(b.run('hits.length'),2);
+ b.click({act:'surface-multi'});
+ const h=b.run('hits[0]');
+ b.pointer('pointerdown',h.x+h.w/2,h.y+h.h/2);
+ b.click({act:'surface-worktop'});b.choose('ok');
+ assert.equal(b.run('C().panels[0].role'), 'worktop');
+ assert.equal(b.run('C().w'),1200);
+ assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[0])[1]'),0);
 });
 
 test('UI-09 · jeden przełącznik widoku, zestawienia i powrót ze ściany bez utraty pozycji',()=>{
@@ -2419,4 +2432,199 @@ test('UI-16 · rozkrój, montaż i plik projektu rozróżniają obrys oraz stron
  assert.match(b.node('#doc').innerHTML,/Otwór Ø 6/);
  assert.match(b.run('partsCSV()'),/Obrys XY/);
  assert.equal(boot(b.storage).run(get+'.holes[0].face'),'Z+');
+});
+
+function selectPart(b,id){b.node('#boardPick').onchange({target:{value:id}})}
+test('UI-17 · wejście w płyty i wyjście bez zmian zachowuje szafkę, szuflady i historię',()=>{
+ const b=boot();b.click({view:'iso'});
+ const before=b.run('JSON.stringify(project)'),n=b.run('undoStack.length');
+ assert.match(b.node('#properties').innerHTML,/Edytuj płyty/);
+ b.click({act:'editBoards'});
+ assert.equal(b.run('BoardMode.active()&&!BoardUI.has(C())&&BoardUI.active()'),true);
+ assert.equal(b.run('BoardMode.work().panels.filter(p=>p.role==="shelf").length'),2);
+ assert.equal(b.run('lastScene.groups[0].items[0].drawers.size'),1);
+ assert.equal(b.node('#finishBoards').hidden,false);
+ b.click({act:'finishBoards'});
+ assert.equal(b.run('JSON.stringify(project)'),before);
+ assert.equal(b.run('undoStack.length'),n);
+ assert.equal(b.run('view'), 'iso');
+});
+test('UI-17 · zmiana boku w gotowej szafce trafia do rysunku i rozkroju, pozostawia sąsiada i blat',()=>{
+ const b=boot();kitchen(b);addRow(b);legacySurfaces(b);
+ const keep=b.run('JSON.stringify(F().cabinets[0])'),id=b.run('C().id');
+ b.click({act:'editBoards'});selectPart(b,'shell/left');
+ b.click({tool:'board-grain'});b.click({tool:'board-edge-0'});
+ b.run("BoardUI.applySize('h',625)");
+ assert.equal(b.run('BoardUI.current().h'),625);
+ b.click({act:'undo'});assert.notEqual(b.run('BoardUI.current().h'),625);
+ b.click({act:'redo'});
+ const r=boot(b.storage);
+ assert.equal(r.run('BoardMode.active()&&BoardUI.current().h'),625);
+ r.click({act:'finishBoards'});assert.equal(r.run('level'),'furniture');
+ assert.equal(r.run('C().id'),id);assert.equal(r.run('JSON.stringify(F().cabinets[0])'),keep);
+ assert.equal(r.run('furnitureLayout(F()).worktops[0].w'),1200);
+ assert.equal(r.run('parts().some(p=>p.sheet.key==="shell/left"&&p.sheet.grain==="B"&&p.sheet.h===625&&p.sheet.cut.includes(625))'),true);
+ r.click({view:'iso'});
+ assert.equal(r.run('lastScene.groups[0].items[1].boards.find(p=>p.key==="shell/left").h'),625);
+ assert.equal(r.run('validProject(project)'),true);
+});
+test('UI-17 · półka zmienia pola, można dodać front oraz przesunąć, powielić i usunąć dodatkową płytę',()=>{
+ const b=auditCabinet();b.click({tool:'shelf'});b.click({act:'editBoards'});
+ selectPart(b,b.run('"interior/"+C().tree.id'));
+ b.run("BoardUI.change('z',395)");
+ assert.equal(b.run('BoardMode.fields()[1].h'),377);
+ const initial=b.run('C().tree.ratio');
+ b.run("BoardUI.start(selected);BoardUI.movement(drag,{z:31});BoardUI.movement(drag,{z:0});stopDrag()");
+ assert.equal(b.run('C().tree.ratio'),initial);
+ selectPart(b,b.run('C().tree.a.id'));
+ b.click({tool:'board-field-front'});b.drawerClick({frontApply:''});
+ assert.equal(b.run('frontGroups(C()).length'),1);
+ b.click({tool:'board-free'});
+ b.choose('ok',manualFields({name:'Moja płyta',axis:'z',material:'Biały',x:30,y:100,z:100,w:400,d:300,h:18}));
+ assert.equal(b.run('C().freePanels[0].name'),'Moja płyta');
+ b.run("BoardUI.change('z',125)");
+ b.click({tool:'board-copy'});assert.equal(b.run('C().freePanels.length'),2);
+ b.click({tool:'board-delete'});assert.equal(b.run('C().freePanels[0].z'),125);
+ b.click({act:'finishBoards'});assert.equal(b.run('parts().filter(p=>p.sheet.name==="Moja płyta").length'),1);
+ assert.equal(boot(b.storage).run('C().freePanels.length'),1);
+ assert.equal(b.run('validProject(project)'),true);
+});
+test('UI-17 · usuwanie i przywracanie płyty nie usuwa wyposażenia, import sprawdza poprawki',()=>{
+ const b=auditCabinet();b.click({act:'editBoards'});selectPart(b,'shell/front-rail');
+ b.click({tool:'board-delete'});
+ assert.equal(b.run('parts().some(p=>p.sheet.key==="shell/front-rail")'),false);
+ assert.equal(b.run('validProject(project)'),true);
+ assert.equal(b.run('let corrupt17=clone(project);corrupt17.furniture[0].cabinets[0].boardEdits[0].w="bad";validProject(corrupt17)'),false);
+ b.click({act:'resetBoards'});b.choose('ok');
+ assert.equal(b.run('parts().some(p=>p.sheet.key==="shell/front-rail")'),true);
+});
+test('UI-18 · Wymiaruj mierzy luz między płytami i nie modyfikuje projektu',()=>{
+ const b=auditCabinet();b.click({tool:'shelf'});
+ const before=b.run('JSON.stringify(project)');
+ b.click({act:'measure'});
+ assert.ok(b.run('Guides.gaps(lastScene.groups[0].items[0].boards,"z","x",720,600).some(g=>g.end-g.start===333)'));
+ assert.ok(b.run('Guides.gaps(lastScene.groups[0].items[0].boards,"x","z",600,720).some(g=>g.end-g.start===564)'));
+ b.click({act:'measure'});b.click({act:'editBoards'});selectPart(b,'shell/left');b.click({view:'iso'});
+ assert.equal(b.node('#measureTool').hidden,true);
+ assert.match(b.node('#plateSize').textContent,/18 mm/);
+ assert.equal(b.run('JSON.stringify(project)'),before);
+ const old=b.node('#plateSize').textContent;
+ b.run('BoardUI.start(selected,{axis:"z",sign:1});BoardUI.movement(drag,{z:-50});draw()');
+ assert.notEqual(b.node('#plateSize').textContent,old);b.run('stopDrag()');
+});
+test('UI-19 · podnoszenie, odległości do przeszkód i ścian, ukrywanie pomocy, zapis oraz cofnięcie',()=>{
+ const b=boot();kitchen(b);addRow(b);b.click({level:'room'});b.click({act:'lift'});
+ const h=b.run('hits.find(h=>h.i===1)'),x=h.x+h.w/2,y=h.y+h.h/2;
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',x,y-50);
+ assert.ok(b.run('C().lift>0'));assert.equal(b.node('#moveGaps').hidden,false);
+ assert.equal(b.run('Guides.distances(drag)[0]'),0);
+ assert.equal(b.run('Guides.distances(drag)[1]'),b.run('project.room.w-F().x-1200'));
+ b.pointer('pointerup',x,y-50);assert.equal(b.node('#moveGaps').hidden,true);
+ const lift=b.run('C().lift');
+ assert.equal(b.run('F().cabinets[0].lift'),undefined);
+ assert.equal(boot(b.storage).run('C().lift'),lift);
+ b.click({view:'iso'});assert.equal(b.run('lastScene.groups[0].items[1].pose.z'),100+lift);
+ b.click({act:'undo'});assert.equal(b.run('C().lift'),undefined);
+});
+test('UI-19 · obiekt z płyt na ścianie i w 3D korzysta z tej samej wysokości i współrzędnych',()=>{
+ const b=manualFurniture();b.click({tool:'board-bottom'});b.click({level:'room'});
+ b.run('F().y=0;F().x=170;render()');
+ b.click({act:'room-top'});assert.equal(b.run('wallEntries(roomSide).length'),1);
+ assert.equal(b.run('lastScene.groups[0].items[0].boards.length'),1);
+ b.run('Guides.setHeight(477)');
+ const box=b.run('lastScene.groups[0].items[0].bounds.join()');
+ b.click({view:'iso'});assert.equal(b.run('lastScene.groups[0].items[0].pose.z'),477);
+ assert.equal(b.run('lastScene.groups[0].items[0].bounds.join()'),box);
+ assert.equal(b.run('validProject(project)'),true);
+});
+test('UI-20 · kafelki otwierają właściwy typ, nowe szafki powstają bez blatu i bez cokołu',()=>{
+ for(const [key,location] of [['cabinet','counter'],['tall','built'],['floorCab','floor'],['upperCabinet','wall'],['cornerCab','counter']]){
+  const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+  assert.match(b.node('#tools').innerHTML,new RegExp('data-tool="'+key+'"'));
+  b.click({tool:key});assert.doesNotMatch(b.node('#modalBody').innerHTML,/Gdzie będzie mebel/);
+  b.drawerClick({cabApply:'1'});
+  assert.equal(b.run('C().cabinetConfig.location'),location);
+  if(key==='cornerCab')assert.equal(b.run('CornerUI.has(C())'),true);
+  assert.equal(b.run('furnitureLayout(F()).worktops.length+furnitureLayout(F()).plinths.length'),0);
+  assert.equal(b.run('PanelModel.list().all.some(p=>["worktop","plinth"].includes(p.sheet.role))'),false);
+ }
+});
+test('UI-20 · dwa korpusy, jeden niezależny blat i cokół w czterech kierunkach',()=>{
+ for(const side of ['top','right','bottom','left']){
+  const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+  b.click({act:'room-'+side});
+  for(let i=0;i<2;i++){b.click({tool:'cabinet'});b.drawerClick({cabApply:'1'})}
+  const keep=b.run('JSON.stringify(project.furniture[0])');
+  for(const type of ['worktop','plinth']){
+   b.run('fi=ci=0;render()');b.click({act:'surface-multi'});
+   b.run('Surfaces.toggle(0,F().cabinets[1].id)');
+   b.click({act:'surface-'+type});b.choose('ok');
+   assert.equal(b.run('C().panels[0].role'),type);
+   assert.equal(b.run('C().w'),1200);
+   assert.equal(b.run('C().h'),type==='worktop'?38:97);
+   assert.equal(b.run('C().lift'),type==='worktop'?820:0);
+   assert.equal(b.run('JSON.stringify(project.furniture[0])'),keep);
+   assert.equal(b.run('roomConflict(F(),furnitureLayout(F()),C().id)'),false);
+   assert.equal(b.run('parts().filter(p=>p.sheet.role==="'+type+'").length'),1);
+   assert.equal(b.run('validProject(project)'),true);
+  }
+  assert.equal(boot(b.storage).run('project.furniture.length'),3);
+ }
+});
+test('UI-20 · osobny blat ma własny wymiar, dekor, położenie i historię',()=>{
+ const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+ b.click({tool:'worktop'});b.choose('ok',manualFields({w:1800,d:900,h:38,lift:800,material:'Grafit'}));
+ assert.equal(b.run('C().panels[0].material'),'Grafit');
+ b.click({act:'surface-edit'});b.choose('ok',manualFields({d:925,w:1620,h:40,lift:1080,material:'Biały'}));
+ assert.equal(b.run('C().panels[0].d'),925);
+ assert.equal(b.run('parts()[0].t'),40);
+ assert.equal(b.run('validProject(project)'),true);
+ b.click({act:'undo'});assert.equal(b.run('C().d'),900);
+ b.click({act:'redo'});assert.equal(b.run('C().lift'),1080);
+});
+
+test('UI-17 · podziały w trybie płyt tworzą rzeczywiste pola i pozostają w korpusie',()=>{
+ const b=auditCabinet();b.click({act:'editBoards'});
+ b.click({tool:'board-shelf'});assert.equal(b.run('BoardUI.current().role'),'shelf');
+ b.click({tool:'board-divider'});assert.equal(b.run('BoardUI.current().role'),'divider');
+ assert.equal(b.run('BoardMode.fields().length'),3);
+ b.click({act:'finishBoards'});
+ assert.equal(b.run('C().tree.a.axis'),'x');
+ assert.equal(b.run('validProject(project)'),true);
+ assert.equal(b.run('const bad17=clone(project);bad17.furniture[0].cabinets[0].boardEdits=[{key:"shell/left",h:-9999}];validProject(bad17)'),false);
+});
+test('UI-19 · zbliżenie do ściany i wiszącej szafki ogranicza ruch, nie psuje pozycji pozostałych',()=>{
+ const b=boot();kitchen(b);addRow(b,true);
+ b.run('ci=0;level="room";project.room.walls.push({x1:1600,y1:0,x2:1600,y2:2100});render()');
+ b.run('let drag19=startRoomDrag(fi,furnitureLayout(F()).items[0])');
+ assert.equal(b.run('Guides.distances(drag19)[1]'),100);
+ b.run('Guides.elevate(drag19,1200);endRoomDrag(drag19)');
+ assert.equal(b.run('C().lift'),580);
+ assert.equal(b.run('furnitureLayout(F()).items[0].top'),1400);
+ assert.equal(b.run('furnitureLayout(F()).items[1].z'),1400);
+ assert.equal(b.run('validProject(project)'),true);
+});
+test('UI-20 · edycja przy ścianie zachowuje tył blatu, warstwa odsłania meble, podgląd zlewu zależy od położenia blatu',()=>{
+ const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+ b.click({act:'room-bottom'});b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'sink'});b.drawerClick({cabApply:'1'});
+ b.click({act:'surface-worktop'});b.choose('ok');
+ b.click({act:'surface-edit'});b.choose('ok',manualFields({d:905}));
+ assert.equal(b.run('F().y+C().d'),b.run('project.room.h'));
+ assert.equal(b.run('C().d'),905);
+ b.click({view:'iso'});assert.equal(b.run('lastScene.groups[1].items[0].fixtures.length'),3);
+ b.run('Guides.setHeight(950)');assert.equal(b.run('lastScene.groups[1].items[0].fixtures'),undefined);
+ b.click({view:'plan'});b.click({act:'room-topview'});
+ assert.match(b.node('#properties').innerHTML,/layer-surfaces/);
+ b.click({act:'layer-lower'});assert.equal(b.run('hits.length'),1);assert.equal(b.run('fi'),0);
+ b.click({act:'layer-surfaces'});assert.equal(b.run('hits.length'),1);assert.equal(b.run('fi'),1);
+ assert.equal(b.run('validProject(project)'),true);
+});
+test('UI-20 · wspólny element wymaga sąsiedztwa, a standardowe głębokości zachowują własną grubość',()=>{
+ const b=boot();kitchen(b);addRow(b);
+ b.run('F().cabinets[1].wallX=700;render()');b.click({act:'surface-multi'});
+ b.run('Surfaces.toggle(fi,F().cabinets[0].id)');
+ for(const k of ['worktop','plinth'])assert.ok(b.run('Surfaces.plan("'+k+'").error'));
+ b.click({act:'surface-cancel'});b.click({level:'room'});b.click({tool:'worktop'});
+ for(const n of [600,900,1200])assert.match(b.node('#modalBody').innerHTML,new RegExp('depth-'+n));
+ b.choose('cancel');assert.equal(b.run('project.furniture.length'),1);
 });
