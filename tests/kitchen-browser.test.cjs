@@ -5,7 +5,7 @@ const {spawnSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
 const chrome=process.env.CHROME_BIN||'google-chrome';
 const available=spawnSync(chrome,['--version']).status===0;
-test('UI-04/10/11 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzutów z bryłami 3D',
+test('UI-04/10/11/12 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzutów z bryłami 3D',
  {skip:!available&&!process.env.GITHUB_ACTIONS?'Brak Chrome':false},()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kitchen-ui-'));
  try{
@@ -178,6 +178,43 @@ test('UI-04/10/11 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzut
     click('[data-view="plan"]');checkBoards(680.5,2190,true);
     click('[data-act="undo"]');
     if(JSON.stringify(project)!==beforeDrag)throw Error('resize undo');
+    {
+      act('new');click('[data-choice="custom"]');click('[data-choice="ok"]');
+      if(!BoardUI.active()||parts().length)throw Error('manual start');
+      const tool=k=>click('[data-tool="board-'+k+'"]');
+      for(const k of ['left','right','bottom','top','shelf','back'])tool(k);
+      click('[data-choice="ok"]');
+      const picker=document.querySelector('#boardPick');
+      picker.selectedIndex=5;picker.dispatchEvent(new Event('change',{bubbles:true}));
+      if(BoardUI.current().name!=='Półka')throw Error('board picker');
+      tool('edit');
+      click('[name="edge1"]');click('[name="edge2"]');click('[data-choice="ok"]');
+      if(parts()[4].band!==1071)throw Error('edge bands');
+      const manualMesh=id=>{
+       let result;
+       last.scene.traverse(n=>{if(n.isMesh&&n.userData.part?.type==='panel'&&n.userData.part.id===id)result=n});
+       if(!result)throw Error('missing panel '+id);
+       return result;
+      };
+      for(const projection of ['side','top','front']){
+        tool('view-'+projection);
+        const panels=hits.filter(h=>h.type==='panel');
+        if(panels.length!==6)throw Error('missing targets');
+        for(const h of panels)aligned(manualMesh(h.id).getWorldPosition(new ThreeView.Vector3()),[h.x+h.w/2,h.y+h.h/2],projection+' '+h.id);
+      }
+      click('[data-view="iso"]');act('cam-front');
+      const q=BoardUI.current(),base=q.z;
+      const [mx,my]=screen(manualMesh(q.id).getWorldPosition(new ThreeView.Vector3()));
+      const bounds=el.getBoundingClientRect();
+      const push=(type,delta)=>el.dispatchEvent(new PointerEvent(type,{
+        clientX:bounds.left+mx,clientY:bounds.top+my+delta,pointerId:66,isPrimary:true,button:0,bubbles:true
+      }));
+      push('pointerdown',0);push('pointermove',-45);push('pointerup',-45);
+      if(!(BoardUI.current().z>base)||!validProject(project))throw Error('3D board drag '+BoardUI.current().z);
+      if(manualMesh(q.id).position.y!==q.z+q.h/2)throw Error('3D board position');
+      click('[data-view="plan"]');click('[data-act="undo"]');
+      if(BoardUI.current().z!==base)throw Error('3D board undo');
+    }
     document.body.dataset.result='ok';
    }catch(err){document.body.dataset.result=String(err)}
   `;

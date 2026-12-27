@@ -193,6 +193,7 @@ const CabinetUI=(()=>{
   function partition(span,ratio,t){const offset=span*ratio,valid=Number.isFinite(offset)&&offset-t/2>=1&&span-offset-t/2>=1;return {offset,thickness:t,valid}}
   function shelfSettings(n){const s=n?.shelfConfig;return {version:1,kind:s?.version===1&&s.kind==='adjustable'?'adjustable':'fixed',front:s?.version===1&&Number.isFinite(s.front)?clamp(s.front,0,200):constructionPolicy.front,rear:constructionPolicy.rear}}
   function resolveConstruction(c,fallback){
+    if(Array.isArray(c.panels))return BoardUI.geometry(c);
     if(CornerUI.has(c)){
       const m=CornerUI.model(c,board(c,fallback));
       return {version:1,reference:false,kit:null,policy:'corner-preview',shell:m.pieces.map((p,i)=>({...p,id:c.id+'/corner/'+i})),

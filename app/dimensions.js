@@ -22,11 +22,17 @@ const CabinetSize=(()=>{
     labels.w.style.visibility=labels.h.style.visibility='';
     labels.w.hidden=labels.h.hidden=true;edges=[];
   }
+  function target(key){
+    if(!BoardUI.active())return {obj:C(),name:t(names[key])+' korpusu',value:C()[key]};
+    const {obj,keys,caption}=BoardUI.dimensionsOnScreen();
+    return {obj,name:caption[keys[key]]+(obj===C()?' obrysu':' płyty'),value:obj[keys[key]]};
+  }
   function open(key){
     if(drag||labels[key].hidden||!C())return;
-    dismiss();editing={key,c:C()};
-    input.value=String(C()[key]).replace('.',',');
-    input.setAttribute?.('aria-label',t(names[key])+' korpusu [mm]');
+    const {obj,name,value}=target(key);
+    dismiss();editing={key,c:C(),obj};
+    input.value=String(value).replace('.',',');
+    input.setAttribute?.('aria-label',name+' [mm]');
     form.hidden=false;labels[key].style.visibility='hidden';
     placeInput(labels[key]);
     input.focus({preventScroll:true});input.select();
@@ -38,11 +44,11 @@ const CabinetSize=(()=>{
   }
   function finish(save,focus=true){
     if(!editing)return;
-    const {key,c}=editing;
+    const {key,c,obj}=editing;
     editing=null;form.hidden=true;
     labels[key].style.visibility='';
     const raw=input.value.trim().replace(',','.');
-    if(save&&c===C()&&raw)apply(key,/^\d+(\.\d+)?$/.test(raw)?Number(raw):NaN);
+    if(save&&c===C()&&obj===target(key).obj&&raw)apply(key,/^\d+(\.\d+)?$/.test(raw)?Number(raw):NaN);
     if(focus&&!labels[key].hidden)labels[key].focus({preventScroll:true});
   }
   function candidate(c,key,value){
@@ -73,6 +79,7 @@ const CabinetSize=(()=>{
     return '';
   }
   function apply(key,value){
+    if(BoardUI.active())return BoardUI.applySize(key,value);
     const c=C();
     if(!c||extraSelected||value===c[key])return;
     const [min,max]=CabinetUI.sizeRange(c.cabinetConfig,key);
@@ -85,10 +92,10 @@ const CabinetSize=(()=>{
   }
 
   function label(key,x,y,vertical=false,prefix=''){
-    const el=labels[key],value=String(docMM(C()[key])).replace('.',',')+' mm';
+    const el=labels[key],info=target(key),value=String(docMM(info.value)).replace('.',',')+' mm';
     el.hidden=false;el.textContent=prefix+value;
-    el.title='Zmień wymiar · '+t(names[key]).toLowerCase()+' korpusu';
-    el.setAttribute?.('aria-label',t(names[key])+' korpusu, '+value);
+    el.title='Zmień wymiar · '+info.name.toLowerCase();
+    el.setAttribute?.('aria-label',info.name+', '+value);
     const moving=drag?.type==='size'&&drag.key===key;
     el.className='size-label'+(vertical?' vertical':'')+(moving?' moving':'');
     const mx=vertical?18:43,my=vertical?43:18;
@@ -110,6 +117,16 @@ const CabinetSize=(()=>{
   function paint(scene){
     const single=scene.single,frame=transform;
     if(!scene.locked||mode||!C()||extraSelected||scene.room&&!scene.side)return clear();
+    if(BoardUI.has(C())){
+      if(!single)return clear();
+      const {x,y,w,h,obj}=BoardUI.dimensionsOnScreen();
+      if(editing&&editing.obj!==obj)clear();
+      edges=[];
+      const top=frame.y-27,left=frame.x-27;
+      dim(x,top,x+w,top,'');dim(left,y,left,y+h,'');
+      label('w',x+w/2,top);label('h',left,y+h/2,true);
+      return;
+    }
     const box=single?{x:frame.x,y:frame.y,w:frame.w*frame.s,h:frame.h*frame.s}:
       hits.find(h=>h.fi===fi&&h.id===selectedSlot());
     if(!box)return clear();
