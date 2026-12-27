@@ -10,7 +10,7 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 
 - Kliknij nazwę projektu, aby otworzyć plik JSON lub utworzyć projekt. Wypróbuj **Nowy projekt → Przykłady i wzorce → Kuchnia L**.
 - Wybierz **Pomieszczenie** i kliknij nazwę ściany. Dwuklik szafki otwiera jej wnętrze. W 2D kółko myszy lub dwa palce zmieniają skalę. Przeciągnij tło po powiększeniu. Naciśnij wartość procentową, aby przywrócić cały widok.
-- W **Pomieszczeniu** wybierz **Dodaj korpus**. Po zatwierdzeniu program znajdzie wolne miejsce. W 2D i 3D przeciągnij szafkę, aby ją przesunąć. W zestawie kuchennym **Obróć szafkę** oddziela i obraca wskazany element, a **Obróć zestaw** obraca całość.
+- W **Pomieszczeniu** kliknij od razu rodzaj szafki, np. **Dolna**, **Wisząca**, **Wysoka** lub **Narożna**. Po zatwierdzeniu program znajdzie wolne miejsce. W 2D i 3D przeciągnij szafkę, aby ją przesunąć. W zestawie kuchennym **Obróć szafkę** oddziela i obraca wskazany element, a **Obróć zestaw** obraca całość.
 - Kliknij dwukrotnie lub stuknij dwa razy widoczną krawędź prostokątnej formatki w **Korpus → 2D** albo w 3D. Powtórzenie przywraca poprzedni stan oklejenia.
 - Kliknij nazwę w **Zestawienia → Formatki** albo zaznacz płytę w 3D i użyj przycisku w lewym panelu. Możesz ustawić materiał, obrócić słoje i zmienić oklejenie poszczególnych krawędzi. Wymiary korpusu nadal zmienisz w jego ustawieniach.
 - W **Otwory i frezowanie** wybierz stronę płyty. Wpisz pozycję i wymiary w mm, kliknij **Dodaj otwór** lub **Dodaj frez prostokątny**, następnie **Zapisz**. Rysunki znajdziesz w **Montażu**. Współrzędne U i V liczymy od lewej i od dołu, patrząc na wybraną stronę od zewnątrz.
@@ -22,6 +22,20 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 - Kliknij półkę, szuflady lub front, aby zobaczyć pasujące kafelki. Przeciągnij krawędź podziału albo wpisz jej położenie. Przycisk Pokaż wnętrze / Pokaż fronty przełącza widok.
 - Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
 - W 3D przeciągnij tło, aby obrócić model. Przycisk 2D przywraca rzut bez perspektywy. Kółko przybliża, prawy przycisk przesuwa. Na telefonie użyj dwóch palców do przybliżania i przesuwania. Kliknij półkę lub front, żeby wyświetlić kafelki. Przy braku WebGL 2 pozostaje prosty podgląd. Zapis i odczyt używają lokalnego JSON. Autozapis przechowuje ostatni projekt w tej samej przeglądarce; nowy projekt lub import zastępuje kopię. Zachowuj osobne pliki JSON na dłużej.
+
+## Edycja gotowej szafki
+
+- Wybierz szafkę i kliknij **Edytuj płyty**. Wskaż płytę na rysunku albo na liście. Możesz zmienić jej wymiary, położenie, słoje i oklejenie. Półka i przegroda dzielą pole. Do swobodnego dodawania służy **Inna płyta**.
+- **Gotowe** przywraca poprzedni widok. Zmiany zapisują się w trakcie pracy. Cofanie działa po każdej operacji. Położenie szafki i wyposażenie pozostają w projekcie.
+- **Wymiaruj** na rysunku 2D włącza lub wyłącza dodatkowe odległości w mm. Przybliż rysunek, gdy w polu brakuje miejsca na opis. W 3D podczas zmiany płyty widać aktualne wymiary A × B × grubość.
+- W pomieszczeniu włącz **Podnoś** albo przytrzymaj Shift i przeciągnij mebel w pionie. Na widoku ściany przeciągnij bezpośrednio w górę lub w dół. Możesz też wpisać wartość **Od podłogi**. Podczas ruchu widać odstępy po bokach oraz nad i pod meblem.
+
+## Blaty i cokoły
+
+1. Wskaż pierwszą szafkę dolną. Dla kilku szafek wybierz **Zaznacz kilka** i kliknij pozostałe w tym samym rzędzie. Ponowne kliknięcie wyłącza szafkę z wyboru.
+2. Wybierz **Dodaj blat** albo **Dodaj cokół**. Dla cokołu wybierz szafki na nóżkach. Dla blatu możesz wybrać 600, 900 lub 1200 mm głębokości albo wpisać własny wymiar. Domyślna grubość wynosi 38 mm.
+3. Aby dodać element bez wybierania szafek, użyj kafelka **Blat** lub **Cokół** w pomieszczeniu. Zaznacz go, aby zmienić wymiary, wysokość i materiał albo przeciągnąć w inne miejsce. Na rzucie warstwa **Blaty i cokoły** ułatwia wskazanie elementu nad lub pod szafkami.
+4. Przy przesuwaniu szafek osobno utworzony blat lub cokół zachowuje położenie. Dotychczasowe automatyczne elementy w starych projektach i przykładach nadal działają według zapisanych ustawień.
 
 ## Mebel własny
 
