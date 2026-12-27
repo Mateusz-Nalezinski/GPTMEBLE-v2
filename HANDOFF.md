@@ -1,9 +1,11 @@
 # Przekazanie pracy · 27.12.2026
 
-**HYB-03, UI-09, UI-10** · ChatGPT scalił [PR #4](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/pull/4) na polecenie właściciela. Opublikowana wersja `main` to `4bf694576df15b41019b1267e423ea565a285c0c`. Kod i testy odpowiadają wersji `develop` z `78c27a0`. Po wydaniu na `develop` zaktualizowano tylko STATUS.md, TASKS.md i HANDOFF.md. Rezerwacja zwolniona.
+**UI-11** · ChatGPT · `develop` · [kod 9d6c63a](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/9d6c63a15328abfa541dbc1a616c71ef56bc1497) na podstawie `3c56367`. Rezerwacja zwolniona.
 
-Po scaleniu lokalnie i w [GitHub Actions](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/actions/runs/52026294943) przeszło 157/157 testów. Sprawdzono zgodność revision.txt dla strony głównej i /dev/ oraz porównano pliki aplikacji pobrane z Pages z plikami w repozytorium.
+- `app/fronts.js` i `app/style.css` zawierają wspólny edytor frontu. Kafelki zmieniają podgląd aż do zatwierdzenia.
+- `app/index.html`, `app/dimensions.js`, `app/app.js` i `app/cabinets.js` obsługują wpisywanie wymiarów, przeciąganie płyt i walidację po zmianie rozmiaru. Zachowano model JSON V2. Reguły i instrukcje są w PRODUCT.md i README.md.
+- Zaktualizowano `tests/prototype.test.cjs` i `tests/kitchen-browser.test.cjs`. Lokalnie `node scripts/check.cjs` z Chromium 143 przez CHROME_BIN dał 167/167 bez pominięć. Sprawdzono rzeczywiste wymiary brył WebGL przed i po przełączeniu kamer oraz ścieżkę Canvas. W odrębnych próbach przeglądarkowych sprawdzono mysz, emulację dotyku i układ na ośmiu rozmiarach ekranu.
 
-Do odbioru na telefonie otwórz [aplikację](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/) i wybierz **Nowy projekt → Przykłady i wzorce → Kuchnia L → Pomieszczenie**. Przesuń szafkę, wybierz ścianę i przełącz 2D → 3D → 2D. Sprawdź położenie, płynność i możliwość edycji wnętrza. Wynik zapisz w [TASKS.md](TASKS.md).
+Do odbioru na telefonie pobierz archiwum aplikacji z testów PR, rozpakuj je i otwórz `index.html`. Wybierz pole i **Front**, ustaw osadzenie i zatwierdź. Przesuń bok oraz górę korpusu. Wpisz **680,5 mm** na linii szerokości. Przełącz widok 2D → 3D → 2D, a następnie cofnij zmianę. Przy narożniku w rzucie z góry wysokość ustawia przycisk **Wys.** Wynik odbioru należy odnotować w [TASKS.md](TASKS.md).
 
-Kolejne prace zaczynaj na `develop`. Zgoda na publikację dotyczyła PR #4.
+Wersja opublikowana pozostaje na `main` w `4bf6945`. Poprzednia zgoda dotyczyła wyłącznie PR #4. Ograniczenia kolizji i stan odbioru technicznego pozostają w TASKS.md.
