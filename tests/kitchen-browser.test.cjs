@@ -5,7 +5,7 @@ const {spawnSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
 const chrome=process.env.CHROME_BIN||'google-chrome';
 const available=spawnSync(chrome,['--version']).status===0;
-test('UI-04/10/11/12 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzutów z bryłami 3D',
+test('UI-04/10/11/12/13 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzutów z bryłami 3D',
  {skip:!available&&!process.env.GITHUB_ACTIONS?'Brak Chrome':false},()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kitchen-ui-'));
  try{
@@ -214,6 +214,78 @@ test('UI-04/10/11/12 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność r
       if(manualMesh(q.id).position.y!==q.z+q.h/2)throw Error('3D board position');
       click('[data-view="plan"]');click('[data-act="undo"]');
       if(BoardUI.current().z!==base)throw Error('3D board undo');
+    }
+    {
+      // Preserve actual screen order, including north/east and after changing a preset.
+      project=sample();fi=ci=0;level='room';view='plan';roomSide=lastSide=null;
+      F().cabinets=[newCab(360,720,490),newCab(740,720,490)];
+      F().x=410;F().y=460;
+      const centers=()=>F().cabinets.map(c=>{
+        const group=meshFor(c.id).parent;
+        return screen(group.localToWorld(new ThreeView.Vector3(c.w/2,c.h/2,-c.d/2)));
+      });
+      const sign=(points,axis)=>Math.sign(points[1][axis]-points[0][axis]);
+      for(const [side,rot] of Object.entries(wallRotation)){
+        F().rotation=rot;act('room-topview');
+        const source=JSON.stringify(project),axis=rot%180?1:0,expected=sign(centers(),axis);
+        changeView('iso');
+        if(!expected||sign(centers(),axis)!==expected)throw Error('plan vs 3D '+side);
+        act('cam-top');
+        if(!last.camera.isPerspectiveCamera||sign(centers(),axis)!==expected)throw Error('plan vs top '+side);
+        changeView('plan');act('room-'+side);
+        const order=sign(centers(),0);
+        changeView('iso');
+        if(!order||sign(centers(),0)!==order)throw Error('wall vs 3D '+side);
+        if(JSON.stringify(project)!==source)throw Error('camera mutated the plan');
+        changeView('plan');if(roomSide!==side)throw Error('lost wall '+side);
+      }
+    }
+    {
+      act('new');click('[data-choice="boardDemo"]');
+      function pickField(i){
+        const h=hits.filter(a=>a.type==='opening')[i],bounds=canvas.getBoundingClientRect();
+        for(const type of ['pointerdown','pointerup'])canvas.dispatchEvent(new PointerEvent(type,{
+          clientX:bounds.left+h.x+h.w/2,clientY:bounds.top+h.y+h.h/2,pointerId:73,isPrimary:true,button:0,bubbles:true
+        }));
+      }
+      pickField(0);click('[data-tool="board-field-front"]');click('[data-front-fit="inset"]');click('[data-front-apply]');
+      pickField(3);click('[data-tool="board-field-drawers"]');click('[data-drawer-apply]');
+      let fronts=[],drawers=[];
+      last.scene.traverse(n=>{
+        const part=n.userData.part;
+        if(!n.isMesh)return;
+        if(part?.motion==='front')fronts.push(n);
+        if(part?.motion==='drawer'&&part.component==='facade')drawers.push(n);
+      });
+      if(fronts.length!==1||!drawers.length||!validProject(project))throw Error('manual equipment');
+      const panel=frontGroups(C())[0].l.panels[0];
+      aligned(fronts[0].getWorldPosition(new ThreeView.Vector3()),
+        [transform.x+(panel.x+panel.w/2)*transform.s,transform.y+(panel.y+panel.h/2)*transform.s],'manual door');
+      if(parts().length!==8+fronts.length+drawers.length)throw Error('manual parts');
+      act('new');click('[data-choice="boardDemo"]');
+      const picker=document.querySelector('#boardPick');
+      picker.selectedIndex=6;picker.dispatchEvent(new Event('change',{bubbles:true}));
+      changeView('iso');
+      const arrow=document.querySelector('#boardArrows button[data-axis="x"][data-sign="1"]');
+      if(!arrow.offsetWidth||arrow.hidden||document.querySelectorAll('#boardArrows button:not([hidden])').length!==6)
+        throw Error('missing arrows');
+      const bb=arrow.getBoundingClientRect(),at=delta=>({clientX:bb.left+bb.width/2+delta,clientY:bb.top+bb.height/2});
+      const moveArrow=(type,delta)=>arrow.dispatchEvent(new PointerEvent(type,{...at(delta),isPrimary:true,button:0,pointerId:83,bubbles:true}));
+      arrow.setPointerCapture=()=>{};
+      const width=BoardUI.current().w;
+      moveArrow('pointerdown',0);moveArrow('pointermove',-45);moveArrow('pointercancel',-45);
+      if(BoardUI.current().w!==width||drag)throw Error('arrow cancel');
+      moveArrow('pointerdown',0);moveArrow('pointermove',-45);moveArrow('pointerup',-45);
+      if(BoardUI.current().w>=width||drag)throw Error('arrow drag');
+      let adjusted;
+      last.scene.traverse(n=>{if(n.isMesh&&n.userData.part?.id===selected)adjusted=n});
+      if(!adjusted||adjusted.scale.x!==BoardUI.current().w)throw Error('resized mesh');
+      click('[data-act="undo"]');
+      if(BoardUI.current().w!==width)throw Error('arrow undo');
+      arrow.click();document.querySelector('#modalBody [name="w"]').value='623.5';click('[data-choice="ok"]');
+      changeView('plan');
+      if(!document.querySelector('#boardArrows').hidden||BoardUI.current().w!==623.5||parts()[5].w!==623.5)
+        throw Error('exact panel size');
     }
     document.body.dataset.result='ok';
    }catch(err){document.body.dataset.result=String(err)}

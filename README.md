@@ -24,8 +24,10 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 1. W menu projektu wybierz **Nowy projekt → Mebel własny**. W istniejącym pomieszczeniu użyj bezpośrednio kafelka **Mebel własny**. Podaj szerokość, wysokość i głębokość obrysu w mm.
 2. Spróbuj kolejno dodać lewy i prawy bok, dno, górę, półkę i plecy. Przy obrysie 600 × 720 × 510 mm oraz bokach 18 mm półka ma szerokość 564 mm. Po dodaniu pleców 3 mm i potwierdzeniu skrócenia płyt ma głębokość 507 mm. **Inna płyta** pozwala wpisać własne wymiary, ułożenie i odległości.
 3. Wybierz płytę na rysunku lub na liście pod kafelkami. Przeciągnij ją w widoku z przodu, z boku albo z góry. Zielone uchwyty zmieniają rozmiar. Kliknięcie liczby otwiera pole wymiaru. Aby zmienić cały mebel, wybierz **Obrys mebla**.
-4. W 3D z WebGL przeciągaj płytę, a tło chwytaj do obrotu. W 2D strzałki przesuwają zaznaczoną płytę o 1 mm, z Shift o 10 mm. Alt podczas przeciągania wyłącza przyciąganie. **Powiel** i **Usuń** mają skróty Ctrl+D i Delete.
-5. W **Edytuj** ustaw materiał, słoje i krawędzie do oklejenia. Sprawdź **Zestawienia → Formatki**. Łączniki i okucia dla własnych płyt dobierasz samodzielnie.
+4. W **2D → Przód** kliknij **+** w prostokątnej wnęce między pionowymi płytami. Wybierz **Front** lub **Szuflady**. W pustym polu możesz też wstawić półkę lub przegrodę. Przesunięcie półki dopasuje wyposażenie do nowego wymiaru. Kafelek **Płyty** przywraca narzędzia do budowy mebla. **Płyta czołowa** to samodzielna formatka bez mechanizmu otwierania.
+5. W **3D** zaznacz płytę. Przeciągnij strzałkę, żeby zmienić wymiar z wybranej strony, albo kliknij ją i wpisz wartość w mm. Przy WebGL przeciąganie samej płyty przesuwa ją, a przeciąganie tła obraca widok.
+6. W 2D strzałki na klawiaturze przesuwają zaznaczoną płytę o 1 mm, z Shift o 10 mm. Alt podczas przeciągania wyłącza przyciąganie. **Powiel** i **Usuń** mają skróty Ctrl+D i Delete.
+7. W **Edytuj** ustaw materiał, słoje i krawędzie do oklejenia. Sprawdź **Zestawienia → Formatki**. Łączniki płyt i zgodność proponowanych okuć z konstrukcją wymagają sprawdzenia.
 
 Gotowy projekt do ćwiczeń znajdziesz w **Nowy projekt → Przykłady i wzorce → Regał z płyt**. Przed jego otwarciem zapisz własną pracę do pliku.
 

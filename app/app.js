@@ -92,7 +92,12 @@ function visit(n,fn){
  fn(n);
  if(n.axis){visit(n.a,fn);visit(n.b,fn)}
 }
+function visitEquipment(c,fn){
+ if(BoardUI.has(c)){for(const n of c.fittings||[])fn(n)}
+ else visit(c.tree,fn);
+}
 function getNode(id){
+ if(BoardUI.has(C()))return BoardOpenings.node(C(),id);
  let result;
  visit(C()?.tree,n=>{if(n.id===id)result=n});
  return result;
@@ -125,6 +130,10 @@ function commit(fn,{resize=false}={}){
  const limits=guarded.map(a=>({id:a.id,box:roomBox(prev,a,layout),clear:!roomConflict(prev,layout,a.id)}));
  const before=capture();
  if(fn()===false){restore(before);return false}
+ if((before.project.board!==project.board||before.project.gap!==project.gap)&&
+    project.furniture.some(f=>f.cabinets.some(c=>c.fittings&&!BoardOpenings.compatible(c)))){
+   restore(before);notify(BoardOpenings.blocked);return false;
+ }
  if(resize){
   const error=CabinetSize.contentsError(C());
   if(error){restore(before);notify(error);return false}
@@ -150,7 +159,13 @@ function commit(fn,{resize=false}={}){
 }
 function undo(){if(undoStack.length){redoStack.push(capture());restore(undoStack.pop())}}function redo(){if(redoStack.length){undoStack.push(capture());restore(redoStack.pop())}}
 function normalize(){for(const f of project.furniture){const seen=new Set();for(const c of f.cabinets){if(typeof c.id!=='string'||seen.has(c.id))c.id=uid();seen.add(c.id)}}fi=clamp(fi,0,Math.max(0,project.furniture.length-1));ci=clamp(ci,0,Math.max(0,(F()?.cabinets.length||1)-1));if(!F())level='room';if(!['furniture','room'].includes(level)||!selectedExtra())extraSelected=null;if(level==='cabinet'&&!C())level='furniture';if(level==='furniture'&&BoardUI.has(C()))level='cabinet';
- if(BoardUI.active()){if(!BoardUI.current())BoardUI.select(null);return}
+ if(BoardUI.active()){
+   if(!BoardUI.current()){
+     if(BoardOpenings.find(C(),selected))BoardOpenings.select(selected);
+     else BoardUI.select(null);
+   }
+   return;
+ }
  if(C()&&!getNode(selected)){selected=first(C().tree).id;selectionType='cell'}if(selectionType==='front'&&(!showFronts||!getNode(selected)||!FrontUI.config(getNode(selected)))){if(getNode(selected)?.axis)selected=first(getNode(selected)).id;selectionType='cell'}if(selectionType==='partition'&&!getNode(selected)?.axis)selectionType='cell'}
 const DRAFT_KEY='gptmeble-v2-draft-1'+(typeof location!=='undefined'&&/\/dev(?:\/|$)/.test(location.pathname)?'-preview':'');let draftStatus='Brak lokalnego zapisu';
 function validRoomDrawing(r){
@@ -188,9 +203,9 @@ function validProject(p){
  }
  function tree(n,ids=new Set(),depth=0){if(!n||typeof n.id!=='string'||ids.has(n.id)||depth>80||!equipment(n))return false;ids.add(n.id);return n.axis?['x','y'].includes(n.axis)&&finite(n.ratio,.001,.999)&&(!n.shelfConfig||(n.axis==='y'&&n.shelfConfig.version===1&&['fixed','adjustable'].includes(n.shelfConfig.kind)&&finite(n.shelfConfig.front,0,200)))&&tree(n.a,ids,depth+1)&&tree(n.b,ids,depth+1):['empty','drawers','rail'].includes(n.kind)}
  return p?.version===2&&typeof p.name==='string'&&finite(p.board,1,100)&&finite(p.gap,0,100)&&finite(p.room?.w,1,100000)&&finite(p.room?.h,1,100000)&&validRoomDrawing(p.room)
-   &&Array.isArray(p.furniture)&&p.furniture.every(f=>f&&typeof f.name==='string'&&Number.isFinite(f.x)&&Number.isFinite(f.y)&&Number.isFinite(f.rotation)&&f.rotation%90===0&&validLayout(f,finite)&&Array.isArray(f.cabinets)&&f.cabinets.every(c=>c&&finite(c.w,1,20000)&&finite(c.h,1,20000)&&finite(c.d,1,20000)&&(!c.cabinetConfig?.joinery||['screw','hidden'].includes(c.cabinetConfig.joinery))&&tree(c.tree)&&BoardUI.valid(c)&&(!BoardUI.has(c)||f.cabinets.length===1&&!f.layout&&!c.arm&&!c.plinth)));
+   &&Array.isArray(p.furniture)&&p.furniture.every(f=>f&&typeof f.name==='string'&&Number.isFinite(f.x)&&Number.isFinite(f.y)&&Number.isFinite(f.rotation)&&f.rotation%90===0&&validLayout(f,finite)&&Array.isArray(f.cabinets)&&f.cabinets.every(c=>c&&finite(c.w,1,20000)&&finite(c.h,1,20000)&&finite(c.d,1,20000)&&(!c.cabinetConfig?.joinery||['screw','hidden'].includes(c.cabinetConfig.joinery))&&tree(c.tree)&&(!Object.hasOwn(c,'fittings')||Array.isArray(c.fittings)&&c.fittings.every(n=>tree(n)))&&BoardUI.valid(c,p)&&(!BoardUI.has(c)||f.cabinets.length===1&&!f.layout&&!c.arm&&!c.plinth)));
 }
-function loadDraft(){try{const raw=localStorage.getItem(DRAFT_KEY);if(!raw)return;const d=JSON.parse(raw);if(!validProject(d.project))throw Error();project=d.project;level=['room','furniture','cabinet'].includes(d.level)?d.level:'cabinet';fi=Number.isInteger(d.fi)?d.fi:0;ci=Number.isInteger(d.ci)?d.ci:0;extraSelected=d.extraSelected||null;selected=d.selected;BoardUI.view(d.boardView||'front');selectionType=['cell','front','partition','panel'].includes(d.selectionType)?d.selectionType:'cell';showFronts=!!d.showFronts;kitchenArm=d.kitchenArm||0;roomSide=Object.hasOwn(roomSides,d.roomSide)?d.roomSide:null;draftStatus='Przywrócono zapis lokalny'}catch{draftStatus='Zapis lokalny niedostępny lub uszkodzony'}}
+function loadDraft(){try{const raw=localStorage.getItem(DRAFT_KEY);if(!raw)return;const d=JSON.parse(raw);if(!validProject(d.project))throw Error();project=d.project;level=['room','furniture','cabinet'].includes(d.level)?d.level:'cabinet';fi=Number.isInteger(d.fi)?d.fi:0;ci=Number.isInteger(d.ci)?d.ci:0;extraSelected=d.extraSelected||null;selected=d.selected;BoardUI.view(d.boardView||'front');selectionType=['cell','front','partition','panel','opening'].includes(d.selectionType)?d.selectionType:'cell';showFronts=!!d.showFronts;kitchenArm=d.kitchenArm||0;roomSide=Object.hasOwn(roomSides,d.roomSide)?d.roomSide:null;draftStatus='Przywrócono zapis lokalny'}catch{draftStatus='Zapis lokalny niedostępny lub uszkodzony'}}
 function saveDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(capture()));draftStatus='Zapisano lokalnie'}catch{draftStatus='Brak zapisu lokalnego · zapisz plik'}updateDraftStatus()}
 loadDraft();normalize();
 const iconPaths={addExtra:'M4 5h24v22H4zM4 11h24M9 8h1M13 8h1M10 15h12v8H10z',addFiller:'M5 4h22v24H5zM5 4h5v24H5zM22 4h5v24h-5z',dishwasher:'M5 4h22v24H5zM5 10h22M10 8h1M14 8h1',washer:'M5 4h22v24H5zM5 10h22M16 19a6 6 0 1 0 .1 0',fridge:'M6 3h20v26H6zM6 20h20M10 9v8',gap:'M4 4h24v24H4zM4 16h24',upperCabinet:'M5 4h22v15H5zM16 4v15M5 25h22M13 25h6',cabLeft:'M26 16H6M13 9l-7 7 7 7',cabRight:'M6 16h20M19 9l7 7-7 7',wall:'M4 5h24v22H4z M4 12h24M4 20h24M12 5v7M20 12v8M12 20v7',door:'M7 28V4h18v24M7 4l13 4v20L7 28M16 17h1',window:'M5 5h22v22H5zM16 5v22M5 16h22',furniture:'M3 5h26v23H3zM16 5v23M6 17h7M19 11h7M19 19h7',cabinet:'M7 3h18v26H7zM10 6h12v20H10zM10 16h12',shelf:'M4 6v21M28 6v21M4 16h24v4H4z',divider:'M4 5h24v22H4zM14 5h4v22h-4z',drawers:'M5 5h22v23H5zM5 12h22M5 20h22M12 9h8M12 16h8M12 24h8',rail:'M3 7h26M16 7v4q4 0 3 3l-3 2-11 7h22l-11-7',front:'M5 4h22v24H5zM16 4v24M12 15v4M20 15v4',clear:'M7 20L20 7l7 7-13 13H7zM14 27h14',split:'M5 5h22v22H5zM5 16h22M16 5v22',move:'M16 3v26M3 16h26M12 7l4-4 4 4M12 25l4 4 4-4M7 12l-4 4 4 4M25 12l4 4-4 4',rotate:'M26 9a12 12 0 1 0 1 14M26 3v7h-7',copy:'M5 5h16v16H5zM12 12h16v16H12z',delete:'M6 8h20M12 8V4h8v4M9 8l2 20h10l2-20M14 12v12M18 12v12',filler:'M5 4h22v24H5zM5 4h5v24H5zM22 4h5v24h-5z',plinth:'M5 4h22v24H5zM5 23h22v5H5z',material:'M5 5h22v22H5zM10 5q-5 10 2 22M17 5q8 11 0 22M24 5q-6 10 0 22',size:'M4 10h24v12H4zM9 10v5M14 10v7M19 10v5M24 10v7'};
@@ -345,6 +360,7 @@ function render(){
  $('#doc').hidden=!isDoc;canvas.hidden=isDoc;
  roomControls();
  $('#boardNav').hidden=true;
+ $('#boardArrows').hidden=true;
  $('.aside-bottom').hidden=BoardUI.active();
  $('#sidebar').classList[BoardUI.active()?'add':'remove']('manual');
  if(isDoc){CabinetSize.clear();Studio3D.hide();renderDoc();return}
@@ -520,16 +536,23 @@ c.material=cfg.material;c.cabinetConfig=cfg.cabinetConfig;c.plinth=cfg.cabinetCo
  if(newProject){resetWorkspace();kitchenArm=0;project=sample();project.name='Nowa kuchnia';fi=ci=0;F().name='Kuchnia';F().cabinets=[];setLayout(F(),{worktop:true});level='furniture';view='plan';extraSelected=null}
  if(wallEditing()&&!newProject){if(!addWallCabinet({id:uid(),type:'dishwasher',row:'lower',w:width,h:820,d:510,integrated:true},true)){notify('Brak miejsca na wybranej ścianie.');return false}}else{insertExtra('dishwasher','lower');selectedExtra().w=width}showFronts=true;
  });closeModal()}:null})}
-function drawerContext(c,id,source){const f=source?.f||project.furniture.find(f=>f.cabinets.includes(c)),peers=f?(source?.full||furnitureLayout(f)).items.filter(a=>a.row===cabRow(c)&&a.arm===(c.arm||0)):[],i=peers.findIndex(a=>a.c.id===c.id),a=peers[i],overlaps=n=>!!(a&&n&&!n.extra&&a.z<n.top&&n.z<a.top&&(Math.abs(a.x+a.c.w-n.x)<.01||Math.abs(n.x+n.c.w-a.x)<.01));const cell=DrawerUI.cell(c,id,cabBoard(c),project.gap,{left:overlaps(peers[i-1]),right:overlaps(peers[i+1])});
+function drawerContext(c,id,source){
+ if(BoardUI.has(c)){
+   const op=BoardOpenings.find(c,id,source?.geometry);
+   return op?BoardOpenings.cell(c,op):null;
+ }
+ const f=source?.f||project.furniture.find(f=>f.cabinets.includes(c)),peers=f?(source?.full||furnitureLayout(f)).items.filter(a=>a.row===cabRow(c)&&a.arm===(c.arm||0)):[],i=peers.findIndex(a=>a.c.id===c.id),a=peers[i],overlaps=n=>!!(a&&n&&!n.extra&&a.z<n.top&&n.z<a.top&&(Math.abs(a.x+a.c.w-n.x)<.01||Math.abs(n.x+n.c.w-a.x)<.01));const cell=DrawerUI.cell(c,id,cabBoard(c),project.gap,{left:overlaps(peers[i-1]),right:overlaps(peers[i+1])});
  if(!cell)return null;
  const rear=(source?.geometry.shell||CabinetUI.geometry(c,project.board))?.find(p=>p.name?.startsWith('Plecy'));
  const behind=frontAncestors(c,id).some(n=>FrontUI.config(n)?.fit==='inset')?cell.board:0;
  return {...cell,depth:rear?.y??c.d,behind};
 }
 function drawerGeometry(c,n){const cell=drawerContext(c,n.id);return cell?DrawerUI.layout(DrawerUI.config(n),cell):null}
-function frontAncestors(c,id){let result=[];function walk(n,path){if(n.id===id){result=[...path,n];return true}return n.axis&&(walk(n.a,[...path,n])||walk(n.b,[...path,n]))}walk(c.tree,[]);return result}
+function frontAncestors(c,id){
+ if(BoardUI.has(c))return (c.fittings||[]).filter(n=>n.id===id);
+ let result=[];function walk(n,path){if(n.id===id){result=[...path,n];return true}return n.axis&&(walk(n.a,[...path,n])||walk(n.b,[...path,n]))}walk(c.tree,[]);return result}
 function frontContext(c,id,source){
- const cell=drawerContext(c,id,source);if(!cell)return null;
+ const cell=drawerContext(c,id,source);if(!cell||BoardUI.has(c))return cell;
  const geometry=source?.geometry||CabinetUI.resolveConstruction(c,project.board),panels=geometry.interior;
  const top=(x,side)=>{
    const divider=panels.find(p=>p.axis==='x'&&Math.abs((side==='l'?p.x+p.w:p.x)-x)<.01&&c.h-p.z-p.h<=cell.y+.01&&c.h-p.z>=cell.y+cell.h-.01);
@@ -538,7 +561,7 @@ function frontContext(c,id,source){
  };
  return {...cell,panels,wall:CabinetUI.config(c)?.location==='wall',partial:c.tree.id!==id,cabHeight:c.h,sideTop:{l:top(cell.x,'l'),r:top(cell.x+cell.w,'r')}};
 }
-function frontGroups(c,source){const out=[];function walk(n){const cfg=FrontUI.config(n);if(cfg){const cell=frontContext(c,n.id,source);if(cell)out.push({n,cfg,l:FrontUI.layout(cfg,cell)});return}if(n.axis){walk(n.a);walk(n.b)}}walk(c.tree);return out}
+function frontGroups(c,source){const out=[];function walk(n){const cfg=FrontUI.config(n);if(cfg){const cell=frontContext(c,n.id,source);if(cell)out.push({n,cfg,l:FrontUI.layout(cfg,cell)});return}if(n.axis){walk(n.a);walk(n.b)}}if(BoardUI.has(c))c.fittings?.forEach(walk);else walk(c.tree);return out}
 function frontEditor(){const c=C(),path=frontAncestors(c,selected);if(!path.length)return;const existing=path.find(n=>FrontUI.config(n)),start=existing||path.at(-1),ordered=[start];if(!existing)for(const n of path.slice(0,-1).reverse())if(!ordered.includes(n))ordered.push(n);
 const scopes=ordered.map(n=>{let descendants=0,drawers=0;visit(n,x=>{if(x!==n&&FrontUI.config(x))descendants++;if(x.kind==='drawers'&&DrawerUI.config(x).fit!=='internal')drawers++});return {id:n.id,cell:frontContext(c,n.id),config:FrontUI.config(n),label:n===c.tree?'Cały korpus':n.axis?'Zespół pól':'Zaznaczone pole',warning:[descendants?'Zatwierdzenie zastąpi '+descendants+' istniejących grup frontów w tym zakresie.':'',drawers?'Szuflady zostaną umieszczone za drzwiami.':''].filter(Boolean).join(' ')}});
 modal(existing?'Edytuj front':'Dodaj front','',()=>false);$('#modal').classList.add('drawer-mode');FrontUI.mount($('#modalBody'),FrontUI.config(start)||FrontUI.normalize({}),scopes,{apply:(cfg,id)=>{commit(()=>{const n=getNode(id);visit(n,x=>{delete x.frontConfig;x.front=null;if(x.kind==='drawers'){const d=DrawerUI.config(x);x.drawerConfig=DrawerUI.config({...x,drawerConfig:{...d,fit:'internal'}});x.count=x.drawerConfig.rows.length}});n.frontConfig=cfg;if(c.reference==='gtv18-v1')delete c.reference;showFronts=true;if(selectionType==='front')selected=n.id});closeModal();},remove:id=>{if(FrontUI.config(getNode(id)))commit(()=>{const n=getNode(id);delete n.frontConfig;n.front=null;selected=first(n).id;selectionType='cell'});closeModal()},cancel:closeModal})}
@@ -856,7 +879,7 @@ function act(a){
  if(a==='rename')return renameProject();
  if(a==='help')return modal('Jak projektować',
  '<p>Wskaż pole w szafce i wybierz element z kafelków. Przeciągnij bok, górę lub dół korpusu w 2D. Kliknij jego wymiar, aby wpisać wartość w mm. Półkę lub przegrodę przesuń na rysunku albo wybierz Położenie.</p>'+
- '<p><b>Mebel własny</b> zaczynasz od pustego obrysu. Dodaj płyty z kafelków. Przeciągnij płytę, chwyć jej uchwyt lub kliknij wymiar w 2D. Zasłoniętą płytę wybierz z listy pod kafelkami. Przykład znajdziesz w Nowy projekt → Przykłady i wzorce → Regał z płyt.</p>'+
+ '<p><b>Mebel własny</b> zaczynasz od pustego obrysu. Kliknij plus we wnęce, aby dodać front, szuflady, półkę lub przegrodę. W 2D przeciągnij uchwyt albo kliknij wymiar. W 3D przeciągnij strzałkę przy płycie lub kliknij ją, aby wpisać wymiar. Zasłoniętą płytę wybierz z listy. Przykład znajdziesz w Nowy projekt → Przykłady i wzorce → Regał z płyt.</p>'+
  '<p>W pomieszczeniu wybierz ścianę, żeby zobaczyć ją na wprost. Dwuklik otwiera wnętrze szafki. Powiększ rysunek kółkiem lub dwoma palcami. Przeciągnij tło, żeby przesunąć rysunek, a w 3D obrócić model.</p>'+
  '<p>Cofnij zmianę przez Ctrl+Z, ponów przez Ctrl+Y. Klawisz Esc anuluje aktywne narzędzie.</p>'+
  '<p>Autozapis przechowuje tylko ostatni projekt w tej przeglądarce. Opcja Zapisz plik pobiera kopię JSON.</p>'+
@@ -886,7 +909,7 @@ function act(a){
  }
 
  if(a==='armA'||a==='armB'){level='furniture';const target=a==='armB'?1:0;kitchenArm=target;const first=slotEntries(F()).find(x=>x.arm===target);extraSelected=first?.extra?first.id:null;if(first&&!first.extra)ci=first.i;view='plan';mode=null;render();saveDraft();return}
- if(a==='cam-top'&&level==='room')return act('room-topview');
+ if(a==='cam-top'&&level==='room'&&!Studio3D.active())return act('room-topview');
  if(view==='iso'&&Studio3D.active()&&(['fit','zoomin','zoomout'].includes(a)||a.startsWith('cam-')))return Studio3D.adjust(a);
  if(view==='iso'&&level==='cabinet'&&C()){
    if(a==='bodyGrain')return commit(()=>{C().rotateBody=!C().rotateBody});
@@ -914,7 +937,7 @@ function act(a){
  if(a==='toggleFront'){showFronts=!showFronts;
  if(showFronts&&level==='cabinet'){
    const cover=frontAncestors(C(),selected).find(n=>FrontUI.config(n));
-   if(cover){selected=cover.id;selectionType='front'}
+   if(cover){selected=cover.id;selectionType=BoardUI.active()?'opening':'front'}
  }
  if(!showFronts&&selectionType==='front'){const n=getNode(selected);if(n)selected=first(n).id;selectionType='cell'}render();saveDraft()}if(a==='editFurniture'){
   if(isKitchen(F())&&selectedExtra())return act('room-'+facingWall(F(),selectedExtra()));
@@ -927,7 +950,7 @@ function act(a){
  '<p class="subtle">Nowy projekt zastąpi autozapis. Zapisz plik, jeśli chcesz zachować obecną wersję.</p>',v=>{if(v==='custom'){BoardUI.setup(true);return false}if(v==='cabinet'||v==='kitchen'){cabinetEditor(null,v==='kitchen'?'kitchen':true);return false}if(v==='cancel')return;commit(()=>{const reference=v==='full'||v==='rails';resetWorkspace();BoardUI.view('front');kitchenArm=0;project=reference?referenceProject(v):v==='boardDemo'?BoardUI.example():v==='kitchenDemo'?kitchenDemo():v==='kitchenLDemo'?kitchenLDemo():sample();
  extraSelected=null;fi=0;ci=0;selected=null;selectionType='cell';level=v==='room'?'room':['kitchenDemo','kitchenLDemo'].includes(v)?'furniture':'cabinet';if(['kitchenDemo','kitchenLDemo'].includes(v))showFronts=true;if(v==='room'){project.name='Nowe pomieszczenie';project.furniture=[];project.room.openings=[]}view=reference?'assembly':'plan'})});if(a==='save'){let b=new Blob([JSON.stringify(project,null,2)],{type:'application/json'});let url=URL.createObjectURL(b);let link=document.createElement('a');link.href=url;link.download=project.name.replace(/[^\p{L}\p{N}-]+/gu,'-')+'.json';link.click();URL.revokeObjectURL(url);};if(a==='open')$('#file').click();if(a==='lang'){lang=lang==='pl'?'en':'pl';render()}if(a==='editCell'){let n=getNode(selected);if(!n)return;const model=n.axis?n:segments.find(x=>x.a===n.id||x.b===n.id)?.model;if(!model)return notify('Najpierw podziel przestrzeń.');const cell=drawerContext(C(),model.id),span=model.axis==='x'?cell?.w:cell?.h;if(!span)return notify('Brak wymiaru pola.');formModal('Położenie '+(model.axis==='y'?'półki':'przegrody'),input('v','Od '+(model.axis==='y'?'góry':'lewej')+' pola [mm]',Math.round(model.ratio*span),10,Math.max(10,span-10)),v=>commit(()=>model.ratio=clamp(v.v/span,.08,.92)))}}
 $('#file').onchange=async e=>{if(!e.target.files?.length)return;try{const raw=await e.target.files[0].text();let p=JSON.parse(raw);if(p&&Object.hasOwn(p,'format')){if(raw.length>1024*1024)throw Error();p=ExtensionUI.validate(p);}if(!validProject(p))throw Error();const previous=capture(),history=undoStack.slice(),future=redoStack,oldView=view;
- try{commit(()=>{resetWorkspace();BoardUI.view('front');project=p;kitchenArm=p.furniture[0]?.cabinets[0]?.arm||0;fi=0;ci=0;extraSelected=null;selected=null;selectionType='cell';level=p.furniture[0]?.cabinets.length?'cabinet':'room';view='plan';repairLegacyWallOffsets()})}
+ try{commit(()=>{resetWorkspace();BoardUI.view('front');project=p;kitchenArm=p.furniture[0]?.cabinets[0]?.arm||0;fi=0;ci=0;extraSelected=null;selected=null;selectionType='cell';level=p.furniture[0]?.cabinets.length?'cabinet':'room';view='plan';if(BoardUI.has(C()))showFronts=!!C().fittings?.some(n=>n.frontConfig);repairLegacyWallOffsets()})}
  catch(error){undoStack=history;redoStack=future;view=oldView;restore(previous);throw error}
  }catch{notify('Nieprawidłowy plik projektu V2')}e.target.value=''};
 function closeMenus(except){
@@ -1222,7 +1245,7 @@ const PreviewMotion=(()=>{
   const opening=()=>[...states.values()].some(s=>s.target===1);
   function sync(){
     const c=level==='cabinet'&&view==='iso'?C():null;
-    const next=c?JSON.stringify([c.tree,c.w,c.h,c.d,c.cabinetConfig,project.board,project.gap,showFronts,showMounts]):'';
+    const next=c?JSON.stringify([c.tree,c.panels,c.fittings,c.w,c.h,c.d,c.cabinetConfig,project.board,project.gap,showFronts,showMounts]):'';
     if(c===owner&&signature===next)return;
     owner=c;signature=next;states.clear();picked=null;
     if(frame!==null)cancelAnimationFrame(frame);
@@ -1325,8 +1348,9 @@ function movingFace(d,cfg,l,c,t){
 function drawIso(scene){
  const faces=[],marks=[];
  let projectPoint=p=>p;
- const flatten=([x,y,z])=>[x+.52*y,.18*x-.346*y-z];
- const depth=([x,y,z])=>.52*x-y+.44*z;
+ const basis=viewBasis(scene.axis),straight=scene.room||basis.lateral||basis.reverse;
+ const flatten=p=>{const [x,y,z]=basis.project(p);return straight?[x,-.55*y-z]:[x+.52*y,.18*x-.346*y-z]};
+ const depth=p=>{const [x,y,z]=basis.project(p);return (straight?0:.52*x)-y+.44*z};
  function polygon(pts,fill,layer=0){
    const points=pts.map(projectPoint);
    faces.push({points:points.map(flatten),fill,layer,depth:points.reduce((d,p)=>d+depth(p),0)/points.length});
@@ -1416,8 +1440,17 @@ function drawIso(scene){
  for(const f of faces)for(const [x,y] of f.points){
    x1=Math.min(x,x1);y1=Math.min(y,y1);x2=Math.max(x,x2);y2=Math.max(y,y2);
  }
+ // Keep the frame stable while a manual board is resized in the Canvas fallback.
+ if(BoardUI.active()){
+   const c=C();
+   for(const a of [0,c.w])for(const b of [0,c.d])for(const z of [0,c.h]){
+     const [x,y]=flatten([a,b,z]);
+     x1=Math.min(x,x1);y1=Math.min(y,y1);x2=Math.max(x,x2);y2=Math.max(y,y2);
+   }
+ }
  const s=Math.max(.001,Math.min((W-60)/(x2-x1),(H-122)/(y2-y1)))*zoom;
  const screen=([x,y])=>[W/2+(x-(x1+x2)/2)*s,H/2+(y-(y1+y2)/2)*s];
+ BoardArrows.paint(point=>[...screen(flatten(point)),1]);
  for(const f of faces.sort((a,b)=>a.layer-b.layer||a.depth-b.depth)){
    ctx.beginPath();
    f.points.forEach((p,i)=>i?ctx.lineTo(...screen(p)):ctx.moveTo(...screen(p)));
@@ -1520,7 +1553,7 @@ canvas.addEventListener('pointermove',e=>{let p=point(e);
  if(BoardUI.active()&&view==='plan'){
    if(drag?.type==='panel')return BoardUI.move2D(drag,p,e);
    const b=BoardUI.hitAt(p,false);
-   canvas.style.cursor=b?.type==='boardHandle'?(b.key==='w'?'ew-resize':'ns-resize'):b?'move':zoom>1?'grab':'default';
+   canvas.style.cursor=b?.type==='opening'?'pointer':b?.type==='boardHandle'?(b.key==='w'?'ew-resize':'ns-resize'):b?'move':zoom>1?'grab':'default';
    return;
  }
  if(drag?.type==='size')return CabinetSize.move(drag,p);
@@ -1530,10 +1563,17 @@ canvas.addEventListener('pointermove',e=>{let p=point(e);
 function stopDrag(){if(drag?.type==='size')return CabinetSize.stop(drag);
  if(drag?.type==='single'){const d=drag;drag=null;
  if(d.moved&&d.boxes&&d.a&&!d.wallAxis){const a=furnitureLayout(d.f).items.find(x=>x.id===d.a.id),side=nearestRoomWall(d.f,a);if(side&&!relocateWall(d.f,a.id,side)){d.moved=false;d.blocked=true;}}
- endSingle(d);return}if(drag){const moved=drag.moved;if(moved&&drag.type==='cabinet')moveCabinetTo(drag.target);if(moved){record(drag.before)}drag=null;render();if(moved)saveDraft()}}
+ endSingle(d);return}if(drag){if(drag.type==='panel'&&drag.blocked)notify(BoardOpenings.blocked);const moved=drag.moved;if(moved&&drag.type==='cabinet')moveCabinetTo(drag.target);if(moved){record(drag.before)}drag=null;render();if(moved)saveDraft()}}
 canvas.addEventListener('pointerup',e=>{endGesture(e);stopDrag()});
 canvas.addEventListener('pointercancel',e=>{endGesture(e);if(drag){const before=drag.before;drag=null;restore(before)}});canvas.addEventListener('dblclick',e=>{
- if(BoardUI.active()){if(BoardUI.hitAt(point(e),false))BoardUI.tool('edit');return}
+ if(BoardUI.active()){
+   const h=BoardUI.hitAt(point(e),false);
+   if(h?.type==='opening'){
+     const n=BoardOpenings.node(C(),h.id);
+     if(n)BoardOpenings.tool(n.frontConfig?'front':'drawers');
+   }else if(h)BoardUI.tool('edit');
+   return;
+ }
  let h=hit(point(e));if(h?.type==='module'){fi=h.fi;ci=h.extra?ci:h.i;extraSelected=h.extra?h.i:null;if(!h.extra)enterCabinet();else if(!roomSide)act('editFurniture')}else if(h?.type==='furniture'){fi=h.i;ci=0;navigate('furniture')}else if(h?.type==='cabinet'){ci=h.i;extraSelected=null;enterCabinet()}else if(h?.type==='front'){selected=h.id;selectionType='front';frontEditor()}else if(h?.type==='cell'){selected=h.id;selectionType='cell';if(getNode(selected)?.kind==='drawers')drawerEditor();else act('editCell')}});
 canvas.addEventListener('wheel',e=>{if(!drag&&view==='plan'){e.preventDefault();moveFrame(zoom+(e.deltaY>0?-.1:.1),point(e))}},{passive:false});
 function activeCabs(){return level==='room'?project.furniture.flatMap(f=>f.cabinets):level==='furniture'?F()?.cabinets||[]:C()?[C()]:[]}
@@ -1555,19 +1595,20 @@ function sharedParts(){
      ...layout.items.filter(a=>a.extra).map(a=>extraPanel(a.c)).filter(Boolean).map((q,i)=>({...entry(q.name+' '+(i+1),q.w,q.h,q.d),band:2*(q.w+q.h)}))];
  });
 }
-function parts(){let rows=[];for(let [i,c] of activeCabs().entries()){if(BoardUI.has(c)){rows.push(...BoardUI.rows(c));continue}if(CornerUI.has(c)){
+function parts(){let rows=[];for(let [i,c] of activeCabs().entries()){if(BoardUI.has(c))rows.push(...BoardUI.rows(c));else if(CornerUI.has(c)){
  const m=cornerModel(c);
  for(const p of m.pieces)if(p.cut)rows.push({name:cabCode(c)+' · '+p.name,w:p.cut[0],h:p.cut[1],n:1,material:c.material,band:p.band,cutLength:p.cutLength,grain:c.material==='Dąb naturalny'?(c.rotateBody?'B':'A'):'—'});
  for(const q of m.faces)rows.push({name:cabCode(c)+' · '+q.name,w:q.w,h:q.h,n:1,material:frontFinish(c),band:2*(q.w+q.h),grain:frontFinish(c)==='Dąb naturalny'?(c.grain==='horizontal'?'A':'B'):'—'});
  continue;
-}let p=cabBoard(c);const add=(name,w,h,n=1,material=c.material,panel)=>rows.push({name:cabCode(c)+' · '+name+(panel?.notch?' · wycięcie z tyłu na środku '+panel.notch+' × '+panel.notch:''),
+}else{let p=cabBoard(c);const add=(name,w,h,n=1,material=c.material,panel)=>rows.push({name:cabCode(c)+' · '+name+(panel?.notch?' · wycięcie z tyłu na środku '+panel.notch+' × '+panel.notch:''),
  cutLength:panel?.notch?2*(w+h+panel.notch):undefined,w,h,n,material,band:panel?CabinetUI.edging(panel,c)?.mm??0:undefined,grain:material==='Dąb naturalny'?(c.rotateBody?'B':'A'):'—'});const construction=CabinetUI.resolveConstruction(c,project.board),shell=CabinetUI.config(c)?construction.shell:null,codes=new Map(CabinetUI.mountingPlan(construction).map(s=>[s.part.id,s.code]));if(shell){for(const k of shell)if(k.cut&&!(k.name==='Cokół'&&level!=='cabinet'&&project.furniture.some(f=>f.cabinets.includes(c)&&furnitureLayout(f).plinths.some(t=>{const a=furnitureLayout(f).items.find(a=>a.c===c);return a&&(t.arm||0)===(a.arm||0)&&t.x<=a.x&&t.x+t.w>=a.x+c.w}))))add((codes.get(k.id)?codes.get(k.id)+' · ':'')+k.name,k.cut[0],k.cut[1],1,k.kind==='hdf'?'HDF 3 mm':c.material,k)}else{add('Bok',c.h,c.d,2);add('Góra / dół',c.w-2*p,c.d,2);add('Plecy',c.w,c.h);if(c.plinth)add('Cokół',c.w,c.plinth);}if(c.filler)add('Blenda',c.h,c.filler);for(const p of construction.interior)add((codes.get(p.id)?codes.get(p.id)+' · ':'')+p.name,p.cut[0],p.cut[1],1,c.material,p);
+ }
  const facade=(name,d)=>rows.push({name:cabCode(c)+' · '+name,w:d.w,h:d.h,n:1,material:frontFinish(c),band:2*(d.w+d.h),grain:frontFinish(c)==='Dąb naturalny'?(c.grain==='horizontal'?'A':'B'):'—'});
  for(const q of kitFaces(c))facade(q.name,q);
- visit(c.tree,node=>{if(!node.axis&&node.kind==='drawers'){const l=drawerGeometry(c,node);if(l&&l.ok)for(const d of l.rows)facade('Front szuflady '+(d.index+1)+(DrawerUI.config(node).fit==='internal'?' (wewnętrzny, schemat)':''),d)}});for(const {l} of frontGroups(c))if(l.ok)for(const d of l.panels)facade('Front drzwiczek',d)}return rows}
+ visitEquipment(c,node=>{if(!node.axis&&node.kind==='drawers'){const l=drawerGeometry(c,node);if(l&&l.ok)for(const d of l.rows)facade('Front szuflady '+(d.index+1)+(DrawerUI.config(node).fit==='internal'?' (wewnętrzny, schemat)':''),d)}});for(const {l} of frontGroups(c))if(l.ok)for(const d of l.panels)facade('Front drzwiczek',d)}return rows}
 function equipmentProblems(c){
  const errors=frontGroups(c).flatMap(({l})=>l.problems);const err=CabinetUI.kitError(c,cabBoard(c),project.gap);if(err)errors.push(err);
- visit(c.tree,n=>{
+ visitEquipment(c,n=>{
    if(n.kind!=='drawers')return;
    const l=drawerGeometry(c,n);
    errors.push(...(l?.problems??['Brak miejsca na szuflady.']));
@@ -1653,7 +1694,7 @@ function partsCSV(){
    .map(row=>row.map(quote).join(';')).join('\r\n');
 }
 function hardware(){let arr=[];if(level!=='cabinet')for(const f of level==='room'?project.furniture:[F()])for(const a of furnitureLayout(f).items.filter(a=>a.c.type==='filler'))arr.push(['Blenda','Listwa montażowa lub kątowniki od tyłu','Do dopasowania']);for(let c of activeCabs()){
- if(BoardUI.has(c)){arr.push([cabCode(c),'Mebel własny · połączenia i okucia','Dobierz samodzielnie']);continue}
+ if(BoardUI.has(c))arr.push([cabCode(c),'Mebel własny · mocowania płyt','Dobierz samodzielnie']);
  if(c.cabinetConfig?.purpose==='hood')arr.push([cabCode(c),'Zawiasy do frontów okapu','Do doboru · frontów '+kitFaces(c).length]);
  if(hasBaskets(c))arr.push([cabCode(c),c.cabinetConfig.baskets==='swing'?'Nerka':'Kosze wysuwane','1 zestaw do doboru']);
  if(CornerUI.has(c)){
@@ -1667,7 +1708,7 @@ function hardware(){let arr=[];if(level!=='cabinet')for(const f of level==='room
  arr.push([cabCode(c),'Wkręty do nóżek · rodzaj i długość do ustalenia','Sprawdź płytkę']);
  continue;
  }
- for(const [type,label] of [['confirmat','Konfirmat 7 × 50'],['dowel','Kołek klejony Ø8 × 30 (nominalnie)'],['pin','Podpórka Ø5 (typ do ustalenia)'],['back','Wkręt HDF 3 × 16']]){const n=g.mounts.filter(m=>m.type===type).length;if(n)arr.push(['Konstrukcja',label,n+' szt.'])}for(const [type,label] of [['foot','Nóżki – rozmieszczenie próbne'],['hanger','Zawieszki – strefy do doboru']]){const n=g.supportSites.filter(m=>m.type===type).length;if(n)arr.push(['Podparcie',label,n+' miejsc'])}for(const {cfg,l} of frontGroups(c))arr.push(...FrontUI.hardwareRows(cfg,l).map(r=>l.problems.length?[r[0],r[1],'Do poprawy']:r));visit(c.tree,n=>{if(n.axis)return;if(n.kind==='drawers')arr.push(...DrawerUI.hardwareRows(DrawerUI.config(n)).map(r=>drawerGeometry(c,n)?.problems.length===0?r:[r[0],r[1],'Do poprawy']));if(n.kind==='rail')arr.push(['Drążek','Drążek + wsporniki','1 zest.'])})}return arr}
+ for(const [type,label] of [['confirmat','Konfirmat 7 × 50'],['dowel','Kołek klejony Ø8 × 30 (nominalnie)'],['pin','Podpórka Ø5 (typ do ustalenia)'],['back','Wkręt HDF 3 × 16']]){const n=g.mounts.filter(m=>m.type===type).length;if(n)arr.push(['Konstrukcja',label,n+' szt.'])}for(const [type,label] of [['foot','Nóżki – rozmieszczenie próbne'],['hanger','Zawieszki – strefy do doboru']]){const n=g.supportSites.filter(m=>m.type===type).length;if(n)arr.push(['Podparcie',label,n+' miejsc'])}for(const {cfg,l} of frontGroups(c))arr.push(...FrontUI.hardwareRows(cfg,l).map(r=>l.problems.length?[r[0],r[1],'Do poprawy']:r));visitEquipment(c,n=>{if(n.axis)return;if(n.kind==='drawers')arr.push(...DrawerUI.hardwareRows(DrawerUI.config(n)).map(r=>drawerGeometry(c,n)?.problems.length===0?r:[r[0],r[1],'Do poprawy']));if(n.kind==='rail')arr.push(['Drążek','Drążek + wsporniki','1 zest.'])})}return arr}
 const docTitles={parts:'Lista formatek',hardware:'Zestawienie okuć',assembly:'Instrukcja montażu',cost:'Szacunkowa wycena'};
 const mountLabels={confirmat:'Konfirmat 7 × 50',dowel:'Kołek 8 × 30',pin:'Podpórka Ø5',back:'Wkręt HDF 3 × 16',foot:'Nóżka',hanger:'Zawieszka'};
 const mountColors={confirmat:'#344851',dowel:'#9c7139',pin:'#238875',back:'#506f9b',foot:'#bc8534',hanger:'#bc8534'};
