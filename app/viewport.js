@@ -417,8 +417,9 @@ const Studio3D=(()=>{
       const box=(...args)=>place(parent,...args);
       for(const p of item.boards){
         if(p.kind==='manual'){
-          const grain=p.material==='Dąb naturalny'?Number((p.axis==='x')===(p.grain==='A')):null;
-          box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,part('panel',p.id),grain);
+          const grain=p.material==='Dąb naturalny'?Number(p.vertical):null;
+          const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,part('panel',p.id),grain);
+          markEdges(mesh,p,c);
           continue;
         }
         const vertical=p.axis==='x'||p.name.startsWith('Bok');

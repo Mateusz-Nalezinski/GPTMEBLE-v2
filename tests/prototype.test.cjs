@@ -41,7 +41,11 @@ function boot(storage=new Map(),pathname="/"){
   return {run,node,click,choose,pointer,drawerClick,drawerChange,drawerPointer,listeners,storage};
 }
 test('Start: oryginalny HTML, model demo 18/3 i kafelki korpusu',()=>{
-  const b=boot();assert.match(html,/PROTOTYP/);assert.match(html,/src="drawers.js"/);assert.match(html,/src="app.js"/);assert.match(html,/href="style.css"/);
+  const b=boot();assert.match(html,/PROTOTYP/);assert.match(html,/src="drawers\.js"/);
+  for(const file of ['app.js','boards.js','cabinets.js','viewport.js','style.css']){
+    const attr=file.endsWith('.css')?'href':'src';
+    assert.ok(html.includes(attr+'="'+file+'?v='),file);
+  }
   assert.equal(b.run('project.board'),18);assert.equal(b.run('project.gap'),3);
   assert.equal(b.run('level'),'cabinet');assert.match(b.node('#tools').innerHTML,/Półka/);
   assert.equal(b.node('#advancedContent').hidden,true);
@@ -1868,9 +1872,10 @@ test('UI-12 · ruch półki, zatrzymanie na płycie, uchwyt, anulowanie, histori
 });
 test('UI-12 · własna płyta, obrzeża, osie, materiał, kopiowanie i poprawki położenia',()=>{
  const b=manualFurniture();b.click({tool:'board-free'});
- const fields={name:'Poprzeczka',axis:'y',material:'Dąb naturalny',grain:'B',x:10,z:105,y:23,w:550,h:70,d:20};
- b.node('[name="edge1"]').checked=true;b.node('[name="edge3"]').checked=true;
+ const fields={name:'Poprzeczka',axis:'y',material:'Dąb naturalny',x:10,z:105,y:23,w:550,h:70,d:20};
  b.choose('ok',manualFields(fields));
+ assert.equal(b.run('parts()[0].band'),1240);
+ b.click({tool:'board-grain'});b.click({tool:'board-edge-0'});b.click({tool:'board-edge-2'});
  assert.equal(b.run('validProject(project)&&parts()[0].band'),620);
  assert.equal(b.run('parts()[0].grain'),'B');
  assert.match(b.run('parts()[0].material'),/20 mm/);
@@ -2019,17 +2024,29 @@ test('UI-13 · import odrzuca utracone, powtórzone, niespójne lub niepoprawne 
   assert.equal(b.run("(()=>{const p=clone(project),c=p.furniture[0].cabinets[0],n=c.fittings[0];"+bad+";return validProject(p)})()"),false,bad);
  }
 });
-test('UI-13 · ruch strzałki każdego wymiaru od obu stron zachowuje przeciwległą powierzchnię i jeden wpis historii',()=>{
+test('UI-14 · strzałki obu wymiarów formatki zachowują drugą powierzchnię, grubość oraz jeden wpis historii',()=>{
+ for(const thickness of ['x','y','z']){
  const b=manualFurniture();b.click({tool:'board-free'});
- b.choose('ok',manualFields({name:'Test',w:250,h:90,d:200,x:100,y:100,z:100}));
+ b.choose('ok',manualFields({name:'Test',axis:thickness,w:250,h:90,d:200,x:100,y:100,z:100}));
  b.click({view:'iso'});
  for(const [axis,key] of [['x','w'],['y','d'],['z','h']])for(const sign of [-1,1]){
   const old=b.run('JSON.stringify(project)'),hist=b.run('undoStack.length'),value=b.run('BoardUI.current().'+key);
+  if(axis===thickness){
+   b.run("BoardUI.start(selected,{axis:'"+axis+"',sign:"+sign+"})");
+   assert.equal(b.run('drag==null'),true);
+   const title=b.node('#modalTitle').textContent;
+   b.run("BoardUI.exact('"+axis+"',"+sign+")");
+   assert.equal(b.node('#modalTitle').textContent,title);
+   assert.equal(b.run('JSON.stringify(project)'),old);
+   assert.equal(b.run('undoStack.length'),hist);
+   continue;
+  }
   b.run("BoardUI.start(selected,{axis:'"+axis+"',sign:"+sign+"});BoardUI.movement(drag,{"+axis+":"+sign*20+"});stopDrag()");
   assert.equal(b.run('BoardUI.current().'+key),value+20);
   assert.equal(b.run('BoardUI.current().'+axis),sign===1?100:80);
   assert.equal(b.run('undoStack.length'),hist+1);
   b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),old);
+ }
  }
 });
 test('UI-13 · podział w konkretnym prawym polu zostawia sąsiednie pole i jego front bez zmian',()=>{
@@ -2056,4 +2073,81 @@ test('UI-13 · import zwykłego JSON mebla własnego odtwarza widoczne fronty i 
  assert.equal(b.run('resolveViewport().groups[0].items[0].drawers.size'),1);
  const broken=JSON.parse(file);broken.furniture[0].cabinets[0].fittings[0].id='field:missing';
  await open(JSON.stringify(broken));assert.equal(b.run('JSON.stringify(project)'),file);
+});
+test('UI-14 · nowe płyty, plecy oraz podziały mają po cztery obrzeża, istniejące zachowują ustawienia',()=>{
+ const b=boot();b.click({act:'new'});b.choose('boardDemo');
+ assert.ok(b.run('C().panels.every(p=>p.edges.join()==="true,true,true,true")'));
+ assert.ok(b.run('parts().every(p=>p.band===2*(p.w+p.h))'));
+ pickBoard(b,5);
+ assert.equal(b.node('#panelTitle').textContent,'Formatka');
+ assert.match(b.node('#tools').innerHTML,/Oklejone 4\/4/);
+ b.click({tool:'board-band-all'});
+ assert.equal(b.run('parts()[5].band'),0);
+ assert.match(b.node('#tools').innerHTML,/Oklej wszystkie/);
+ b.click({tool:'board-edge-0'});b.click({tool:'board-grain'});
+ const settings=b.run('JSON.stringify([C().panels[5].edges,C().panels[5].grain])');
+ assert.equal(settings,'[[true,false,false,false],"B"]');
+ const restored=boot(b.storage);
+ assert.equal(restored.run('JSON.stringify([C().panels[5].edges,C().panels[5].grain])'),settings);
+ pickBoard(restored,5);restored.click({tool:'board-band-all'});
+ assert.equal(restored.run('BoardUI.current().edges.every(Boolean)'),true);
+ restored.click({act:'undo'});
+ assert.equal(restored.run('JSON.stringify([C().panels[5].edges,C().panels[5].grain])'),settings);
+ selectOpening(restored,0);restored.click({tool:'board-field-divider'});
+ assert.equal(restored.run('C().panels.at(-1).edges.every(Boolean)'),true);
+ assert.equal(restored.run('JSON.stringify([C().panels[5].edges,C().panels[5].grain])'),settings);
+});
+test('UI-14 · krawędź wskazana na rysunku odpowiada fizycznej stronie, długości, 3D i montażowi',()=>{
+ for(const [kind,ids,lengths,positions,labels] of [
+  ['left',[4,5,2,3],[720,720,510,510],['left','right','top','bottom'],['Przód','Tył','Góra','Dół']],
+  ['face',[2,3,1,0],[600,600,720,720],['top','bottom','left','right'],['Góra','Dół','Lewa','Prawa']],
+  ['shelf',[4,5,1,0],[600,600,510,510],['top','bottom','left','right'],['Przód','Tył','Lewa','Prawa']]
+ ]){
+  const b=manualFurniture([kind]),all=lengths.reduce((x,y)=>x+y);
+  for(const view of ['iso','plan']){
+   b.click({view});
+   for(const [i,face] of ids.entries()){
+    const key='board-edge-'+i;
+    assert.ok(b.node('#tools').innerHTML.includes('cut-edge '+positions[i]+'" data-tool="'+key+'" aria-pressed="true" aria-label="'+labels[i]+' · '+lengths[i]+' mm"'));
+    const snapshot=b.run('JSON.stringify(project)');
+    b.click({tool:key});
+    assert.equal(b.run('parts()[0].band'),all-lengths[i]);
+    assert.equal(b.run('resolveViewport().groups[0].items[0].boards[0].raw.join()'),String(face));
+    assert.equal(b.run('CabinetUI.visibleRaw(BoardUI.geometry(C()).shell[0],C()).join()'),String(face));
+    assert.ok(b.run('BoardUI.assembly(C())').includes('>'+labels.filter((_,j)=>i!==j).join(', ')+'</td>'));
+    assert.equal(b.run('validProject(project)'),true);
+    b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),snapshot);
+   }
+  }
+ }
+});
+test('UI-14 · słoje obracają się w panelu, geometrii i formatkach bez zamiany obrzeży i wymiarów',()=>{
+ for(const kind of ['left','face','shelf']){
+  const b=manualFurniture([kind]);b.click({tool:'board-edge-0'});
+  const before=b.run('JSON.stringify(project)'),vertical=kind==='left';
+  assert.equal(b.run('BoardUI.finish(BoardUI.current()).vertical'),vertical);
+  b.click({tool:'board-grain'});
+  const expected=JSON.parse(before);expected.furniture[0].cabinets[0].panels[0].grain='B';
+  assert.equal(b.run('JSON.stringify(project)'),JSON.stringify(expected));
+  assert.equal(b.run('resolveViewport().groups[0].items[0].boards[0].vertical'),!vertical);
+  assert.equal(b.run('parts()[0].grain'),'B');
+  assert.match(b.node('#tools').innerHTML,vertical?/teraz poziomo/:/teraz pionowo/);
+  b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),before);
+  b.click({act:'redo'});assert.equal(b.run('JSON.stringify(project)'),JSON.stringify(expected));
+ }
+});
+test('UI-14 · cztery uchwyty w 3D po zmianie orientacji zaznaczonej płyty',()=>{
+ const b=boot();b.click({act:'new'});b.choose('boardDemo');b.click({view:'iso'});
+ const grips=[],root=b.node('#boardArrows');
+ root.replaceChildren=()=>{grips.length=0};
+ root.append=el=>grips.push(el);
+ b.run('document.createElement=()=>({dataset:{},style:{setProperty(){}},classList:{toggle(){}},setAttribute(){}})');
+ for(const [index,thickness,visible] of [[5,'z','xxyy'],[1,'x','yyzz'],[0,'y','xxzz'],[7,'x','yyzz']]){
+   pickBoard(b,index);
+   b.run('BoardArrows.paint(([x,y,z])=>[x-y*.4,z+y*.3,1])');
+   assert.equal(b.run('BoardUI.current().axis'),thickness);
+   assert.equal(grips.length,4);
+   assert.equal(grips.filter(el=>!el.hidden).map(el=>el.dataset.axis).join(''),visible);
+   assert.equal(grips.map(el=>el.dataset.sign).join(),'-1,1,-1,1');
+ }
 });

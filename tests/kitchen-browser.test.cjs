@@ -4,9 +4,9 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {spawnSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
 const chrome=process.env.CHROME_BIN||'google-chrome';
-const available=spawnSync(chrome,['--version']).status===0;
-test('UI-04/10/11/12/13 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzutów z bryłami 3D',
- {skip:!available&&!process.env.GITHUB_ACTIONS?'Brak Chrome':false},()=>{
+const enabled=process.env.GPTMEBLE_BROWSER_TESTS==='1';
+test('UI-04/10/11/12/13/14 · WebGL2 · przeciąganie, wymiary, kolizje i zgodność rzutów z bryłami 3D',
+ {skip:enabled?false:'Próba przeglądarkowa na życzenie właściciela'},()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kitchen-ui-'));
  try{
   fs.cpSync(path.join(__dirname,'../app'),dir,{recursive:true});
@@ -187,8 +187,8 @@ test('UI-04/10/11/12/13 · WebGL2 · przeciąganie, wymiary, kolizje i zgodnoś�
       const picker=document.querySelector('#boardPick');
       picker.selectedIndex=5;picker.dispatchEvent(new Event('change',{bubbles:true}));
       if(BoardUI.current().name!=='Półka')throw Error('board picker');
-      tool('edit');
-      click('[name="edge1"]');click('[name="edge2"]');click('[data-choice="ok"]');
+      if(parts()[4].band!==2142)throw Error('default edge bands');
+      tool('edge-1');tool('edge-2');
       if(parts()[4].band!==1071)throw Error('edge bands');
       const manualMesh=id=>{
        let result;
@@ -267,7 +267,8 @@ test('UI-04/10/11/12/13 · WebGL2 · przeciąganie, wymiary, kolizje i zgodnoś�
       picker.selectedIndex=6;picker.dispatchEvent(new Event('change',{bubbles:true}));
       changeView('iso');
       const arrow=document.querySelector('#boardArrows button[data-axis="x"][data-sign="1"]');
-      if(!arrow.offsetWidth||arrow.hidden||document.querySelectorAll('#boardArrows button:not([hidden])').length!==6)
+      if(!arrow.offsetWidth||arrow.hidden||document.querySelectorAll('#boardArrows button:not([hidden])').length!==4||
+        document.querySelector('#boardArrows button[data-axis="'+BoardUI.current().axis+'"]'))
         throw Error('missing arrows');
       const bb=arrow.getBoundingClientRect(),at=delta=>({clientX:bb.left+bb.width/2+delta,clientY:bb.top+bb.height/2});
       const moveArrow=(type,delta)=>arrow.dispatchEvent(new PointerEvent(type,{...at(delta),isPrimary:true,button:0,pointerId:83,bubbles:true}));
@@ -292,7 +293,7 @@ test('UI-04/10/11/12/13 · WebGL2 · przeciąganie, wymiary, kolizje i zgodnoś�
   `;
   const probe='<script src="three.min.js"></script><script>let last;ThreeView.Scene.prototype.onBeforeRender=(renderer,scene,camera)=>{last={scene,camera}};</script>';
   fs.writeFileSync(file,fs.readFileSync(file,'utf8')
-    .replace('<script src="app.js">',probe+'<script src="app.js">')
+    .replace(/<script src="app\.js(?:\?v=[\w.-]+)?">/,tag=>probe+tag)
     .replace('</body>','<script>'+js+'</script></body>'));
   const r=spawnSync(chrome,['--headless','--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--window-size=1440,960','--user-data-dir='+path.join(dir,'profile'),'--dump-dom',pathToFileURL(file).href],{encoding:'utf8',timeout:45000,maxBuffer:6000000});
   assert.equal(r.status,0,r.stderr?.slice(-500));

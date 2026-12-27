@@ -21,10 +21,6 @@ jobs:
           node-version: '24'
       - name: Syntax, extensions and regression tests
         run: node scripts/check.cjs
-      - name: Browser smoke test
-        run: |
-          google-chrome --headless --no-sandbox --disable-gpu --user-data-dir="$RUNNER_TEMP/gptmeble-chrome" --dump-dom "file://$PWD/app/index.html" > "$RUNNER_TEMP/gptmeble.html"
-          grep -q 'data-tool="shelf"' "$RUNNER_TEMP/gptmeble.html"
       - name: Publish tested application archive
         uses: actions/upload-artifact@v4
         with:

@@ -364,7 +364,7 @@ function render(){
  $('.aside-bottom').hidden=BoardUI.active();
  $('#sidebar').classList[BoardUI.active()?'add':'remove']('manual');
  if(isDoc){CabinetSize.clear();Studio3D.hide();renderDoc();return}
- const context=[level,roomSide,view,mode,fi,ci,extraSelected,selectionType].join('/');
+ const context=[level,roomSide,view,mode,fi,ci,extraSelected,selectionType,BoardUI.current()?.id].join('/');
  if(panelContext!==context){$('#sidebar').scrollTop=0;panelContext=context}
  if(BoardUI.active()){BoardUI.renderPanel();draw();return}
  const secondary=renderTools();
@@ -879,7 +879,7 @@ function act(a){
  if(a==='rename')return renameProject();
  if(a==='help')return modal('Jak projektować',
  '<p>Wskaż pole w szafce i wybierz element z kafelków. Przeciągnij bok, górę lub dół korpusu w 2D. Kliknij jego wymiar, aby wpisać wartość w mm. Półkę lub przegrodę przesuń na rysunku albo wybierz Położenie.</p>'+
- '<p><b>Mebel własny</b> zaczynasz od pustego obrysu. Kliknij plus we wnęce, aby dodać front, szuflady, półkę lub przegrodę. W 2D przeciągnij uchwyt albo kliknij wymiar. W 3D przeciągnij strzałkę przy płycie lub kliknij ją, aby wpisać wymiar. Zasłoniętą płytę wybierz z listy. Przykład znajdziesz w Nowy projekt → Przykłady i wzorce → Regał z płyt.</p>'+
+ '<p><b>Mebel własny</b> zaczynasz od pustego obrysu. Kliknij plus we wnęce, aby dodać front, szuflady, półkę lub przegrodę. W 2D przeciągnij uchwyt albo kliknij wymiar. W 3D strzałki zmieniają długość i szerokość formatki. Kliknij strzałkę, aby wpisać wymiar. Na rysunku w panelu kliknij środek, aby obrócić słoje, albo krawędź, żeby zmienić oklejenie. Zasłoniętą płytę wybierz z listy. Przykład znajdziesz w Nowy projekt → Przykłady i wzorce → Regał z płyt.</p>'+
  '<p>W pomieszczeniu wybierz ścianę, żeby zobaczyć ją na wprost. Dwuklik otwiera wnętrze szafki. Powiększ rysunek kółkiem lub dwoma palcami. Przeciągnij tło, żeby przesunąć rysunek, a w 3D obrócić model.</p>'+
  '<p>Cofnij zmianę przez Ctrl+Z, ponów przez Ctrl+Y. Klawisz Esc anuluje aktywne narzędzie.</p>'+
  '<p>Autozapis przechowuje tylko ostatni projekt w tej przeglądarce. Opcja Zapisz plik pobiera kopię JSON.</p>'+
@@ -1405,7 +1405,7 @@ function drawIso(scene){
        continue;
      }
      for(const p of item.boards){
-       box(p.x,p.y,p.z,p.w,p.d,p.h,p.kind==='panel'?color:p.color,showRaw&&p.kind!=='manual'?CabinetUI.visibleRaw(p,c):[]);
+       box(p.x,p.y,p.z,p.w,p.d,p.h,p.kind==='panel'?color:p.color,showRaw?CabinetUI.visibleRaw(p,c):[]);
      }
      for(const op of g.openings){
        const n=nodes.get(op.id);

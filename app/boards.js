@@ -14,6 +14,18 @@ const BoardUI=(()=>{
  const overlap=(a,b,keys=axes)=>keys.every(k=>end(a,k)>b[k]+epsilon&&end(b,k)>a[k]+epsilon);
  const cutKeys=p=>({x:['z','y'],y:['x','z'],z:['x','y']})[p.axis];
  const cut=p=>cutKeys(p).map(k=>p[size[k]]);
+ // The panel is laid flat. Sides follow the side projection, shelves the top
+ // projection and faces the front projection. A1,A2 run along A, B1,B2 along B.
+ const edgeFaces={x:[4,5,2,3],y:[2,3,1,0],z:[4,5,1,0]};
+ const faceNames=['Prawa','Lewa','Góra','Dół','Przód','Tył'];
+ function finish(p){
+   const lengths=cut(p),side=p.axis==='x';
+   const positions=side?['left','right','top','bottom']:['top','bottom','left','right'];
+   const edges=edgeFaces[p.axis].map((face,i)=>({
+     face,name:faceNames[face],pos:positions[i],on:p.edges[i],length:lengths[i<2?0:1]
+   }));
+   return {edges,vertical:side===(p.grain==='A'),width:lengths[side?1:0],height:lengths[side?0:1]};
+ }
  const partSize=p=>[p.w,p.h,p.d].map(docMM).join(' × ')+' mm';
  const allowed=new Set(['id','name','axis','x','y','z','w','d','h','material','grain','edges']);
  function valid(c,settings=project){
@@ -32,7 +44,10 @@ const BoardUI=(()=>{
    return !c.panels.some((a,i)=>c.panels.some((b,j)=>j<i&&overlap(a,b)))&&BoardOpenings.compatible(c,settings);
  }
  function geometry(c){
-   return {version:1,policy:'manual',shell:c.panels.map(p=>({...p,kind:'manual',cut:cut(p),color:palette[p.material]})),
+   return {version:1,policy:'manual',shell:c.panels.map(p=>{
+       const {edges,vertical}=finish(p);
+       return {...p,kind:'manual',cut:cut(p),color:palette[p.material],vertical,raw:edges.filter(e=>!e.on).map(e=>e.face)};
+     }),
      openings:BoardOpenings.detect(c),interior:[],connections:[],mounts:[],supportSites:[],warnings:[],productionReady:false,
      collisionReport:{blocked:[],supportConflicts:[],clashes:[],unresolved:[]}};
  }
@@ -40,14 +55,14 @@ const BoardUI=(()=>{
    return c.panels.map((p,i)=>{
      const [w,h]=cut(p);
      return {name:cabCode(c)+' · '+(i+1)+'. '+p.name,w,h,n:1,material:p.material+' · '+p[size[p.axis]]+' mm',
-       grain:p.material==='Dąb naturalny'?p.grain:'—',band:round(p.edges.reduce((n,v,i)=>n+(v?(i<2?w:h):0),0))};
+       grain:p.material==='Dąb naturalny'?p.grain:'—',band:round(finish(p).edges.reduce((n,e)=>n+(e.on?e.length:0),0))};
    });
  }
  function assembly(c){
    return '<section><h2>'+esc(cabCode(c))+' · Mebel własny</h2><p>Położenie płyt w mm względem obrysu. Połączenia i okucia wymagają osobnego doboru.</p>'+
      '<table><thead><tr><th>Płyta</th><th>Od lewej</th><th>Od przodu</th><th>Od dołu</th><th>Obrzeża</th></tr></thead><tbody>'+
      c.panels.map((p,i)=>'<tr><td>'+(i+1)+'. '+esc(p.name)+'</td><td>'+p.x+'</td><td>'+p.y+'</td><td>'+p.z+'</td><td>'+
-       ['A1','A2','B1','B2'].filter((_,j)=>p.edges[j]).join(', ')+'</td></tr>').join('')+'</tbody></table></section>';
+       (finish(p).edges.filter(e=>e.on).map(e=>e.name).join(', ')||'Brak')+'</td></tr>').join('')+'</tbody></table></section>';
  }
  function issue(c,p){
    if(!axes.every(k=>Number.isFinite(p[k])&&Number.isFinite(p[size[k]])&&p[size[k]]>=1))return 'Wpisz poprawne wymiary płyty w mm.';
@@ -91,7 +106,7 @@ const BoardUI=(()=>{
    return free.sort((a,b)=>b.w*b.h*b.d-a.w*a.h*a.d);
  }
  function make(name,axis,b,material){
-   return {...b,id:uid(),name,axis,material,grain:'A',edges:[false,false,false,false]};
+   return {...b,id:uid(),name,axis,material,grain:'A',edges:[true,true,true,true]};
  }
  function propose(c,kind,board=project.board){
    const axis=['left','right','divider'].includes(kind)?'x':['face','back'].includes(kind)?'y':'z';
@@ -245,13 +260,9 @@ const BoardUI=(()=>{
      '<label class="field">Materiał<select name="material">'+options(Object.fromEntries(Object.keys(palette).map(k=>[k,k])),p.material)+'</select></label>'+
      '<div class="wide board-fields"><strong>Wymiary w mm</strong>'+dimensions(p)+
      '<strong>Położenie w mm</strong>'+axes.map(k=>number(k,from[k],p[k])).join('')+'</div>'+
-     '<div class="wide board-edge"><label class="field">Słoje<select name="grain">'+options({A:'Wzdłuż A',B:'Wzdłuż B'},p.grain)+'</select></label>'+
-     '<div class="field"><span>Oklejanie</span><div class="board-bands">'+['A1','A2','B1','B2'].map((edge,i)=>
-       '<label><input type="checkbox" name="edge'+i+'" '+(p.edges[i]?'checked':'')+'><span>'+edge+'</span></label>').join('')+'</div></div></div>'+
      '<small id="boardCut" class="wide"></small>',v=>{
        const q={...p,name:nameOf(v,p.name)};
-       for(const k of ['x','y','z','w','h','d','axis','material','grain'])if(v[k]!=null)q[k]=v[k];
-       q.edges=p.edges.map((previous,i)=>read('edge'+i).checked??previous);
+       for(const k of ['x','y','z','w','h','d','axis','material'])if(v[k]!=null)q[k]=v[k];
        return put(q,replace);
      });
    const body=$('#modalBody'),read=k=>body.querySelector('[name="'+k+'"]');
@@ -282,23 +293,60 @@ const BoardUI=(()=>{
     (shape?'<path fill="#9adacb" stroke="#126c61" stroke-width="2" d="'+shape+'"/>':
       '<path class="oak" d="M5 31 16 24H43L32 31v4H5Z"/><path d="M5 31h27l11-7v4l-11 7M22 8v12m-6-6h12" stroke-width="2"/>')+'</svg>';
  }
+ function finishPanel(p){
+   const {edges,vertical,width,height}=finish(p),total=p.edges.filter(Boolean).length;
+   const direction=vertical?'pionowo':'poziomo';
+   const label='Obróć słoje o 90° · teraz '+direction;
+   const buttons=edges.map(({pos,name,on,length},i)=>{
+     const caption=name+' · '+docMM(length)+' mm';
+     const title=caption+' · '+(on?'Usuń obrzeże':'Oklej');
+     return '<button type="button" class="cut-edge '+pos+'" data-tool="board-edge-'+i+'" aria-pressed="'+on+'" aria-label="'+caption+'" title="'+title+'">'+
+       '<span><b aria-hidden="true">'+(on?'✓':'+')+'</b>'+name+'</span></button>';
+   }).join('');
+   return '<div class="cut-finish" role="group" aria-label="Rzut formatki z góry">'+
+     '<div class="cut-face" style="--ratio:'+width/height+';--finish:'+palette[p.material]+'">'+buttons+
+       '<button type="button" class="cut-grain'+(vertical?' vertical':'')+(p.material==='Dąb naturalny'?' oak':'')+'" data-tool="board-grain" title="'+label+'" aria-label="'+label+'">'+
+         '<span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h26M10 9l-7 7 7 7M22 9l7 7-7 7"/></svg>Słoje</span>'+
+       '</button>'+
+     '</div>'+
+     '<div class="cut-summary"><span>Oklejone '+total+'/4</span><button type="button" data-tool="board-band-all">'+
+       (total===4?'Odznacz wszystkie':'Oklej wszystkie')+'</button></div>'+
+     '</div>';
+ }
+ function setFinish(p,key){
+   const focus=document.activeElement?.dataset?.tool===('board-'+key);
+   commit(()=>{
+     if(key==='grain')p.grain=p.grain==='A'?'B':'A';
+     else if(key==='band-all')p.edges=Array(4).fill(!p.edges.every(Boolean));
+     else{
+       const i=Number(key.slice(5));
+       p.edges[i]=!p.edges[i];
+     }
+   });
+   if(focus)$('#tools').querySelector('[data-tool="board-'+key+'"]')?.focus({preventScroll:true});
+ }
  function renderPanel(){
    const c=C(),p=current(),list=c.panels;
    $('#panelTitle').textContent='Dodaj płytę';
    $('#panelLabel').textContent=list.length?'Płyty · '+list.length:'Mebel własny';
    const field=BoardOpenings.current(),fields=BoardOpenings.detect(c);
-   $('#panelHint').textContent=fields.length&&!field&&view==='plan'&&projection==='front'?'Kliknij pole, aby dodać front lub szuflady.':'';
-   $('#tools').innerHTML=Object.entries(types).map(([k,label])=>'<button class="tile" data-tool="board-'+k+'">'+art(k)+'<span>'+(k==='face'?'Płyta czołowa':label)+'</span></button>').join('');
+   $('#panelHint').textContent=fields.length&&!p&&!field&&view==='plan'&&projection==='front'?'Kliknij pole, aby dodać front lub szuflady.':'';
+   const tiles=Object.entries(types).map(([k,label])=>'<button class="tile" data-tool="board-'+k+'">'+art(k)+'<span>'+(k==='face'?'Płyta czołowa':label)+'</span></button>').join('');
    const picker='<select id="boardPick" aria-label="Wybierz płytę lub pole"><option value="">Obrys mebla</option>'+
      list.map((q,i)=>'<option value="'+esc(q.id)+'" '+(q===p?'selected':'')+'>'+(i+1)+'. '+esc(q.name)+'</option>').join('')+
      fields.map((op,i)=>'<option value="'+esc(op.id)+'" '+(field?.id===op.id?'selected':'')+'>Pole '+(i+1)+' · '+docMM(op.w)+' × '+docMM(op.h)+'</option>').join('')+'</select>';
    const action=(key,title,style='')=>'<button class="'+style+'" data-tool="board-'+key+'">'+title+'</button>';
-   $('#properties').innerHTML='<div class="board-selected"><label class="field">'+picker+'</label><strong>'+partSize(p||c)+'</strong>'+
-     '<div class="board-actions">'+(p?action('edit','Edytuj','primary')+action('copy','Powiel')+action('delete','Usuń','danger'):
-       action('outline','Zmień obrys','primary'))+'</div>'+
-     (p?'<div class="board-fields">'+axes.map(k=>'<label class="field">'+from[k]+'<input type="number" step="any" inputmode="decimal" min="0" max="'+round(c[size[k]]-p[size[k]])+'" data-field="board.'+k+'" value="'+p[k]+'"></label>').join('')+'</div>':'')+
-     (p?action('outline','Obrys · '+partSize(c),'board-outline'):'')+'</div>';
-   if(field){
+   const choice='<label class="field">'+picker+'</label>';
+   if(p){
+     const {width,height}=finish(p);
+     $('#panelTitle').textContent='Formatka';
+     $('#panelLabel').textContent=[width,height,p[size[p.axis]]].map(docMM).join(' × ')+' mm';
+     $('#tools').innerHTML='<div class="cut-controls">'+choice+finishPanel(p)+
+       '<div class="board-actions">'+action('edit','Edytuj','primary')+action('copy','Powiel')+action('delete','Usuń','danger')+'</div>'+
+       '<div class="board-fields">'+axes.map(k=>'<label class="field">'+from[k]+'<input type="number" step="any" inputmode="decimal" min="0" max="'+round(c[size[k]]-p[size[k]])+'" data-field="board.'+k+'" value="'+p[k]+'"></label>').join('')+'</div>'+
+       '<h3>Dodaj płytę</h3></div>'+tiles;
+     $('#properties').innerHTML='<div class="board-selected">'+action('outline','Obrys · '+partSize(c),'board-outline')+'</div>';
+   }else if(field){
      const n=BoardOpenings.node(c,field.id);
      $('#panelTitle').textContent='Wyposażenie';
      $('#panelLabel').textContent='Pole '+docMM(field.w)+' × '+docMM(field.h)+' mm';
@@ -307,6 +355,13 @@ const BoardUI=(()=>{
        (n?'':item('shelf','Półka')+item('divider','Przegroda'))+item('panels','Płyty','custom');
      $('#properties').innerHTML='<div class="board-selected"><label class="field">'+picker+'</label>'+
        (n?.drawerConfig?action('field-remove-drawers','Usuń szuflady','danger'):'')+'</div>';
+   }else{
+     $('#tools').innerHTML=tiles;
+     $('#properties').innerHTML='<div class="board-selected">'+choice+'<strong>'+partSize(c)+'</strong>'+
+       '<div class="board-actions">'+action('outline','Zmień obrys','primary')+'</div></div>';
+   }
+   if(view==='iso'&&list.some(panel=>panel.edges.includes(false))){
+     $('#properties').innerHTML+='<button class="raw-button" data-act="raw" aria-pressed="'+showRaw+'">Krawędzie bez okleiny</button>';
    }
    $('#boardPick').onchange=e=>{
      const id=e.target.value;
@@ -330,6 +385,7 @@ const BoardUI=(()=>{
    if(key.startsWith('view-')){changeProjection(key.slice(5));resetFrame();render();return}
    if(Object.hasOwn(types,key))return add(key);
    if(!p)return;
+   if(key==='grain'||key==='band-all'||/^edge-[0-3]$/.test(key))return setFinish(p,key);
    if(key==='edit')return edit(p);
    if(key==='copy')return copy(p);
    if(key==='delete'){
@@ -413,6 +469,7 @@ const BoardUI=(()=>{
    select(id);
    const p=current();
    if(!p){render();return}
+   if(handle?.axis===p.axis)return;
    dismiss();
    drag={type:'panel',before:capture(),source:{...p},p,handle,moved:false};
  }
@@ -475,7 +532,7 @@ const BoardUI=(()=>{
  }
  function exact(axis,sign){
    const p=current(),k=size[axis];
-   if(!p||!k)return;
+   if(!p||!k||axis===p.axis)return;
    formModal(caption[k]+' płyty',number(k,caption[k]+' [mm]',p[k],1),v=>{
      const at=sign>0?p[axis]:round(end(p,axis)-v[k]);
      if(v[k]===p[k])return;
@@ -494,7 +551,7 @@ const BoardUI=(()=>{
    e.preventDefault();const p=current(),[axis,dir]=delta;
    change(axis,round(p[axis]+dir*(e.shiftKey?10:1)));
  }
- return {active,has,current,valid,geometry,rows,assembly,select,setup,example,view:changeProjection,art,renderPanel,tool,change,
+ return {active,has,current,valid,geometry,finish,rows,assembly,select,setup,example,view:changeProjection,art,renderPanel,tool,change,
    frame,dimensionsOnScreen,applySize,drawBoards,hitAt,start,start2D,movement,move2D,keydown,exact};
 })();
 
@@ -503,11 +560,12 @@ const BoardUI=(()=>{
 const BoardArrows=(()=>{
  const axes=['x','y','z'],keys=['w','d','h'],labels=['Szerokość','Głębokość','Wysokość'];
  const ends=[['od lewej','od prawej'],['od przodu','od tyłu'],['od dołu','od góry']];
- let buttons;
+ let buttons,thickness;
  function bind(el,i,sign){
    const axis=axes[i];
    el.onpointerdown=e=>{
-     if(drag||e.button!==0||e.isPrimary===false||!BoardUI.current())return;
+     const p=BoardUI.current();
+     if(drag||e.button!==0||e.isPrimary===false||!p||p.axis===axis)return;
      e.preventDefault();e.stopPropagation();
      BoardUI.start(selected,{axis,sign});
      Object.assign(drag,{pointer:e.pointerId,x:e.clientX,y:e.clientY,vector:el.vector,grip:el});
@@ -540,8 +598,10 @@ const BoardArrows=(()=>{
    const root=$('#boardArrows'),p=BoardUI.current();
    root.hidden=true;
    if(view!=='iso'||!p||!root.append)return;
-   if(!buttons){
-     buttons=axes.flatMap((axis,i)=>[-1,1].map(sign=>{
+   if(!buttons||thickness!==p.axis){
+     thickness=p.axis;
+     root.replaceChildren();
+     buttons=axes.flatMap((axis,i)=>axis===thickness?[]:[-1,1].map(sign=>{
        const el=document.createElement('button');
        el.type='button';el.dataset.axis=axis;el.dataset.sign=String(sign);
        el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';

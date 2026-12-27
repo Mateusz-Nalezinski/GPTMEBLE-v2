@@ -123,6 +123,7 @@ const CabinetUI=(()=>{
   // The cap covers both ends of a standard wall side. Do not let a
   // coplanar contact show through as a red seam in the assembled view.
   function visibleRaw(p,c){
+    if(p.kind==='manual')return p.raw||[];
     const raw=edging(p,c)?.raw||[];
     if(p.name==='Góra'&&p.x>0&&!p.notch)return raw.filter(i=>i!==0&&i!==1);
     if(c.cabinetConfig?.location!=='wall')return raw;

@@ -434,17 +434,49 @@ canvas {display:block;width:100%;height:100%;touch-action:none;outline-offset:-3
 .manual #tools .tile:last-child{color:#006d63;background:#eff8f6;border-color:#94c6be}
 .board-selected{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;display:grid;gap:9px}
 .board-selected strong{font-weight:550;font-size:13px;font-variant-numeric:tabular-nums}
-.board-actions,.board-edge{display:flex;gap:5px}
+.board-actions{display:flex;gap:5px}
 .board-actions button,.board-outline{border-color:var(--line);font-size:13px;padding:8px 4px;flex:1}
 .board-actions .danger{color:#a03939}
-.board-edge>.field{flex:1}
-.board-edge>.field:first-child{flex:.8}
-.board-bands{display:flex;gap:3px}
-.board-bands label{flex:1;cursor:pointer;position:relative}
-.board-bands input[type=checkbox]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
-.board-bands span{display:grid;place-items:center;min-height:38px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:600}
-.board-bands input:checked+span{background:var(--teal);color:white}
-.board-bands input:focus-visible+span{outline:2px solid var(--teal);outline-offset:1px}
+/* Manual board, laid flat. Each strip is a single touch and keyboard target. */
+.cut-controls{grid-column:1/-1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.cut-controls h3{margin:4px 0 2px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+.cut-finish{container-type:inline-size;min-width:0}
+.cut-face{
+  --max-h:130px;--grip:36px;
+  width:min(100%,calc(2 * var(--grip) + max(76px,var(--max-h) * var(--ratio))));
+  margin:auto;display:grid;grid-template-areas:". top ." "left grain right" ". bottom .";
+  grid-template-columns:var(--grip) minmax(0,1fr) var(--grip);
+  grid-template-rows:var(--grip) clamp(76px,calc((100cqw - 2 * var(--grip)) / var(--ratio)),var(--max-h)) var(--grip)
+}
+.cut-face button{min-width:0;min-height:0;padding:0;display:grid;place-items:center;position:relative;border:0}
+.cut-face .cut-edge{font-size:12px;font-weight:600;background:#eff8f5;color:#06695e;--strip:4px solid #08786d}
+.cut-face .cut-edge[aria-pressed=false]{--strip:3px dashed #c24639;color:#99362c;background:#fff2ef}
+.cut-face .cut-edge:hover:not(:disabled){filter:brightness(.95)}
+.cut-edge:focus-visible,.cut-grain:focus-visible{z-index:1}
+.cut-edge span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;line-height:1}
+.cut-edge b{font-size:15px}
+.cut-face .top{grid-area:top;border-radius:8px 8px 0 0;border-bottom:var(--strip)}
+.cut-face .bottom{grid-area:bottom;border-radius:0 0 8px 8px;border-top:var(--strip)}
+.cut-face .left{grid-area:left;border-radius:8px 0 0 8px;border-right:var(--strip)}
+.cut-face .right{grid-area:right;border-radius:0 8px 8px 0;border-left:var(--strip)}
+.cut-edge:is(.left,.right) span{writing-mode:vertical-rl;text-orientation:mixed}
+.cut-edge.left span{transform:rotate(180deg)}
+.cut-face .cut-grain,.cut-face .cut-grain:hover:not(:disabled){grid-area:grain;border-radius:0;--direction:0deg;background:var(--finish);box-shadow:inset 0 0 0 1px #182f301a}
+.cut-face .cut-grain.oak,.cut-face .cut-grain.oak:hover:not(:disabled){
+  background:repeating-linear-gradient(var(--direction),#80582318 0 1px,#fff0 1px 5px,#fff6db44 5px 7px,#fff0 7px 12px),
+    repeating-linear-gradient(calc(var(--direction) + 2deg),#fff0 0 5px,#59381017 6px,#fff0 8px 15px),var(--finish)
+}
+.cut-face .cut-grain.vertical,.cut-face .cut-grain.vertical:hover:not(:disabled){--direction:90deg}
+.cut-grain span{padding:1px 9px 5px;border-radius:9px;display:grid;justify-items:center;background:#ffffffe8;color:#18423c;font-size:12px;box-shadow:var(--shadow)}
+.cut-grain:hover span{background:#fff;color:var(--teal)}
+.cut-grain svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.cut-grain.vertical svg{transform:rotate(90deg)}
+.cut-summary{display:flex;align-items:center;justify-content:space-between;font-size:12px;gap:4px;margin-top:3px;flex-wrap:wrap}
+.cut-summary span{font-variant-numeric:tabular-nums;color:var(--muted)}
+.cut-summary button{min-height:34px;padding:4px 6px;color:var(--teal);font-weight:650}
+@container(max-width:202px){
+  .cut-summary{justify-content:center;gap:0}
+}
 .board-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .board-fields strong{grid-column:1/-1;font-size:13px;margin-top:8px}
 .board-fields label{font-size:11px}
@@ -459,6 +491,10 @@ canvas {display:block;width:100%;height:100%;touch-action:none;outline-offset:-3
   .manual #tools svg.cab-art{height:30px}
   .manual .panel-top{flex-direction:row;align-items:center;justify-content:space-between;margin-bottom:6px}
   .manual #panelLabel{order:1}
+  .cut-controls{gap:6px}
+  .cut-face{--max-h:88px;--grip:36px}
+  .cut-controls>.field select{height:34px}
+  .cut-summary{max-width:276px;margin:0 auto}
   .board-selected{padding-top:8px;margin-top:9px}
 }
 @container(max-width:540px){

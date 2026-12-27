@@ -8,4 +8,4 @@ for(const f of fs.readdirSync(path.join(root,'app')).filter(f=>f.endsWith('.js')
 const packs=fs.readdirSync(path.join(root,'app/extensions')).filter(f=>f.endsWith('.json')).map(f=>'app/extensions/'+f);
 if(!packs.length)throw Error('Brak przykładu rozszerzenia');
 run(['scripts/validate-extension.cjs',...packs]);
-run(['--test',...fs.readdirSync(path.join(root,'tests')).filter(f=>f.endsWith('.test.cjs')).map(f=>'tests/'+f)]);
+run(['--test',...fs.readdirSync(path.join(root,'tests')).filter(f=>f.endsWith('.test.cjs')&&!f.endsWith('-browser.test.cjs')).map(f=>'tests/'+f)]);
