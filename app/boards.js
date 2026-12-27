@@ -325,6 +325,36 @@ const BoardUI=(()=>{
    });
    if(focus)$('#tools').querySelector('[data-tool="board-'+key+'"]')?.focus({preventScroll:true});
  }
+ function toggleFace(id,face,c=C()){
+   if(!has(c)||drag)return false;
+   const p=c.panels.find(q=>q.id===id);
+   if(!p)return false;
+   const i=edgeFaces[p.axis].indexOf(face);
+   if(i<0)return false;
+   if(active()&&C()===c)select(id);
+   setFinish(p,'edge-'+i);
+   return true;
+ }
+ function toggleAt(id,point){
+   const p=C().panels.find(q=>q.id===id);
+   if(!p)return false;
+   const visible={front:4,side:0,top:2}[projection];
+   if(toggleFace(id,visible))return true;
+   const b=screen(p);
+   const closest=[['left',point.x-b.x],['right',b.x+b.w-point.x],['top',point.y-b.y],['bottom',b.y+b.h-point.y]]
+     .sort((a,b)=>Math.abs(a[1])-Math.abs(b[1]))[0];
+   if(Math.abs(closest[1])>7)return false;
+   return toggleFace(id,finish(p).edges.find(e=>e.pos===closest[0]).face);
+ }
+ let lastEdge=null;
+ function edgeClick(key,e){
+   // A click rebuilds the preview, so a native double-click can arrive as two first clicks.
+   const p=current();if(!p||drag)return;
+   if(e.detail&&lastEdge?.p===p&&lastEdge.key===key&&e.timeStamp-lastEdge.time<400&&
+     Math.hypot(e.clientX-lastEdge.x,e.clientY-lastEdge.y)<6){lastEdge=null;return}
+   lastEdge=e.detail?{p,key,time:e.timeStamp,x:e.clientX,y:e.clientY}:null;
+   tool(key);
+ }
  function renderPanel(){
    const c=C(),p=current(),list=c.panels;
    $('#panelTitle').textContent='Dodaj płytę';
@@ -551,7 +581,7 @@ const BoardUI=(()=>{
    e.preventDefault();const p=current(),[axis,dir]=delta;
    change(axis,round(p[axis]+dir*(e.shiftKey?10:1)));
  }
- return {active,has,current,valid,geometry,finish,rows,assembly,select,setup,example,view:changeProjection,art,renderPanel,tool,change,
+ return {active,has,current,valid,geometry,finish,toggleFace,toggleAt,edgeClick,rows,assembly,select,setup,example,view:changeProjection,art,renderPanel,tool,change,
    frame,dimensionsOnScreen,applySize,drawBoards,hitAt,start,start2D,movement,move2D,keydown,exact};
 })();
 

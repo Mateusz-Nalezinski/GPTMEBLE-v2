@@ -113,10 +113,13 @@ const CabinetUI=(()=>{
     const sink=c.cabinetConfig?.purpose==='sink',wall=c.cabinetConfig?.location==='wall';
     const end=wall&&['Góra','Dno'].includes(p.name)&&!p.notch&&p.x===0;
     const hoodSide=wall&&c.cabinetConfig.purpose==='hood'&&p.name.startsWith('Bok '),topSide=wall&&p.name.startsWith('Bok ')&&p.z+p.h===c.h;
-    const covered=c.allEdges||!edges.includes(4)?edges:
+    const defaults=c.allEdges||!edges.includes(4)?edges:
       hoodSide?[2,3,4]:topSide?[2,4]:(end||sink&&p.name==='Dno')?[0,1,4]:
       sink&&p.name.startsWith('Bok ')?[2,4]:
       p.name.startsWith('Pasek tylny')?[]:[4];
+    const key=p.id?.slice(c.id?.length+1);
+    const covered=key&&!p.notch&&c.edgeFlips?.length?edges.filter(i=>
+      defaults.includes(i)!==c.edgeFlips.some(([id,face])=>id===key&&face===i)):defaults;
     const length=i=>i<2?(flat?p.d:p.h):i<4?(edges.includes(4)?p.d:p.w):(flat?p.w:p.h);
     return {edges,raw:edges.filter(i=>!covered.includes(i)),covered,mm:covered.reduce((n,i)=>n+length(i),0)+(p.notch||0)*(c.allEdges?2:3)};
   }

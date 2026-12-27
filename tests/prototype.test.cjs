@@ -2151,3 +2151,119 @@ test('UI-14 · cztery uchwyty w 3D po zmianie orientacji zaznaczonej płyty',()=
    assert.equal(grips.map(el=>el.dataset.sign).join(),'-1,1,-1,1');
  }
 });
+
+test('UI-15 · dodanie korpusu bez ściany w 2D i 3D nie zmienia sąsiada',()=>{
+ for(const view of ['plan','iso']){
+  const b=boot();b.click({level:'room'});b.click({view});
+  const old=b.run('JSON.stringify(project.furniture[0])');
+  b.click({tool:'kitchenFurniture'});
+  assert.equal(b.node('#modalTitle').textContent,'Dodaj korpus');
+  b.drawerClick({cabApply:'1'});
+  assert.equal(b.run('level'), 'room');assert.equal(b.run('view'),view);
+  assert.equal(b.run('project.furniture.length'),2);
+  assert.equal(b.run('roomSide'),null);
+  assert.equal(b.run('roomConflict(F(),furnitureLayout(F()),C().id)'),false);
+  assert.match(b.node('#properties').innerHTML,/data-tool="rotate"/);
+  b.click({tool:'rotate'});assert.equal(b.run('F().rotation'),90);
+  b.click({tool:'copy'});assert.equal(b.run('project.furniture.length'),3);
+  assert.equal(b.run('roomConflict(F(),furnitureLayout(F()),C().id)'),false);
+  b.click({tool:'delete'});assert.equal(b.run('project.furniture.length'),2);
+  assert.equal(b.run('JSON.stringify(project.furniture[0])'),old);
+  assert.ok(b.run('validProject(project)'));
+ }
+});
+test('UI-15 · puste pomieszczenie, dodatek i blokada braku miejsca',()=>{
+ const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+ b.click({tool:'kitchenFurniture'});b.drawerClick({cabKey:'location',cabValue:'wall'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('furnitureLayout(F()).items[0].row'),'upper');
+ b.click({tool:'addExtra'});b.choose('dishwasher');
+ assert.equal(b.run('selectedExtra().type'),'dishwasher');assert.ok(b.run('validProject(project)'));
+ b.run('project.furniture=[];project.room.w=project.room.h=200;render()');
+ b.click({tool:'kitchenFurniture'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run('project.furniture.length'),0);
+});
+test('UI-15 · obrót, kopia i usuwanie jednej szafki zachowują położenie sąsiada',()=>{
+ const b=boot();kitchen(b);addRow(b);b.click({level:'room'});
+ const orig=b.run('JSON.stringify(project)'),first=b.run('F().cabinets[0].id');
+ b.run('ci=1;render()');
+ const find=()=>b.run('project.furniture.flatMap(f=>furnitureLayout(f).items.filter(a=>a.id==='+JSON.stringify(first)+').map(a=>roomBox(f,a))).join()');
+ const box=find();
+ assert.match(b.node('#properties').innerHTML,/rotateUnit/);
+ for(const key of ['rotateUnit','copy','delete']){
+  b.click({tool:key});assert.equal(find(),box);
+  assert.equal(b.run('activeCabs().length'),key==='copy'?3:key==='delete'?1:2);
+  if(key==='rotateUnit')assert.equal(b.run('F().rotation'),90);
+  assert.ok(b.run('validProject(project)'));
+  b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),orig);
+ }
+});
+test('UI-15 · rzut promienia 3D na płaszczyznę chwytu w obu kierunkach widoku',()=>{
+ const c=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/three.min.js'),'utf8'),c);
+ const T=c.ThreeView,v=(...a)=>new T.Vector3(...a),delta=boot().run('roomDragDelta');
+ for(const sign of [-1,1]){
+  const point=v(100,820,-sign*500),origin=v(2000,3100,3800);
+  const direction=point.clone().add(v(260,0,sign*120)).sub(origin).normalize();
+  assert.equal(delta(point,v(0,1,0),{origin,direction},sign).join(),'260,-120');
+  assert.equal(delta(point,v(0,1,0),{origin,direction:v(1,0,0)},sign),null);
+ }
+});
+test('UI-15 · ruch 3D na dwóch osiach, chwyt blatu, cofnięcie i anulowanie',()=>{
+ const b=boot();kitchen(b);addRow(b);b.click({level:'room'});b.click({view:'iso'});
+ const orig=b.run('JSON.stringify(project)');
+ b.run('let a15=furnitureLayout(F()).items[1],b15=roomBox(F(),a15),item15=roomItemAt(F(),null,b15[0]+300,b15[1]+50,a15.top+38)');
+ assert.equal(b.run('item15.id===a15.id'),true);
+ b.run('let d15=startRoomDrag(fi,item15);moveInRoom(d15,[240,360]);endRoomDrag(d15)');
+ assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[1]).map((v,i)=>v-b15[i]).join()'),'240,360,240,360');
+ b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),orig);
+ b.run('d15=startRoomDrag(fi,furnitureLayout(F()).items[0]);moveInRoom(d15,[-100,580]);endRoomDrag(d15,true)');
+ assert.equal(b.run('JSON.stringify(project)'),orig);
+});
+test('UI-15 · uproszczone 3D przesuwa myszą mebel własny i zwykły',()=>{
+ for(const b of [boot(),manualFurniture(rack)]){
+  b.click({level:'room'});b.click({view:'iso'});
+  const pt=b.run("(()=>{for(const h of hits.slice().reverse()){if(h.type!=='iso')continue;const x=h.polygon.reduce((s,p)=>s+p[0],0)/h.polygon.length,y=h.polygon.reduce((s,p)=>s+p[1],0)/h.polygon.length;if(hit({x,y}))return {x,y,s:h.s}}})()");
+  assert.ok(pt);
+  const before=b.run('[F().x,F().y].join()');
+  b.pointer('pointerdown',pt.x,pt.y);b.pointer('pointermove',pt.x+100*pt.s,pt.y+110*pt.s);b.pointer('pointerup',pt.x+100*pt.s,pt.y+110*pt.s);
+  assert.equal(b.run('[F().x-100,F().y-200].join()'),before);
+  b.click({act:'undo'});assert.equal(b.run('[F().x,F().y].join()'),before);
+ }
+});
+test('UI-15 · dwuklik krawędzi w 2D, na modelu i w panelu zmienia obrzeże dokładnie raz',()=>{
+ const b=manualFurniture(rack),h=b.run("hits.find(h=>h.id===selected&&h.type==='panel')");
+ const old=b.run('parts().at(-1).band');
+ b.pointer('dblclick',h.x+h.w*.4,h.y+h.h/2);
+ assert.equal(b.run('parts().at(-1).band'),old-564);
+ assert.equal(b.run('BoardUI.current().edges.join()'),'false,true,true,true');
+ b.click({view:'iso'});
+ const face=b.run("hits.find(h=>h.panelId===selected&&h.face===4)");
+ assert.ok(face);b.pointer('dblclick',face.x+face.w/2,face.y+face.h/2);
+ assert.equal(b.run('parts().at(-1).band'),old);
+ b.run("for(const timeStamp of [50,225])BoardUI.edgeClick('edge-0',{timeStamp,detail:1,clientX:80,clientY:45})");
+ assert.equal(b.run('parts().at(-1).band'),old-564);
+ b.click({act:'undo'});assert.equal(b.run('parts().at(-1).band'),old);
+});
+test('UI-15 · obrzeże standardowego boku zmienia formatkę, stan 3D i zapis projektu',()=>{
+ const b=boot();kitchen(b);b.run('enterCabinet()');
+ const old=b.run('JSON.stringify(project)');
+ b.run("let e15=()=>CabinetUI.resolveConstruction(C(),project.board).shell.find(p=>p.name==='Bok lewy'), part15={fi,i:ci,panelId:e15().id}");
+ const before=b.run('CabinetUI.edging(e15(),C()).mm');
+ assert.equal(b.run('toggleModelEdge(part15,0)'),false);
+ assert.ok(b.run('toggleModelEdge(part15,4)'));
+ assert.equal(b.run('CabinetUI.edging(e15(),C()).mm'),b.run(before+'-e15().h'));
+ assert.ok(b.run('CabinetUI.visibleRaw(e15(),C()).includes(4)'));
+ const saved=boot(b.storage);assert.equal(saved.run('C().edgeFlips[0].join()'),'shell/left,4');
+ b.run('toggleModelEdge(part15,4)');assert.equal(b.run('JSON.stringify(project)'),old);
+ b.click({view:'iso'});b.click({act:'bandAll'});
+ b.run('toggleModelEdge(part15,4)');b.click({act:'bandAll'});
+ assert.ok(b.run('C().allEdges&&!C().edgeFlips&&!CabinetUI.visibleRaw(e15(),C()).includes(4)'));
+ assert.equal(b.run('C().edgeFlips=[["shell/left",9]];validProject(project)'),false);
+});
+test('UI-15 · dwa stuknięcia i syntetyczny dwuklik nie odwracają ponownie zmiany',()=>{
+ const b=manualFurniture(rack),h=b.run("hits.find(h=>h.id===selected&&h.type==='panel')");
+ const input=(type,timeStamp)=>b.node('#canvas').handlers.get(type)({pointerType:'touch',clientX:h.x+h.w*.4,clientY:h.y+h.h/2,timeStamp});
+ const n=b.run('undoStack.length');
+ input('click',10);input('click',120);input('dblclick',125);
+ assert.equal(b.run('BoardUI.current().edges[0]'),false);
+ assert.equal(b.run('undoStack.length'),n+1);
+});

@@ -144,6 +144,15 @@ function drawerPreview(c,op,d,context,fit){
   return {x,y,z,w,h,depth,wood,travel:depth*(v.partial ? .66 : .93)};
 }
 
+// Intersect a pointer ray with the drag plane. Rendering uses (X,Z,-Y) in Three.js.
+function roomDragDelta(point,normal,{origin,direction},sign){
+  const denominator=direction.dot(normal);
+  if(Math.abs(denominator)<1e-6)return null;
+  const t=point.clone().sub(origin).dot(normal)/denominator;
+  if(!Number.isFinite(t)||t<0)return null;
+  const delta=origin.clone().addScaledVector(direction,t).sub(point);
+  return [Math.round(delta.x),Math.round(-delta.z*sign)].map(v=>v||0);
+}
 const Studio3D=(()=>{
   let api=null,loading=false,failed=false,visible=false;
   function show(resolved,frame){
@@ -418,7 +427,7 @@ const Studio3D=(()=>{
       for(const p of item.boards){
         if(p.kind==='manual'){
           const grain=p.material==='Dąb naturalny'?Number(p.vertical):null;
-          const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,part('panel',p.id),grain);
+          const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,{...part('panel',p.id),panelId:p.id},grain);
           markEdges(mesh,p,c);
           continue;
         }
@@ -433,6 +442,7 @@ const Studio3D=(()=>{
         }
         const mesh=box([p.x,p.y,p.z],[p.w,p.d,p.h],p.kind==='panel'?col:p.color,
           p.nodeId?part('partition',p.nodeId):data,wood,p.kind==='support'?rod:cube);
+        if(mesh&&p.kind==='panel'&&p.cut&&!p.notch)mesh.userData.part={...mesh.userData.part,panelId:p.id};
         markEdges(mesh,p,c);
         if(['Piekarnik','Mikrofala','Urządzenie'].includes(p.name)){
           const {z,h}=p,x=project.gap,w=c.w-2*x;
@@ -595,11 +605,12 @@ const Studio3D=(()=>{
       animate();percent();
     }
     function animate(){for(const move of moving)move();paint()}
-    // Project the selected wall axis into screen space, including room rotation.
+    // Room moves use the plane through the grabbed point. Elevations inside furniture use one axis.
     let sliding=null;
     function finishSlide(cancel){
       const d=sliding;if(!d)return;
-      sliding=null;orbit.enabled=true;press=null;endSingle(d,cancel);
+      sliding=null;orbit.enabled=true;press=null;
+      if(d.boxes)endRoomDrag(d,cancel);else endSingle(d,cancel);
     }
     // Drag a manual panel on the principal plane most directly facing the camera.
     // The camera is left to OrbitControls on empty space.
@@ -633,8 +644,21 @@ const Studio3D=(()=>{
       const r=el.getBoundingClientRect();
       ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
       const hit=ray.intersectObjects(meshes,false)[0],part=hit?.object.userData.part;
-      if(!part?.slot||!isKitchen(project.furniture[part.fi]))return;
-      const f=project.furniture[part.fi],angle=((level==='room'?f.rotation:0)+90*part.arm)*Math.PI/180;
+      if(part?.fi==null)return;
+      if(level==='room'){
+        const {point}=hit,f=project.furniture[part.fi];
+        const item=roomItemAt(f,part.slot,point.x,-point.z*model.scale.z,point.y);
+        const d=startRoomDrag(part.fi,item);
+        if(!d)return;
+        // A level camera sees the floor edge-on. In this case allow lateral travel.
+        const normal=camera.getWorldDirection(new T.Vector3());
+        if(Math.abs(normal.y)>.08&&Math.abs(ray.ray.direction.y)>.05)normal.set(0,1,0);
+        sliding={...d,pointer:e.pointerId,x:e.clientX,y:e.clientY,point,normal};
+        orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
+        return;
+      }
+      if(!part.slot||!isKitchen(project.furniture[part.fi]))return;
+      const f=project.furniture[part.fi],angle=part.arm*Math.PI/2;
       const origin=hit.point.clone().project(camera);
       const vector=vec(100*Math.cos(angle),100*Math.sin(angle),0).multiply(model.scale);
       const end=hit.point.clone().add(vector).project(camera);
@@ -645,10 +669,6 @@ const Studio3D=(()=>{
       selected=null;selectionType='cell';
       const d=startSingle(f,part.slot);if(!d)return;
       sliding={...d,pointer:e.pointerId,x:e.clientX,y:e.clientY,screenAxis:[dx,dy],n};
-      if(level==='room'){
-        sliding.axis=[Math.cos(angle),Math.sin(angle)];
-        beginPlanDrag(sliding);
-      }
       orbit.enabled=false;el.setPointerCapture(e.pointerId);e.stopImmediatePropagation();
     },true);
     el.addEventListener('pointermove',e=>{
@@ -667,15 +687,36 @@ const Studio3D=(()=>{
       const d=sliding;if(!d||d.pointer!==e.pointerId)return;
       const x=e.clientX-d.x,y=e.clientY-d.y;
       if(!d.moved&&Math.hypot(x,y)<5)return;
-      const delta=100*(x*d.screenAxis[0]+y*d.screenAxis[1])/d.n;
-      if(d.boxes)moveInRoom(d,d.axis.map(v=>Math.round(v*delta)));
-      else slideSingle(d,delta);
+      if(d.boxes){
+        projectPointer(e);
+        const delta=roomDragDelta(d.point,d.normal,ray.ray,model.scale.z);
+        if(!delta)return;
+        moveInRoom(d,delta);
+      }else slideSingle(d,100*(x*d.screenAxis[0]+y*d.screenAxis[1])/d.n);
       refresh();
     },true);
     for(const type of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
       if(panelDrag?.id===e.pointerId){e.stopImmediatePropagation();finishPanel(type!=='pointerup');return}
       if(sliding?.pointer===e.pointerId){e.stopImmediatePropagation();finishSlide(type!=='pointerup')}
     },true);
+    doublePick(el,e=>{
+      if(locked||drag||sliding)return;
+      projectPointer(e);
+      const h=ray.intersectObjects(meshes,false)[0],part=h?.object.userData.part;
+      if(!part?.panelId)return;
+      // BoxGeometry uses two triangles per face, even with one material.
+      const face=Math.floor(h.faceIndex/2);
+      if(toggleModelEdge(part,face))return;
+      // Also accept the outline seen on the wide face of a board.
+      const local=h.object.worldToLocal(h.point.clone()),start=h.point.clone().project(camera);
+      const candidates=[0,1,2,3,4,5].filter(i=>Math.floor(i/2)!==Math.floor(face/2));
+      const nearest=candidates.map(i=>{
+        const q=local.clone().setComponent(Math.floor(i/2),i%2?-.5:.5);
+        const v=h.object.localToWorld(q).project(camera);
+        return {i,dist:Math.hypot((v.x-start.x)*W/2,(v.y-start.y)*H/2)};
+      }).sort((a,b)=>a.dist-b.dist)[0];
+      if(nearest.dist<=7)toggleModelEdge(part,nearest.i);
+    });
     let press=null;
     el.addEventListener('pointerdown',e=>{press=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null});
     el.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press[0],e.clientY-press[1])>5)press=null});
