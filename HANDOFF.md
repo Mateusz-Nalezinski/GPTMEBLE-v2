@@ -1,9 +1,9 @@
-# Przekazanie · UI-15 · 27.12.2026
+# Przekazanie · UI-16 · 27.12.2026
 
-Kod [d2e9ae8](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/d2e9ae80831f06b2926d60d559a33de9b1d53b5f) na podstawie `64a01a5` z `main`. Rezerwacja zwolniona.
+Kod [08cd098](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/08cd098b6a2147bf82db6652f719a5961c088441) na podstawie `990ada5` z `main`. Rezerwacja zwolniona.
 
-- `app/app.js` i `app/viewport.js` obsługują przeciąganie w pokoju, wybór modułu, obrót i dodawanie w wolnym miejscu. `app/boards.js` i `app/cabinets.js` obsługują oklejanie. `app/index.html` odświeża adresy zmienionych skryptów.
-- `node scripts/check.cjs` lokalnie 196/196. W `tests/prototype.test.cjs` sprawdzono m.in. oba kierunki ruchu, chwyt blatu, pozycje sąsiadów po obrocie, brak miejsca, cofanie, dwuklik, podwójne stuknięcie i zapis oklejenia.
-- Zasady i dane są w PRODUCT.md, obsługa w README.md. Dwuklik dotyczy prostokątnych formatek. Przy poziomej kamerze ruch jest boczny.
+- `app/panels.js` wyprowadza formatki z parametrów mebli, łączy je z planem mocowań i obsługuje zmiany V2. `app/panel-editor.js` zawiera wspólny edytor i rysunki obróbki. Włączono je w `app/index.html`, `app/style.css`, `app/app.js`, `app/boards.js`, `app/cabinets.js` i `app/viewport.js`.
+- `node scripts/check.cjs` lokalnie 205/205. Dziewięć nowych scenariuszy w `tests/prototype.test.cjs` obejmuje zgodność widoków z zestawieniem, kopiowanie, cofanie, odczyt V2, podstawowe kontrole obróbki, obrysy i wspólne elementy zabudowy.
+- Zasady danych i ograniczenia są w PRODUCT.md, obsługa w README.md. Stan odbioru w TASKS.md. Nie uruchamiano przeglądarki.
 
-Przeglądarkę sprawdza właściciel. W **Pomieszczenie → 3D** przeciągnij szafkę z kuchni L, obróć ją osobno i sprawdź pozycję sąsiadów. W **Korpus** kliknij dwukrotnie tę samą krawędź w 2D, a potem w 3D. Powinien wrócić pierwotny stan oklejenia.
+Do odbioru przez właściciela wybierz kuchnię L, zmień obrzeże i słoje blendy, następnie otwórz tę samą płytę z listy formatek. Po dodaniu otworu sprawdź jego stronę i wymiary na rysunku w Montażu oraz po ponownym otwarciu projektu.

@@ -12,7 +12,9 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 - Wybierz **Pomieszczenie** i kliknij nazwę ściany. Dwuklik szafki otwiera jej wnętrze. W 2D kółko myszy lub dwa palce zmieniają skalę. Przeciągnij tło po powiększeniu. Naciśnij wartość procentową, aby przywrócić cały widok.
 - W **Pomieszczeniu** wybierz **Dodaj korpus**. Po zatwierdzeniu program znajdzie wolne miejsce. W 2D i 3D przeciągnij szafkę, aby ją przesunąć. W zestawie kuchennym **Obróć szafkę** oddziela i obraca wskazany element, a **Obróć zestaw** obraca całość.
 - Kliknij dwukrotnie lub stuknij dwa razy widoczną krawędź prostokątnej formatki w **Korpus → 2D** albo w 3D. Powtórzenie przywraca poprzedni stan oklejenia.
-- W **Zestawieniach** znajdziesz formatki, okucia, instrukcję montażu i wycenę.
+- Kliknij nazwę w **Zestawienia → Formatki** albo zaznacz płytę w 3D i użyj przycisku w lewym panelu. Możesz ustawić materiał, obrócić słoje i zmienić oklejenie poszczególnych krawędzi. Wymiary korpusu nadal zmienisz w jego ustawieniach.
+- W **Otwory i frezowanie** wybierz stronę płyty. Wpisz pozycję i wymiary w mm, kliknij **Dodaj otwór** lub **Dodaj frez prostokątny**, następnie **Zapisz**. Rysunki znajdziesz w **Montażu**. Współrzędne U i V liczymy od lewej i od dołu, patrząc na wybraną stronę od zewnątrz.
+- W **Zestawieniach** są też okucia, instrukcja montażu i wycena.
 - Wybierz Nowy projekt → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
 - W **Korpus → 2D** przeciągnij bok, górę albo dół. Kliknij wymiar, aby wpisać dokładną wartość w mm, np. 600,5. Enter zatwierdza, Esc anuluje. Na ścianie lub w widoku mebla chwyć zielony uchwyt zaznaczonej szafki.
 - Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front. **Front** i **Edytuj front** otwierają ten sam panel. Ustaw rodzaj frontu i sposób otwierania, sprawdź podgląd i zatwierdź.
