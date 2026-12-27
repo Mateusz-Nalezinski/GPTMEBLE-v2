@@ -1,11 +1,8 @@
 # Przekazanie pracy · 27.12.2026
 
-**UI-11** · ChatGPT · `develop` · [kod 9d6c63a](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/9d6c63a15328abfa541dbc1a616c71ef56bc1497) na podstawie `3c56367`. Rezerwacja zwolniona.
+**UI-12** · ChatGPT · `develop` · kod [439a281](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/439a281cad9e165db68cb9d87e71e7846419e029) na podstawie `84bf18d`. [PR #5](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/pull/5) zawiera także UI-11 w `9d6c63a`. Właściciel zlecił publikację całości. Rezerwacja zwolniona.
 
-- `app/fronts.js` i `app/style.css` zawierają wspólny edytor frontu. Kafelki zmieniają podgląd aż do zatwierdzenia.
-- `app/index.html`, `app/dimensions.js`, `app/app.js` i `app/cabinets.js` obsługują wpisywanie wymiarów, przeciąganie płyt i walidację po zmianie rozmiaru. Zachowano model JSON V2. Reguły i instrukcje są w PRODUCT.md i README.md.
-- Zaktualizowano `tests/prototype.test.cjs` i `tests/kitchen-browser.test.cjs`. Lokalnie `node scripts/check.cjs` z Chromium 143 przez CHROME_BIN dał 167/167 bez pominięć. Sprawdzono rzeczywiste wymiary brył WebGL przed i po przełączeniu kamer oraz ścieżkę Canvas. W odrębnych próbach przeglądarkowych sprawdzono mysz, emulację dotyku i układ na ośmiu rozmiarach ekranu.
+- `app/boards.js` zawiera edycję płyt i przykład regału. `app/app.js`, `app/cabinets.js`, `app/dimensions.js`, `app/viewport.js`, `app/index.html` i `app/style.css` łączą ją z modelem, wyborem i dokumentami. Opis zapisu znajduje się w PRODUCT.md, obsługa w README.md.
+- Zaktualizowano `tests/prototype.test.cjs` i `tests/kitchen-browser.test.cjs`. Lokalnie `node scripts/check.cjs` z Chromium 143 przez CHROME_BIN dał 174/174 bez pominięć. Sprawdzono projekcje wszystkich płyt w trzech rzutach, ruch 3D i cofanie. Osobno sprawdzono mysz, emulację dotyku, przeciąganie zasłoniętej półki, JSON i odświeżenie w 1280 × 800 i 390 × 844 z WebGL oraz 360 × 700 bez WebGL.
 
-Do odbioru na telefonie pobierz archiwum aplikacji z testów PR, rozpakuj je i otwórz `index.html`. Wybierz pole i **Front**, ustaw osadzenie i zatwierdź. Przesuń bok oraz górę korpusu. Wpisz **680,5 mm** na linii szerokości. Przełącz widok 2D → 3D → 2D, a następnie cofnij zmianę. Przy narożniku w rzucie z góry wysokość ustawia przycisk **Wys.** Wynik odbioru należy odnotować w [TASKS.md](TASKS.md).
-
-Wersja opublikowana pozostaje na `main` w `4bf6945`. Poprzednia zgoda dotyczyła wyłącznie PR #4. Ograniczenia kolizji i stan odbioru technicznego pozostają w TASKS.md.
+Do odbioru otwórz **Nowy projekt → Przykłady i wzorce → Regał z płyt**. Przesuń półkę, zmień jej głębokość w rzucie z boku, porównaj z formatką i wczytaj zapisany JSON. Zmiany UI-11 sprawdź w zwykłej szafce z frontem. Wyniki i ograniczenia zapisuj w [TASKS.md](TASKS.md).

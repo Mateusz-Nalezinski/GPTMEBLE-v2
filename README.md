@@ -19,6 +19,16 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 - Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
 - W 3D przeciągnij tło, aby obrócić model. Przycisk 2D przywraca rzut bez perspektywy. Kółko przybliża, prawy przycisk przesuwa. Na telefonie użyj dwóch palców do przybliżania i przesuwania. Kliknij półkę lub front, żeby wyświetlić kafelki. Przy braku WebGL 2 pozostaje prosty podgląd. Zapis i odczyt używają lokalnego JSON. Autozapis przechowuje ostatni projekt w tej samej przeglądarce; nowy projekt lub import zastępuje kopię. Zachowuj osobne pliki JSON na dłużej.
 
+## Mebel własny
+
+1. W menu projektu wybierz **Nowy projekt → Mebel własny**. W istniejącym pomieszczeniu użyj bezpośrednio kafelka **Mebel własny**. Podaj szerokość, wysokość i głębokość obrysu w mm.
+2. Spróbuj kolejno dodać lewy i prawy bok, dno, górę, półkę i plecy. Przy obrysie 600 × 720 × 510 mm oraz bokach 18 mm półka ma szerokość 564 mm. Po dodaniu pleców 3 mm i potwierdzeniu skrócenia płyt ma głębokość 507 mm. **Inna płyta** pozwala wpisać własne wymiary, ułożenie i odległości.
+3. Wybierz płytę na rysunku lub na liście pod kafelkami. Przeciągnij ją w widoku z przodu, z boku albo z góry. Zielone uchwyty zmieniają rozmiar. Kliknięcie liczby otwiera pole wymiaru. Aby zmienić cały mebel, wybierz **Obrys mebla**.
+4. W 3D z WebGL przeciągaj płytę, a tło chwytaj do obrotu. W 2D strzałki przesuwają zaznaczoną płytę o 1 mm, z Shift o 10 mm. Alt podczas przeciągania wyłącza przyciąganie. **Powiel** i **Usuń** mają skróty Ctrl+D i Delete.
+5. W **Edytuj** ustaw materiał, słoje i krawędzie do oklejenia. Sprawdź **Zestawienia → Formatki**. Łączniki i okucia dla własnych płyt dobierasz samodzielnie.
+
+Gotowy projekt do ćwiczeń znajdziesz w **Nowy projekt → Przykłady i wzorce → Regał z płyt**. Przed jego otwarciem zapisz własną pracę do pliku.
+
 ## Testy
 
 Node.js 24 (bez instalowania zależności):
