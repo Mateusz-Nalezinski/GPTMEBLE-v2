@@ -18,10 +18,17 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 - Wybierz Nowy projekt → Pojedyncza szafka. Wybierz miejsce, przeznaczenie i wymiary; przełącz tryb zaawansowany, aby zmienić konstrukcję. Ustawienia korpusu pozwalają wrócić do edycji. Schematy sprzętów nie są dokumentacją montażową.
 - W **Korpus → 2D** przeciągnij bok, górę albo dół. Kliknij wymiar, aby wpisać dokładną wartość w mm, np. 600,5. Enter zatwierdza, Esc anuluje. Na ścianie lub w widoku mebla chwyć zielony uchwyt zaznaczonej szafki.
 - Kliknij wolne pole i wybierz kafelek Półka, Przegroda, Szuflady, Drążek lub Front. **Front** i **Edytuj front** otwierają ten sam panel. Ustaw rodzaj frontu i sposób otwierania, sprawdź podgląd i zatwierdź.
-- W kreatorze szuflad ilość i typ frontu dotyczą zestawu; kliknij konkretną szufladę na rysunku, aby edytować jej ustawienia. Przeciągaj krawędź albo kliknij wymiar. GTV/Blum i warianty na dole są demonstracyjnym doborem rodziny. Dla GTV skrzynka płytowa na prowadnicach kulkowych ma niezależną wysokość boku; Metalbox pokazuje cztery wysokości metalowych boków i opcjonalny domyk. Dla Blum TANDEM wybiera się pełny/częściowy wysuw i grubość boku (sprzęgło lub bolce w zaawansowanych), MOVENTO — klasę obciążenia i cieńszy bok 16 mm, a METABOX — wysokość, reling/BOXSIDE i opcjonalny BLUMOTION. Zatwierdzenie zapisuje cały zestaw; dwuklik szuflad w korpusie otwiera ponowną edycję.
+- Kliknij szufladę na rysunku, żeby zmienić jej ustawienia. Przeciągnij krawędź albo kliknij wymiar. Liczba szuflad i rodzaj frontu dotyczą całego zestawu. Dwuklik w korpusie otwiera ponowną edycję.
 - Kliknij półkę, szuflady lub front, aby zobaczyć pasujące kafelki. Przeciągnij krawędź podziału albo wpisz jej położenie. Przycisk Pokaż wnętrze / Pokaż fronty przełącza widok.
 - Przejdź do Mebel lub Pomieszczenie; dwuklik otwiera edycję elementu.
 - W 3D przeciągnij tło, aby obrócić model. Przycisk 2D przywraca rzut bez perspektywy. Kółko przybliża, prawy przycisk przesuwa. Na telefonie użyj dwóch palców do przybliżania i przesuwania. Kliknij półkę lub front, żeby wyświetlić kafelki. Przy braku WebGL 2 pozostaje prosty podgląd. Zapis i odczyt używają lokalnego JSON. Autozapis przechowuje ostatni projekt w tej samej przeglądarce; nowy projekt lub import zastępuje kopię. Zachowuj osobne pliki JSON na dłużej.
+
+## Szuflady i mocowania
+
+- Wybierz **Szuflady** i ustaw system. Program dobiera najdłuższe prowadnice mieszczące się w głębokości wnęki. Możesz je skrócić w **Ustawienia zaawansowane → Długość prowadnic**.
+- Gdy szuflada się nie mieści, sprawdź komunikat przy podglądzie. Zmień podział, wariant lub długość prowadnic. Jeśli wysuw blokuje ściana lub inny mebel, możesz też przesunąć szafkę. Zatwierdzenie będzie dostępne po usunięciu kolizji.
+- Dno, tył i pozostałe części płytowe mają własne formatki. Metalowe boki, profile i szyny znajdziesz w okuciach. W **Montażu** i na **Formatce** krzyżyk oznacza oś mocowania. Gdy brakuje średnicy lub głębokości, dobierz wiertło i ogranicznik według instrukcji konkretnego kompletu. Przed wierceniem sprawdź szablon i stronę płyty.
+- Dla nowych drzwi z płyty 18 mm przy szczelinie 3 mm początkowym wyborem jest Blum CLIP top BLUMOTION. Wczytanie projektu zachowuje wcześniejszy wybór.
 
 ## Edycja gotowej szafki
 
