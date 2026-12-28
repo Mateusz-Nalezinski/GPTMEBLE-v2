@@ -132,15 +132,10 @@ function fixedCamera(camera,frame){
 
 // Coordinates in mm. Keep the model X, depth, height independent of Three.js.
 function drawerPreview(c,op,d,context,fit){
-  const y=fit==='overlay'?0:context.board+(fit==='internal'?context.behind:0);
-  const x=op.x+13,w=op.w-26;
-  const z=Math.max(op.z,c.h-d.y-d.h)+5;
-  const top=Math.min(op.z+op.h,c.h-d.y)-5;
-  const r=d.row,v=DrawerUI.variants(r,fit).find(a=>a.id===r.variant);
-  const wood=DrawerUI.catalogue[r.brand][r.system].kind==='wood';
-  const h=Math.min(top-z,wood?r.boxHeight:v.h);
-  const depth=Math.max(0,context.depth-y-15);
-  return {x,y,z,w,h,depth,wood,travel:depth*(v.partial ? .66 : .93)};
+  const {p,boards,hardware,travel,y,z}=d.build;
+  const objects=[...boards,...hardware];
+  return {x:context.x,y,z,w:context.w,h:Math.max(0,...objects.map(b=>b.z+b.h-z)),
+    depth:Math.max(0,...objects.map(b=>b.y+b.d-y)),wood:!!p.wood,travel};
 }
 
 // Intersect a pointer ray with the drag plane. Rendering uses (X,Z,-Y) in Three.js.
@@ -288,22 +283,20 @@ const Studio3D=(()=>{
       if(shape===cube)mesh.add(new T.LineSegments(edges,active?highlight:lines));
       parent.add(mesh);mesh.userData.part=data;meshes.push(mesh);return mesh;
     }
-    // Schematic tray within the actual opening. No cuts or runner SKUs are inferred.
     function drawer(parent,c,n,op,d,cell,context,fit){
-      const shape=drawerPreview(c,op,d,context,fit);
       const group=new T.Group();parent.add(group);
       const data={...cell,motion:'drawer',index:d.index};
-      const {x,y,z,w,h,depth,travel,wood}=shape;
+      const {y,travel,hardware}=d.build;
       if(!locked&&level==='cabinet')for(const edge of [d.x,d.x+d.w])for(const offset of [d.y,d.y+d.h])
         extensions.push(vec(edge,y-context.board-travel,c.h-offset));
-      const box=(pos,size,color,grain)=>place(group,pos,size,color,data,grain);
-      placePanel(group,d.sheet,{...data,component:'facade'});
-      if(w>32&&h>12&&depth>32){
-        const side=wood?14:10,wall=wood?'#d9c2a2':'#abb7bb';
-        box([x+side,y,z],[w-2*side,depth,8],'#ede9df');
-        for(const offset of [0,w-side])box([x+offset,y,z],[side,depth,h],wall);
-        box([x+side,y+depth-12,z+8],[w-2*side,12,h-8],wall);
-      }
+      const facade={...data,component:'facade'};
+      if(d.profile){
+        const q=d.profile;
+        place(group,[q.x,q.y,q.z],[q.w,q.d,q.h],q.color,facade);
+      }else placePanel(group,d.sheet,facade);
+      for(const p of d.sheets)placePanel(group,p,{...cell,component:'drawerBoard'});
+      for(const q of hardware)place(q.fixed?parent:group,[q.x,q.y,q.z],[q.w,q.d,q.h],q.color,
+        {...data,component:q.fixed?'fixedRunner':'drawerHardware',fitting:q.name});
       if(!locked&&c===C())moving.push(()=>{
         const u=PreviewMotion.at('drawer',n.id,d.index);
         group.position.z=travel*u*u*(3-2*u);
@@ -349,6 +342,22 @@ const Studio3D=(()=>{
       mesh.add(new T.LineSegments(wire,lines));parent.add(mesh);
       mesh.userData.part=data;meshes.push(mesh);return mesh;
     }
+    // Markers are children of the unit cube. They follow rotation, door motion and drawer travel.
+    function onFace(mesh,p,face,u,v,width,height,color,round=false){
+      const x=face[0]==='X',sign=face[1]==='+'?1:-1;
+      const m=new T.Mesh(round?rod:cube,material(color,null,false));
+      const n=.5+height/2/(x?p.w:p.d);
+      if(x){
+        m.position.set(sign*n,v/p.h-.5,sign*(.5-u/p.d));
+        if(round)m.rotation.z=Math.PI/2;
+        m.scale.set((round?width/p.h:height/p.w),round?height/p.w:width/p.h,width/p.d);
+      }else{
+        m.position.set(sign*(.5-u/p.w),v/p.h-.5,-sign*n);
+        if(round)m.rotation.x=Math.PI/2;
+        m.scale.set(width/p.w,round?height/p.d:width/p.h,round?width/p.h:height/p.d);
+      }
+      mesh.add(m);return m;
+    }
     function placePanel(parent,p,data,c=null,position=[p.x,p.y,p.z]){
       const pick={...data,panelId:p.uid,edgeFaces:PanelModel.edgeFaces[p.axis]},wood=p.material==='Dąb naturalny'?Number(p.vertical):null;
       if(BoardMode.active()&&BoardMode.linked(BoardMode.panelId(p))){pick.type='panel';pick.id=BoardMode.panelId(p)}
@@ -360,6 +369,10 @@ const Studio3D=(()=>{
       }
       const mesh=place(parent,position,[p.w,p.d,p.h],p.color,pick,wood);
       markEdges(mesh,p,c);
+      if(mesh&&!locked&&showMounts&&level==='cabinet'){
+        for(const o of [...p.autoHoles,...p.axes])
+          onFace(mesh,p,o.face,o.u,o.v,o.diameter||5,1,o.diameter?'#08625b':'#b65b12',true);
+      }
       return mesh;
     }
     function corner(parent,c,data,m){
@@ -422,6 +435,47 @@ const Studio3D=(()=>{
           });
         }
       }
+    }
+    // Simplified links join the real carcass and front anchors. No dimension is taken from a mesh.
+    function faceHardware(parent,mesh,group,d,data){
+      const {l,cfg,cell}=group,plan=l.plans[d.index],p=d.sheet;
+      const links=[];
+      const link=(x,y,z,point,color)=>{
+        const start=vec(x,y,z),arm=place(parent,[0,0,0],[12,10,1],color,data);
+        links.push(pts=>{
+          const end=point(pts);
+          arm.position.copy(start).lerp(end,.5);
+          arm.scale.z=start.distanceTo(end);
+          arm.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),end.sub(start).normalize());
+        });
+      };
+      const side=(right,z,offset)=>{
+        const x=cell.x+(right?cell.w:0),sign=right?-1:1;
+        place(parent,[right?x-4:x,offset-10,z-21],[4,24,42],'#aab4bb',data);
+        place(parent,[right?x-13:x+4,offset-7,z-7],[9,16,14],'#778991',data);
+        return x+sign*11;
+      };
+      if(cfg.type==='swing'&&plan?.axes){
+        const right=d.row.side==='right',cup=p.autoHoles.find(o=>o.diameter===35);
+        const u=cup?.u??(right?22:p.w-22);
+        const y=plan.bore?.plate??(cfg.fit==='inset'?p.d+2:0)+37;
+        for(const top of plan.axes){
+          const v=p.h-top,anchor=side(right,p.z+v,y);
+          onFace(mesh,p,'Y+',u,v,35,3,'#9babb4',true);
+          onFace(mesh,p,'Y+',u,v,21,6,'#697c86',true);
+          for(const dv of [-22.5,22.5])onFace(mesh,p,'Y+',u+(right?9.5:-9.5),v+dv,6,2,'#90a0a9',true);
+          link(anchor,y,p.z+v,pts=>pts[4].clone().lerp(pts[5],1-u/p.w).lerp(
+            pts[7].clone().lerp(pts[6],1-u/p.w),top/p.h),'#c9d1d4');
+        }
+      }else if(plan?.code&&['lift','fold','over','parallel'].includes(cfg.type)&&!d.panel){
+        for(const right of [false,true]){
+          const x=cell.x+(right?cell.w-20:0),z=p.z+p.h-Math.min(108,p.h*.6);
+          place(parent,[x,p.d,z],[20,Math.min(149,cell.depth-p.d),77],'#98a5ac',data);
+          place(parent,[x+2,p.d+8,z+7],[16,88,60],'#c4cbd0',data);
+          link(x+10,p.d+70,z+36,pts=>pts[right?5:4].clone().lerp(pts[right?6:7],.55),'#70848d');
+        }
+      }
+      return pts=>{for(const move of links)move(pts)};
     }
     function cabinet(parent,item){
       const {c,part:data,geometry:g}=item;
@@ -504,13 +558,19 @@ const Studio3D=(()=>{
         m.matrix.makeBasis(axis(1),axis(3).negate(),axis(4).negate());
         m.matrix.setPosition(pts[0].clone().lerp(pts[6],.5));m.matrixWorldNeedsUpdate=true;
       }
-      for(const {n,cfg,l} of item.faces)for(const d of l.panels){
-        const m=placePanel(parent,d.sheet,{...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'});
-        if(!m||locked||c!==C()||cfg.type==='slide')continue;
-        if(level==='cabinet')for(const t of [.5,1])extensions.push(...movingFace(d,cfg,l,c,t).map(p=>vec(...p)));
+      for(const group of item.faces)for(const d of group.l.panels){
+        const {n,cfg,l}=group;
+        const pick={...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'};
+        const m=placePanel(parent,d.sheet,pick);
+        if(!m||locked||cfg.type==='slide')continue;
+        const links=faceHardware(parent,m,group,d,{...pick,component:'frontHardware'});
+        const points=u=>movingFace(d,cfg,l,c,u).map(p=>vec(...p));
+        links(points(0));
+        if(c!==C())continue;
+        if(level==='cabinet')for(const t of [.5,1])extensions.push(...points(t));
         moving.push(()=>{
-          const pts=movingFace(d,cfg,l,c,PreviewMotion.at('front',n.id,d.index)).map(p=>vec(...p));
-          posePanel(m,pts);
+          const pts=points(PreviewMotion.at('front',n.id,d.index));
+          posePanel(m,pts);links(pts);
         });
       }
       if(!locked&&level==='cabinet'&&showMounts){

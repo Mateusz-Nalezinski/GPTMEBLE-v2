@@ -48,7 +48,7 @@ const BoardOpenings=(()=>{
    return {x,y:c.h-z-h,w,h,board,gap,depth,ext,edge,behind,partial:true,wall:false,cabHeight:c.h,
      panels:c.panels.filter(p=>p.axis!=='y'),sideTop:{l:c.h-top(l),r:c.h-top(r)}};
  }
- function compatible(c,settings=project){
+ function compatible(c,settings=project,checkFit=false){
    if(!Object.hasOwn(c,'fittings'))return true;
    if(!Array.isArray(c.fittings)||c.fittings.length>250)return false;
    if(!c.fittings.length)return true;
@@ -70,7 +70,9 @@ const BoardOpenings=(()=>{
        if(!['overlay','inset','internal'].includes(n.drawerConfig.fit)||
           !Array.isArray(n.drawerConfig.rows)||!n.drawerConfig.rows.length)return false;
        const cfg=DrawerUI.config(n);
-       if(n.frontConfig&&cfg.fit!=='internal'||!DrawerUI.layout(cfg,ctx).ok||
+       if(checkFit)ctx.env=DrawerBuild.environment(c,n.id);
+       const layout=DrawerUI.layout(cfg,ctx);
+       if(n.frontConfig&&cfg.fit!=='internal'||!layout.ok||checkFit&&layout.rows.some(d=>!d.build.mountable)||
           op.depth<=ctx.behind+(cfg.fit==='overlay'?0:ctx.board))return false;
      }
    }
@@ -84,7 +86,7 @@ const BoardOpenings=(()=>{
  function save(c,n){
    const fittings=(c.fittings||[]).filter(a=>a.id!==n.id);
    if(n.kind==='drawers'||n.frontConfig)fittings.push(n);
-   if(!compatible({...c,fittings})){notify(blocked);return false}
+   if(!compatible({...c,fittings},project,true)){notify(blocked);return false}
    commit(()=>{
      if(fittings.length)c.fittings=fittings;else delete c.fittings;
      if(n.frontConfig)showFronts=true;
@@ -101,7 +103,7 @@ const BoardOpenings=(()=>{
      const cfg=FrontUI.config(n);
      const warning=n.kind==='drawers'&&n.drawerConfig.fit!=='internal'?'Szuflady zostaną umieszczone za drzwiami.':'';
      modal(cfg?'Edytuj front':'Dodaj front','',()=>false);$('#modal').classList.add('drawer-mode');
-     FrontUI.mount($('#modalBody'),cfg||FrontUI.normalize({}),[{id:n.id,cell:ctx,config:cfg,label:'Zaznaczone pole',warning}],{
+     FrontUI.mount($('#modalBody'),cfg||FrontUI.initialFor(ctx),[{id:n.id,cell:ctx,config:cfg,label:'Zaznaczone pole',warning}],{
        apply:config=>{
          n.frontConfig=config;
          if(n.kind==='drawers')n.drawerConfig=DrawerUI.config({drawerConfig:{...n.drawerConfig,fit:'internal'}});
@@ -110,6 +112,7 @@ const BoardOpenings=(()=>{
        remove:()=>{delete n.frontConfig;save(c,n)},cancel:closeModal
      });
    }else if(key==='drawers'){
+     ctx.env=DrawerBuild.environment(c,n.id);
      const exists=n.kind==='drawers',covered=!!n.frontConfig;
      let cfg=DrawerUI.config(n);
      if(covered)cfg=DrawerUI.config({drawerConfig:{...cfg,fit:'internal'}});
@@ -138,5 +141,5 @@ const BoardOpenings=(()=>{
      }
    }
  }
- return {detect,find,node,cell,compatible,blocked,select,current,tool,paint};
+ return {detect,find,node,cell,compatible,physical:c=>compatible(c,project,true),blocked,select,current,tool,paint};
 })();

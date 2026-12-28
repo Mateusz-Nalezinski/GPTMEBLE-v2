@@ -93,6 +93,7 @@ const PanelModel=(()=>{
    p.markRaw=!base.unspecified||!!custom?.edges;
    p.shape=p.points?'contour':'rectangle';
    p.holes=custom?.holes||[];
+   p.autoHoles=[];p.autoMilling=[];p.axes=[];
    p.milling=custom?.milling||[];
    p.mounts=base.mounts||[];
    p.connections=base.connections||[];
@@ -219,6 +220,10 @@ const PanelModel=(()=>{
    return layout.plinths.some(p=>(p.arm||0)===(a.arm||0)&&p.x<=a.x&&p.x+p.w>=a.x+a.c.w&&
      (p.shift||0)===(a.shift||0));
  }
+ function shell(c,g){
+   return g.shell.some(p=>!p.device)||BoardUI.has(c)||CabinetUI.config(c)?
+     g.shell:BoardMode.resolve(c,legacy(c)).concat(g.shell);
+ }
  function item(f,full,a,g,skipPlinth=false){
    const c=a.c,panels=[];
    const frame=full.items.find(q=>q.id===a.id)||a;
@@ -258,8 +263,7 @@ const PanelModel=(()=>{
      corner.faces=corner.faces.map((p,i)=>add('kit/'+c.cabinetConfig.purpose+'/'+i,'front',p,'y',fronts));
      return {panels,geometry:g,corner,boards:corner.pieces.filter(p=>p.uid),faces:[],kit:corner.faces,nodes,drawers};
    }
-   const shell=g.shell.some(p=>!p.device)||BoardUI.has(c)||CabinetUI.config(c)?g.shell:BoardMode.resolve(c,legacy(c)).concat(g.shell);
-   const boards=[...shell,...g.interior].filter(p=>!skipPlinth||p.name!=='Cokół').map(make).concat(free);
+   const boards=[...shell(c,g),...g.interior].filter(p=>!skipPlinth||p.name!=='Cokół').map(make).concat(free);
    if(c.filler>0&&!BoardUI.has(c)){
      const q={name:'Blenda',x:c.w,y:0,z:0,w:c.filler,d:cabBoard(c),h:c.h,kind:'panel'};
      boards.push(add('legacy/filler','filler',q,'y',fronts));
@@ -272,11 +276,16 @@ const PanelModel=(()=>{
      if(!cell)return;
      const l=DrawerUI.layout(cfg,cell);
      for(const d of l.rows){
-       const y=cfg.fit==='overlay'?-cell.board:cfg.fit==='internal'?cell.behind:0;
-       const name='Front szuflady '+(d.index+1)+(cfg.fit==='internal'?' (wewnętrzny, schemat)':'');
-       const part={name,x:d.x,y,z:c.h-d.y-d.h,w:d.w,h:d.h,d:cell.board};
-       d.sheet=add('drawer/'+n.id+'/'+d.index,'drawerFront',part,'y',{...fronts,cutReady:l.ok,
-         hardware:[{type:'drawer',brand:d.row.brand,system:d.row.system,variant:d.row.variant}]});
+       const plan=d.build,prefix='drawer/'+n.id+'/'+d.index;
+       const name='Front szuflady '+(d.index+1)+(cfg.fit==='internal'?' (wewnętrzny)':'');
+       // Moving another cabinet must not erase a panel or its edits. Export checks clearance separately.
+       const cutReady=l.ok&&plan.boards.length>0;
+       if(plan.profile)d.profile=plan.profile;
+       else d.sheet=add(prefix,'drawerFront',{name,...plan.front},'y',{...fronts,cutReady,
+         hardware:[{type:'drawer',brand:d.row.brand,system:d.row.system,variant:d.row.variant,nl:plan.nl}]});
+       d.sheets=plan.boards.map(q=>add(prefix+'/'+q.role,q.role,q,q.axis,
+         {material,grain:q.axis==='x'?'B':'A',raw:[],cutReady}));
+       if(cutReady&&plan.mountable)FittingPlan.drawer(d,cell,boards);
      }
      drawers.set(n.id,{cell,cfg,rows:l.rows});
    });
@@ -290,6 +299,8 @@ const PanelModel=(()=>{
      d.sheet=add(key,'front',part,'y',{...fronts,cutReady:l.ok,mounts,
        hardware:[{type:cfg.type,brand:d.row.brand,system:d.row.system,code:plan?.kit?.code}]});
    }
+   for(const {cfg,l,cell} of faces)if(cfg.type==='swing'&&l.ok)
+     for(const d of l.panels)FittingPlan.hinge(d,l.plans[d.index],cell,boards);
    return {panels,geometry:g,boards,corner,kit,faces,nodes,drawers};
  }
  function extra(f,a,full=furnitureLayout(f)){
@@ -319,7 +330,7 @@ const PanelModel=(()=>{
    const code=p.code?p.code+' · ':own?number+'. ':'';
    const label=extra?p.name+' '+number+(p.role==='worktop'&&!p.points?' (obrys)':''):code+p.label+suffix;
    return {sheet:p,name:prefix+label,w:p.cut[0],h:p.cut[1],t:p.thickness,n:1,
-     material:p.material+(own||extra?' · '+docMM(p.thickness)+' mm':''),
+     material:p.material+(own||extra||p.drawerBox?' · '+docMM(p.thickness)+' mm':''),
      grain:p.material==='Dąb naturalny'?p.grain:'—',band:p.band,cutLength:p.cutLength};
  }
  function list(scope=level){
@@ -345,6 +356,6 @@ const PanelModel=(()=>{
    }
    return {local,shared:sharedRows,all:[...local,...sharedRows]};
  }
- return {body,cutKeys,cut,edgeFaces,faceNames,faces,finish,manualRole,validRole,validOperations,validOptions,fits,item,skipToe,
+ return {body,shell,cutKeys,cut,edgeFaces,faceNames,faces,finish,manualRole,validRole,validOperations,validOptions,fits,item,skipToe,
    extra,shared,list,set,toggle,resetEdges,allEdges};
 })();

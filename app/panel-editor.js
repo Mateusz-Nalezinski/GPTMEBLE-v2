@@ -43,6 +43,8 @@ function panelEditor(sheet){
    (draft.points?'':field('width')+field('height')+button('pocket','Dodaj frez prostokątny'))+'</div></details>';
  const body='<div class="cut-controls"><strong>'+[...sheet.cut,sheet.thickness].map(docMM).join(' × ')+' mm</strong>'+
     materialField+'<div id="sheetFinish">'+finish()+'</div></div>'+details+
+    (sheet.autoHoles.length||sheet.autoMilling.length||sheet.axes.length?
+      panelOperationsDoc([{sheet:{...sheet,holes:[],milling:[]},name:'Z okuć'}],true):'')+
     (sheet.mounts.length?'<p class="subtle">Punkty montażowe ('+sheet.mounts.length+') są osobno w instrukcji montażu.</p>':'')+
     '<p role="alert" id="sheetError" class="danger"></p><div class="actions">'+button('cancel','Anuluj')+button('ok','Zapisz','primary')+'</div>';
  modal(sheet.name,body,(action,v)=>{
@@ -91,10 +93,10 @@ function panelEditor(sheet){
 }
 
 // Technical detail, shown only for sheets with user-entered machining.
-function panelOperationsDoc(rows){
+function panelOperationsDoc(rows,automatic=false){
  const result=[];
  for(const {sheet:p,name} of rows){
-   const work=[...p.holes,...p.milling];
+   const work=FittingPlan.work(p);
    for(const face of new Set(work.map(o=>o.face))){
      const ops=work.filter(o=>o.face===face);
      const axis='XYZ'.indexOf(face[0]);
@@ -103,16 +105,17 @@ function panelOperationsDoc(rows){
      const outline=p.points&&axis===2?
        '<polygon points="'+p.points.map(([x,y])=>[face==='Z-'?w-x+p.x:x-p.x,h-y+p.y].join(',')).join(' ')+'"/>':
        '<rect width="'+w+'" height="'+h+'"/>';
-     const svg=ops.filter(o=>PanelModel.fits(p,o)).map(o=>o.diameter?
+     const svg=ops.filter(o=>PanelModel.fits(p,o)).map(o=>!o.depth?
+       '<path fill="none" stroke="#af6015" stroke-width="1.5" d="M'+(o.u-4)+' '+(h-o.v)+'h8M'+o.u+' '+(h-o.v-4)+'v8"/>':o.diameter?
        '<circle cx="'+o.u+'" cy="'+(h-o.v)+'" r="'+o.diameter/2+'"/>':
        '<rect x="'+o.u+'" y="'+(h-o.v-o.height)+'" width="'+o.width+'" height="'+o.height+'"/>').join('');
-     const details=ops.map(o=>'<tr><td>'+(o.diameter?'Otwór Ø '+docMM(o.diameter):'Frez '+docMM(o.width)+' × '+docMM(o.height))+
-       (PanelModel.fits(p,o)?'':' · sprawdź')+'</td><td>'+docMM(o.u)+'</td><td>'+docMM(o.v)+'</td><td>'+docMM(o.depth)+'</td></tr>').join('');
+     const details=ops.map(o=>'<tr><td>'+(o.source?esc(o.source)+' · ':'')+(!o.depth?'Oś mocowania':o.diameter?'Otwór Ø '+docMM(o.diameter):'Frez '+docMM(o.width)+' × '+docMM(o.height))+
+       (PanelModel.fits(p,o)?'':' · sprawdź')+'</td><td>'+docMM(o.u)+'</td><td>'+docMM(o.v)+'</td><td>'+(o.depth?docMM(o.depth):'—')+'</td></tr>').join('');
      result.push('<section class="sheet-work"><h3>'+esc(name)+' · '+title+'</h3>'+
        '<svg role="img" aria-label="Rysunek obróbki" viewBox="0 0 '+w+' '+h+'"><g fill="#f3eddf" stroke="#997e55">'+outline+
        '</g><g stroke="#065b50" fill="#1e9882">'+svg+'</g></svg>'+
        '<table><thead><tr><th>Obróbka</th><th>U</th><th>V</th><th>Głębokość</th></tr></thead><tbody>'+details+'</tbody></table></section>');
    }
  }
- return result.length?'<details><summary>Otwory i frezowanie · mm</summary><p>Widok od zewnątrz. U od lewej, V od dołu. Pozycja oznacza środek otworu lub lewy dolny narożnik frezu. Wymiary wpisane ręcznie wymagają sprawdzenia.</p>'+result.join('')+'</details>':'';
+ return result.length?'<details><summary>'+(automatic?'Mocowania z okuć':'Otwory i frezowanie')+' · mm</summary><p>Krzyżyk oznacza oś mocowania. Dobierz wiertło według karty okucia. Widok od zewnątrz. U od lewej, V od dołu. Pozycja oznacza środek otworu lub lewy dolny narożnik frezu. Wymiary wpisane ręcznie wymagają sprawdzenia.</p>'+result.join('')+'</details>':'';
 }

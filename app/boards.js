@@ -62,7 +62,7 @@ const BoardUI=(()=>{
    if(error){notify(error);return false}
    if(!replace&&others.length>=250){notify('Mebel może zawierać do 250 płyt.');return false}
    const panels=replace?others.map(q=>q.id===p.id?p:q):[...others,p];
-   if(!BoardOpenings.compatible({...c,panels})){notify(BoardOpenings.blocked);return false}
+   if(!BoardOpenings.physical({...c,panels})){notify(BoardOpenings.blocked);return false}
    dismiss();
    return BoardMode.update(()=>{
      c.panels=panels;
@@ -181,7 +181,7 @@ const BoardUI=(()=>{
        }else q[key]=round(p[key]+delta);
      }
    }
-   if(!BoardOpenings.compatible(next)){notify(BoardOpenings.blocked);return false}
+   if(!BoardOpenings.physical(next)){notify(BoardOpenings.blocked);return false}
    if(!valid(next)){notify('Płyty nie mieszczą się po zmianie obrysu. Sprawdź ich położenie.');return false}
    return commit(()=>{Object.assign(c,next);F().name=c.name=name},{resize:true});
  }
@@ -207,7 +207,7 @@ const BoardUI=(()=>{
      const {p}=propose(c,kind,model.board);
      c.panels.push(p);
    }
-   model.furniture.push(f);
+   f.y=model.room.h-c.d;model.furniture.push(f);
    return model;
  }
  function setup(fresh,existing=false){
@@ -240,7 +240,7 @@ const BoardUI=(()=>{
        }
        return commit(()=>{
          resetWorkspace();
-         if(fresh)project=emptyProject(name,room,w,d);
+         if(fresh){project=emptyProject(name,room,w,d);f.y=Math.min(project.room.h-d,Math.max(850,d+40))}
          project.furniture.push(f);fi=project.furniture.length-1;ci=kitchenArm=0;
          extraSelected=null;level='cabinet';view='plan';projection='front';select(null);
        });
@@ -423,7 +423,7 @@ const BoardUI=(()=>{
    if(key==='copy')return copy(p);
    if(key==='delete'){
      const panels=BoardMode.work().panels.filter(q=>q!==p);
-     if(!BoardOpenings.compatible({...BoardMode.work(),panels}))return notify(BoardOpenings.blocked);
+     if(!BoardOpenings.physical({...BoardMode.work(),panels}))return notify(BoardOpenings.blocked);
      return BoardMode.update(()=>{BoardMode.work().panels=panels;select(null)});
    }
  }
@@ -531,7 +531,7 @@ const BoardUI=(()=>{
    const others=c.panels.filter(a=>a!==d.p).concat(ApplianceUI.bodies(C()));
    const next=moveBox(c,d,others,delta,snap);
    if(issue(c,next)||axes.some(k=>next[size[k]]<1))return;
-   d.blocked=c.fittings&&!BoardOpenings.compatible({...c,panels:c.panels.map(p=>p===d.p?next:p)});
+   d.blocked=c.fittings&&!BoardOpenings.physical({...c,panels:c.panels.map(p=>p===d.p?next:p)});
    if(d.blocked)return;
    Object.assign(d.p,next);
    if(BoardMode.active())BoardMode.save();

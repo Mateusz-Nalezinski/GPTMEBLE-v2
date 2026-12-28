@@ -30,7 +30,7 @@ function boot(storage=new Map(),pathname="/"){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/boards.js'),'utf8'),ctx,{filename:'boards.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panel-editor.js'),'utf8'),ctx,{filename:'panel-editor.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
-  for(const name of ['surfaces.js','guides.js','room-fit.js','view-tools.js','appliances.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
+  for(const name of ['surfaces.js','guides.js','room-fit.js','view-tools.js','appliances.js','drawer-build.js','fitting-plan.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/extensions.js'),'utf8'),ctx,{filename:'extensions.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/dimensions.js'),'utf8'),ctx,{filename:'dimensions.js'});
@@ -45,7 +45,7 @@ function boot(storage=new Map(),pathname="/"){
   return {run,node,click,choose,pointer,drawerClick,drawerChange,drawerPointer,listeners,storage};
 }
 test('Start: oryginalny HTML, model demo 18/3 i kafelki korpusu',()=>{
-  const b=boot();assert.match(html,/PROTOTYP/);assert.match(html,/src="drawers\.js"/);
+  const b=boot();assert.match(html,/PROTOTYP/);assert.match(html,/src="drawers\.js\?v=\d+"/);
   for(const file of ['app.js','boards.js','cabinets.js','viewport.js','style.css']){
     const attr=file.endsWith('.css')?'href':'src';
     assert.ok(html.includes(attr+'="'+file+'?v='),file);
@@ -72,8 +72,12 @@ test('Kliknięcie pola i przeciągnięcie krawędzi podziału',()=>{
   assert.notEqual(b.run('segments.at(-1).model.ratio'),before);
   b.click({act:'undo'});assert.equal(b.run('segments.at(-1).model.ratio'),before);
 });
+// 4 fronts with unequal heights or 3 high BOXSIDE sets require more than the sample's 466 mm.
+function drawerBench(){
+  const b=boot();b.run("C().tree.ratio=.42;render()");return b;
+}
 test('Kreator szuflad: wybór z rysunku, zapis, undo/redo i wspólny model',()=>{
-  const b=boot();const original=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+  const b=drawerBench();const original=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
   b.click({tool:'drawers'});assert.equal(b.node('#modal').hidden,false);
   assert.match(b.node('#modalBody').innerHTML,/Liczba szuflad/);assert.doesNotMatch(b.node('#modalBody').innerHTML,/Edytowana szuflada/);
   assert.match(b.node('#drawerFits').innerHTML,/polygon/);
@@ -96,7 +100,7 @@ test('Kreator szuflad: wybór z rysunku, zapis, undo/redo i wspólny model',()=>
   b.click({view:'plan'});b.click({tool:'drawers'});b.drawerChange('drawerCount','2');b.drawerClick({drawerCancel:''});assert.equal(b.run('JSON.stringify(project)'),saved);
 });
 test('Przeciąganie w podglądzie szuflad zmienia sąsiednie wysokości, zachowuje pole',()=>{
-  const b=boot();b.click({tool:'drawers'});
+  const b=drawerBench();b.click({tool:'drawers'});
   const before=b.node('#drawerPreview').innerHTML;
   b.drawerPointer('pointerdown',{selector:'[data-drawer-boundary]',dataset:{drawerBoundary:'0'}},100);
   b.drawerPointer('pointermove',null,125);b.drawerPointer('pointerup',null,125);
@@ -170,7 +174,7 @@ test('GTV skrzynka płytowa: prowadnice kulkowe, wysokość boku, filtrowanie i 
   b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/PRO H45.*bok 125 mm.*Bez domyku/);
 });
 test('GTV Metalbox: cztery wysokości, domyk jako opcja, rysunek i zapis',()=>{
-  const b=boot();b.click({tool:'drawers'});b.drawerChange('drawerSystem','metal');
+  const b=drawerBench();b.click({tool:'drawers'});b.drawerChange('drawerSystem','metal');
   for(const h of [54,86,118,150])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="H'+h+'"'));
   assert.equal(b.node('#drawerWoodWrap').hidden,true);assert.equal(b.node('#drawerMetalSoftWrap').hidden,false);
   assert.match(b.node('#drawerTechNote').textContent,/Bez domyku.*wysuw częściowy/);
@@ -186,7 +190,7 @@ test('GTV Metalbox: cztery wysokości, domyk jako opcja, rysunek i zapis',()=>{
 });
 
 test('Blum TANDEM: pełny/częściowy wysuw, boki 18/16, BLUMOTION i TIP-ON',()=>{
-  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
+  const b=drawerBench();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
   for(const id of ['full18','partial18','full16','partial16'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
   assert.match(b.node('#drawerTechNote').textContent,/BLUMOTION.*560F.*30 kg.*18 mm/);
   b.drawerClick({variant:'partial18'});assert.match(b.node('#drawerTechNote').textContent,/550F.*częściowy/);
@@ -213,7 +217,7 @@ test('Blum MOVENTO: 40/60/70 kg, długości, 16 mm i dwa mechanizmy na nacisk',(
   b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/MOVENTO.*70 kg.*TIP-ON bez BLUMOTION/);
 });
 test('Blum METABOX: N/M/K/H, relingi i BOXSIDE, opcjonalny BLUMOTION',()=>{
-  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','meta');
+  const b=drawerBench();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','meta');
   for(const id of ['N','M','K','H','B','D','D-boxside'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
   assert.equal(b.node('#drawerMetalSoftWrap').hidden,false);assert.match(b.node('#drawerTechNote').textContent,/Bez domyku.*25 kg/);
   b.drawerClick({variant:'D-boxside'});b.drawerChange('drawerMetalSoft','true');
@@ -282,6 +286,7 @@ test('Drzwiczki: geometria 18/3, łamany, rodziny zgodne i niezależne od półe
 test('Komplety zawiasów: GTV INHC 2BAG, szerokokątne i COCA z odbojnikiem',()=>{
   const b=boot();b.click({tool:'front'});
   assert.equal(b.node('#frontHingeWrap').hidden,false);
+  b.drawerClick({frontBrand:'GTV'});
   assert.match(b.node('#frontHingeKits').innerHTML,/INHC 2BAG.*HCKT 165°/);
   assert.match(b.node('#frontTechNote').textContent,/ZM-INHC09H04-BE-2BAG.*2 zawiasy, 2 prowadniki H0.*wkręty/);
   b.drawerClick({frontKit:'wide'});assert.match(b.node('#frontTechNote').textContent,/ZM-HCKT165-3DBEO-S/);
@@ -315,7 +320,7 @@ test('Komplety Blum: automatyczne osadzenie, 155° i magnetyczny TIP-ON',()=>{
 });
 
 test('Komplety sprężynowe: BIDI i CLIP top z filtrowaniem osadzenia i sposobu otwierania',()=>{
-  const b=boot();b.click({tool:'front'});
+  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});
   b.drawerClick({frontKit:'spring'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI09-3DBEO.*prowadnik/);
   b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI08-3DBEO/);
   b.drawerClick({frontFit:'inset'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI07-3DBEO/);
@@ -326,7 +331,7 @@ test('Komplety sprężynowe: BIDI i CLIP top z filtrowaniem osadzenia i sposobu 
   b.click({tool:'front'});b.drawerClick({frontMethod:'push'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/data-front-kit="spring"/);assert.match(b.node('#frontTechNote').textContent,/TIP-ON/);
 });
 test('Grafiki frontów: odrębne ruchy, przekroje i informacyjne narożniki bez fałszywej konfiguracji',()=>{
-  const b=boot();b.click({tool:'front'});
+  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});
   for(const id of ['swing','lift','drop','fold','over','parallel','slide'])assert.match(b.node('#frontTypes').innerHTML,new RegExp('data-diagram="opening-'+id+'"'));
   for(const id of ['overlay','inset','half'])assert.match(b.node('#frontFits').innerHTML,new RegExp('data-diagram="fit-'+id+'"'));
   for(const id of ['handle','push','grip'])assert.match(b.node('#frontMethods').innerHTML,new RegExp('data-diagram="method-'+id+'"'));
@@ -337,7 +342,7 @@ test('Grafiki frontów: odrębne ruchy, przekroje i informacyjne narożniki bez 
 });
 
 test('Szerokokątne bez sprężyny: komplet z odbojnikiem, tylko nakładany',()=>{
-  const b=boot();b.click({tool:'front'});b.drawerClick({frontMethod:'push'});b.drawerClick({frontKit:'widePush'});
+  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});b.drawerClick({frontMethod:'push'});b.drawerClick({frontKit:'widePush'});
   assert.match(b.node('#frontTechNote').textContent,/ZP-COCAKT165H2-ZE.*prowadnik H2.*AM-PL-DL-MAG/);
   b.drawerClick({frontBrand:'Blum'});b.drawerClick({frontKit:'widePush'});
   assert.match(b.node('#frontTechNote').textContent,/70T7550\.TLMB \+ 173L6100.*TIP-ON/);
@@ -371,7 +376,7 @@ test('Nowy korpus w meblu: od razu zaznaczone wnętrze, front i szuflady bez zmi
   b.click({tool:'drawers'});assert.match(b.node('#modalTitle').textContent,/Dodaj szuflady/);b.drawerClick({drawerApply:''});assert.equal(b.run('C().tree.kind'),'drawers');assert.equal(b.run('C().tree.drawerConfig.fit'),'internal');
   assert.ok(b.run('C().tree.frontConfig'));b.click({act:'undo'});assert.notEqual(b.run('C().tree.kind'),'drawers');b.click({act:'redo'});assert.equal(b.run('C().tree.kind'),'drawers');
 });
-test('Korpusy specjalistyczne: fronty, podział i szuflady w dodatkowym polu, bez obietnicy braku kolizji',()=>{
+test('Korpusy specjalistyczne: szuflady mieszczą się pod płytą, urządzenia i odpływ blokują montaż',()=>{
   for(const [location,purpose] of [['counter','sink'],['counter','hob'],['built','oven'],['built','fridge']]){
     const b=boot();b.click({level:'furniture'});b.click({tool:'cabinet'});b.drawerClick({cabKey:'location',cabValue:location});b.drawerClick({cabKey:'purpose',cabValue:purpose});b.drawerClick({cabApply:'1'});
     assert.equal(b.run('C().cabinetConfig.purpose'),purpose);
@@ -379,7 +384,15 @@ test('Korpusy specjalistyczne: fronty, podział i szuflady w dodatkowym polu, be
     for(const k of ['front','drawers','shelf','divider','split'])assert.ok(b.node('#tools').innerHTML.includes('data-tool="'+k+'"'));
     b.click({tool:'shelf'});assert.ok(b.run('C().tree.axis'));
     b.click({tool:'drawers'});assert.match(b.node('#modalTitle').textContent,/Dodaj szuflady/);b.drawerClick({drawerCancel:''});assert.notEqual(b.run('getNode(selected).kind'),'drawers');
-    b.click({tool:'drawers'});b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).kind'),'drawers');
+    const before=b.run('JSON.stringify(project)');
+    b.click({tool:'drawers'});b.drawerClick({drawerApply:''});
+    if(purpose!=='hob'){
+      assert.match(b.node('#drawerWarning').textContent,new RegExp(({sink:'Odpływ',fridge:'Lodówka',oven:'Piekarnik'})[purpose]));
+      assert.equal(b.node('[data-drawer-apply]').disabled,true);
+      assert.equal(b.run('JSON.stringify(project)'),before);
+      b.drawerClick({drawerCancel:''});continue;
+    }
+    assert.equal(b.run('getNode(selected).kind'),'drawers');
     b.click({tool:'front'});assert.match(b.node('#modalTitle').textContent,/Dodaj front/);b.drawerClick({frontApply:''});assert.ok(b.run('getNode(selected).frontConfig'));assert.equal(b.run('getNode(selected).drawerConfig.fit'),'internal');
   }
 });
@@ -419,7 +432,7 @@ test('Powielenie szuflad do pustego pola, anulowanie i cofnięcie',()=>{
   assert.equal(b.run('getNode(selected).kind'),'drawers');assert.notEqual(b.run('selected'),src);assert.equal(b.run('JSON.stringify(getNode(selected).drawerConfig)'),b.run('JSON.stringify(getNode(C().tree.a.id).drawerConfig)'));b.click({act:'undo'});assert.equal(b.run('JSON.stringify(project)'),before);
 });
 test('Autozapis: odtworzenie po odświeżeniu, anulowanie nie zapisuje, undo i redo zapisują',()=>{
-  const b=boot();const key=b.run('DRAFT_KEY');assert.equal(b.storage.has(key),false);
+  const b=drawerBench();const key=b.run('DRAFT_KEY');assert.equal(b.storage.has(key),false);
   b.click({tool:'drawers'});b.drawerChange('drawerCount','4');b.drawerClick({drawerCancel:''});assert.equal(b.storage.has(key),false);
   b.click({tool:'drawers'});b.drawerChange('drawerCount','4');b.drawerClick({drawerApply:''});const saved=b.run('JSON.stringify(project)');assert.match(b.node('#draftStatus').textContent,/Zapisano lokalnie/);
   let re=boot(b.storage);assert.equal(re.run('JSON.stringify(project)'),saved);assert.match(re.node('#draftStatus').textContent,/Przywrócono/);
@@ -1992,7 +2005,7 @@ test('UI-13 · oba edytory mebla własnego, wymiary, okucia, CSV, WebGL i Canvas
  assert.equal(b.run('frontGroups(C())[0].l.panels[0].w'),558);
  assert.equal(b.run('frontGroups(C())[0].l.panels[0].h'),327);
  const d=b.run('C().fittings[1].drawerConfig.rows.length');
- assert.equal(b.run('parts().length'),7+d);assert.ok(b.run('hardware().length')>2);
+ assert.equal(b.run('parts().length'),7+3*d);assert.ok(b.run('hardware().length')>2);
  assert.match(b.run('partsCSV()'),/Front szuflady/);
  assert.equal(b.run("parts().filter(p=>p.name.includes('Front szuflady')).every(p=>p.w===558)"),true);
  const json=b.run('JSON.stringify(project)');
@@ -2867,4 +2880,210 @@ test('UI-23 · lodówka w zabudowie pozostaje za frontem i odzyskuje zaznaczenie
  b.click({act:'device-builtin-fridge'});b.choose('ok',manualFields({w:520,d:460,faceW:540,faceD:14}));
  assert.equal(b.run('C().appliances[0].type'),'fridge');
  assert.equal(boot(b.storage).run('C().appliances[0].faceD'),14);
+});
+
+function drawerExample(row={},fit='overlay',depth=563){
+ const b=auditCabinet();
+ b.run('C().d='+depth+';C().tree=leaf("drawers");C().tree.drawerConfig='+JSON.stringify({version:1,fit,rows:[row]})+
+   ';selected=C().tree.id;render();globalThis.plan25=()=>drawerGeometry(C(),C().tree);globalThis.sheet25=role=>parts().find(i=>i.sheet.role===role)?.sheet');
+ return b;
+}
+test('UI-25 · AXIS A 16 mm, dwie osie prowadnic i cztery pilotaże Ø2×12 po wewnętrznej stronie frontu',()=>{
+ const b=drawerExample({nl:500});
+ assert.equal(b.run("plan25().fits"),true);
+ assert.equal(b.run("sheet25('drawerBottom').cut.join()"),'489,476');
+ assert.equal(b.run("sheet25('drawerBack').cut.join()"),'477,84');
+ assert.equal(b.run("sheet25('drawerFront').autoHoles.map(o=>[o.face,o.u,o.v,o.diameter,o.depth].join()).join('|')"),
+   'Y+,30.5,62.5,2,12|Y+,563.5,62.5,2,12|Y+,30.5,94.5,2,12|Y+,563.5,94.5,2,12');
+ assert.equal(b.run("parts().filter(r=>r.sheet.role==='side').map(r=>r.sheet.axes.map(o=>[o.face,o.u,o.v].join()).join('|')).join('/')"),
+   'X+,37,44|X+,261,44/X-,523,44|X-,299,44');
+ assert.equal(b.run("sheet25('drawerBack').axes.map(o=>o.v).join()"),'65,65,33,33');
+ assert.equal(b.run("sheet25('drawerBack').autoHoles.length"),0);
+ assert.match(b.run('panelOperationsDoc(parts())'),/Oś mocowania/);
+ assert.match(b.run('partsCSV()'),/AXIS PRO H86 · front/);
+ assert.doesNotMatch(b.run('partsCSV()'),/uchwyt tyłu/);
+ assert.doesNotMatch(b.run("JSON.stringify(project)"),/autoHoles|prowadnica|uchwyt tyłu/);
+});
+test('UI-25 · niesymetryczne nałożenie frontu na wspólną przegrodę, oba rzędy od właściwego boku wnęki',()=>{
+ const b=drawerExample({nl:500});
+ b.run("C().tree=split('x',C().tree,JSON.parse(JSON.stringify(C().tree)));C().tree.b.id='second'");
+ assert.equal(b.run("documentProblems().join()"),'');
+ assert.equal(b.run("parts().filter(q=>q.sheet.role==='drawerFront').map(q=>q.sheet.autoHoles.map(o=>o.u).join()).join('|')"),
+   '23,265,23,265|30.5,272.5,30.5,272.5');
+});
+test('UI-25 · osie szuflad przesuwają się po zmianie osadzenia i kierunku zawiasów',()=>{
+ const b=drawerExample({variant:'H200',nl:500},'inset');
+ assert.equal(b.run("sheet25('drawerFront').autoHoles.map(q=>q.u).join()"),'12.5,545.5,12.5,545.5,12.5,545.5,12.5,545.5');
+ assert.equal(b.run("sheet25('side').axes[0].u"),55);
+ b.run('C().tree=leaf();selected=C().tree.id;render()');
+ b.click({tool:'front'});b.drawerClick({frontApply:''});
+ assert.equal(b.run("sheet25('front').autoHoles.map(o=>[o.face,o.u,o.v,o.diameter,o.depth].join()).join('|')"),'Y+,572.5,624,35,13|Y+,572.5,90,35,13');
+ assert.equal(b.run("sheet25('side').axes.map(a=>[a.face,a.u,a.v].join()).join('|')"),'X+,37,593|X+,37,625|X+,37,59|X+,37,91');
+ b.run("C().tree.frontConfig=FrontUI.preset('right')");
+ assert.equal(b.run("sheet25('front').autoHoles[0].u"),21.5);
+ assert.equal(b.run("sheet25('side').axes.length"),0);
+ b.run("C().tree.frontConfig=FrontUI.preset('inset')");
+ assert.equal(b.run("sheet25('side').axes[0].u"),56.5);
+ b.run("C().tree.frontConfig=FrontUI.normalize({fit:'inset',rows:[{brand:'GTV',system:'hinge'}]})");
+ assert.equal(b.run("sheet25('front').autoHoles[0].depth"),12);
+ assert.equal(b.run("sheet25('side').axes.length"),8);
+ b.run("C().tree.frontConfig=FrontUI.normalize({rows:[{brand:'GTV',system:'hinge'}]})");
+ assert.equal(b.run("sheet25('front').autoHoles.length"),0);
+});
+test('UI-26 · zmiana systemu przelicza komplet bez podwojenia płyt, otworów i frezów',()=>{
+ const b=drawerExample({variant:'H69',nl:450});
+ const check=(row,bottom,back,frontCount)=>{
+   b.run('C().tree.drawerConfig.rows=['+JSON.stringify({...row,nl:450})+']');
+   assert.equal(b.run('documentProblems().join()'),'');
+   assert.equal(b.run("sheet25('drawerBottom').cut.join()"),bottom);
+   assert.equal(b.run("sheet25('drawerBack').cut.join()"),back);
+   assert.equal(b.run("sheet25('drawerFront').autoHoles.length"),frontCount);
+   assert.equal(b.run("parts().filter(p=>p.sheet.drawerBox&&p.t===16).length"),2);
+   assert.equal(b.run("hardware().filter(r=>r[0]==='Szuflada').length"),1);
+ };
+ check({variant:'H69'},'489,426','477,69',4);
+ check({system:'modern',variant:'H146'},'478,426','467,135',6);
+ check({system:'modernPro',variant:'H199'},'489,426','477,199',6);
+ check({system:'metal',variant:'H86'},'533,448','533,71',0);
+ check({brand:'Blum',system:'tandem',variant:'K'},'489,426','477,116',6);
+ check({brand:'Blum',system:'merivo',variant:'M'},'513,424','513,83',4);
+ check({brand:'Blum',system:'legra',variant:'M'},'529,440','526,63',4);
+ assert.equal(b.run("sheet25('drawerBottom').autoMilling.map(m=>[m.face,m.u,m.width,m.height,m.depth].join()).join('|')"),'Z-,0,38,440,8|Z-,491,38,440,8');
+ assert.equal(b.run("sheet25('drawerFront').autoHoles.every(o=>o.diameter===10&&o.depth===12)"),true);
+ check({variant:'H168'},'489,426','477,167',8);
+ assert.equal(b.run("sheet25('drawerBottom').autoMilling.length"),0);
+ assert.equal(b.run("sheet25('drawerFront').autoHoles.every(o=>o.diameter===2)"),true);
+});
+test('UI-26 · skrzynka płytowa TANDEM 560F ma pięć części, własny front i prowadnice w okuciach',()=>{
+ const b=drawerExample({brand:'Blum',system:'wood',variant:'full18',boxHeight:130,nl:500});
+ assert.equal(b.run("parts().filter(p=>p.sheet.drawerBox).map(p=>[p.sheet.role,p.w,p.h,p.t].join()).join('|')"),
+  'drawerBottom,515,454,18|drawerBack,515,118,18|drawerInnerFront,515,118,18|drawerLeft,130,490,18|drawerRight,130,490,18');
+ assert.equal(b.run("sheet25('drawerBack').autoHoles.map(o=>[o.u,o.v,o.diameter,o.depth].join()).join('|')"),'7,11,6,10|508,11,6,10');
+ assert.equal(b.run("parts().filter(p=>p.sheet.role==='drawerFront').length"),1);
+ assert.match(b.run('JSON.stringify(hardware())'),/prowadnice 500 mm/);
+ assert.doesNotMatch(b.run('JSON.stringify(hardware())'),/boki i mocowania/);
+ assert.equal(b.run("new Set(parts().map(p=>p.sheet.uid)).size===parts().length"),true);
+ const key=b.run("sheet25('drawerBottom').uid");
+ openSheet(b,'drawerBottom');b.choose('edge-1');b.choose('grain');b.choose('ok',manualFields({panelMaterial:'Grafit'}));
+ assert.equal(b.run("sheet25('drawerBottom').material"),'Grafit');
+ assert.equal(b.run("sheet25('drawerBottom').edges[1]"),false);
+ assert.equal(b.run("sheet25('drawerBottom').grain"),'B');
+ assert.equal(b.run("sheet25('drawerBottom').uid"),key);
+ const re=boot(b.storage);
+ assert.equal(re.run("parts().find(p=>p.sheet.role==='drawerBottom').sheet.material"),'Grafit');
+ assert.equal(re.run("parts().filter(p=>p.sheet.role==='drawerBack').length"),1);
+});
+test('UI-26 · profil za drzwiami to okucie, front płytowy METABOX trafia do rozkroju',()=>{
+ const b=drawerExample({},'internal');
+ assert.equal(b.run("sheet25('drawerFront')"),undefined);
+ assert.equal(b.run('parts().filter(p=>p.sheet.drawerBox).length'),2);
+ assert.match(b.run('JSON.stringify(hardware())'),/profil wewnętrzny 484 mm/);
+ b.run("C().tree.drawerConfig.rows=[{brand:'Blum',system:'meta',variant:'M',nl:450}]");
+ assert.equal(b.run("sheet25('drawerFront').cut.join()"),'500,61');
+ assert.equal(b.run("sheet25('drawerFront').thickness"),16);
+ assert.equal(b.run("sheet25('drawerBottom').cut.join()"),'533,432');
+});
+test('UI-26 · Three.js przenosi dno z frontem, prowadnica zostaje na korpusie, zawias jest oddzielny',()=>{
+ const b=drawerExample();sceneHarness(b);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.component==='drawerBoard').length"),2);
+ assert.equal(b.run("parts3.find(m=>m.userData.part.component==='drawerBoard').parent===parts3.find(m=>m.userData.part.component==='facade').parent"),true);
+ assert.equal(b.run("parts3.find(m=>m.userData.part.component==='fixedRunner').parent===parts3.find(m=>m.userData.part.component==='facade').parent"),false);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.fitting&&m.userData.part.panelId).length"),0);
+ b.run("C().tree=leaf();C().tree.frontConfig=FrontUI.preset('left');showFronts=true;render()");
+ assert.equal(b.run("parts3.some(m=>m.userData.part.component==='frontHardware')"),true);
+});
+
+
+test('UI-27 · progi AXIS H86 w świetle. 1 mm różnicy w głębokości lub wysokości blokuje zapis',()=>{
+ for(const [w,h,d,error] of [[600,151,263,null],[600,150,263,/115.*114/],[600,151,262,/260.*259/],[120,300,510,/wąska/]]){
+   const b=auditCabinet();
+   b.run('Object.assign(C(),'+JSON.stringify({w,h,d})+')');
+   const state=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+   b.click({tool:'drawers'});
+   assert.equal(b.node('[data-drawer-apply]').disabled,!!error);
+   b.drawerClick({drawerApply:''});
+   if(error){
+     assert.match(b.node('#drawerWarning').textContent,error);
+     assert.equal(b.run('JSON.stringify(project)'),state);
+     assert.equal(b.run('undoStack.length'),history);
+   }else{
+     assert.equal(b.run('C().tree.count'),1);
+     assert.equal(b.run('drawerGeometry(C(),C().tree).rows[0].build.nl'),250);
+   }
+ }
+});
+test('UI-27 · ręczny wybór długości, grubość frontu, wariant, chwyt i oddzielny domyk przeliczają blokadę',()=>{
+ const b=auditCabinet();b.run('C().d=513');
+ b.click({tool:'drawers'});b.drawerClick({drawerAdvanced:''});
+ assert.match(b.node('#drawerNotice').textContent,/500 mm/);
+ b.drawerChange('drawerLength','500');b.drawerClick({fit:'inset'});
+ assert.match(b.node('#drawerWarning').textContent,/510.*492/);
+ assert.equal(b.node('[data-drawer-apply]').disabled,true);
+ b.drawerChange('drawerLength','450');assert.equal(b.node('[data-drawer-apply]').disabled,false);
+ b.drawerClick({variant:'H200'});assert.equal(b.node('[data-drawer-apply]').disabled,true);
+ b.drawerClick({variant:'H86'});b.drawerChange('drawerLength','400');
+ b.drawerClick({drawerApply:''});
+ assert.equal(b.run('C().tree.drawerConfig.rows.every(r=>r.nl===400)'),true);
+ assert.equal(boot(b.storage).run('parts().filter(r=>r.sheet.role==="drawerBottom").every(r=>r.h===376)'),true);
+ const small=drawerExample({method:'grip',grip:60});
+ small.run('C().h=151');
+ assert.match(small.run('plan25().problems.join()'),/mocowanie wypada/);
+ const tooLow=drawerExample({system:'ball',variant:'plain45',boxHeight:30});
+ assert.match(tooLow.run('plan25().problems.join()'),/45 mm/);
+});
+test('UI-27 · tył, swobodna płyta, brak boku i wyposażenie naprzeciwko są sprawdzane na właściwej wysokości',()=>{
+ const b=drawerExample({nl:450});
+ b.run("C().freePanels=[{name:'Maskownica',axis:'y',x:200,y:315,z:50,w:120,h:40,d:18}]");
+ assert.match(b.run('plan25().problems.join()'),/Maskownica.*460.*315/);
+ assert.equal(b.run("delete C().tree.drawerConfig.rows[0].nl;plan25().rows[0].build.nl"),300);
+ assert.equal(b.run("C().freePanels[0].z=510;plan25().rows[0].build.nl"),550);
+ assert.equal(b.run("C().boardEdits=[{key:'shell/left',hidden:true}];plan25().fits"),false);
+ assert.match(b.run("plan25().problems.join()"),/brak ciągłego boku/);
+ b.run("delete C().boardEdits;delete C().freePanels;C().tree.drawerConfig.rows[0].nl=450;F().rotation=90;project.furniture.push({id:uid(),name:'Regał',x:1700,y:850,rotation:0,cabinets:[{...newCab(600,600,500),name:'Szafa'}]})");
+ assert.match(b.run("plan25().problems.join()"),/wysuw 450.*Szafa/);
+ assert.equal(b.run("partsCSV()"),null);
+ assert.equal(b.run("parts().filter(p=>p.sheet.drawerBox).length"),2);
+ assert.equal(b.run("project.furniture[1].cabinets[0].h=85;plan25().fits"),true);
+});
+test('UI-27 · obrys i ściana po przekątnej, styk bez kolizji, przesunięcie szafki odblokowuje zapis',()=>{
+ const b=drawerExample({nl:450});
+ assert.equal(b.run("F().y=468;plan25().fits"),true);
+ assert.match(b.run("F().y=467;plan25().problems.join()"),/ściana/);
+ b.run("F().y=850;project.room.walls.push({x1:780,y1:210,x2:1660,y2:747})");
+ assert.match(b.run("plan25().problems.join()"),/ściana/);
+ assert.equal(b.run("F().x=1670;plan25().fits"),true);
+});
+test('UI-27 · własny mebel, front wpuszczany i szuflady za drzwiami zużywają dwie grubości',()=>{
+ const m=manualFurniture(rack);
+ selectOpening(m,1);m.click({tool:'board-field-front'});m.drawerClick({frontFit:'inset'});m.drawerClick({frontApply:''});
+ m.click({tool:'board-field-drawers'});
+ assert.equal(m.node('#drawerCount').value,2);
+ m.drawerClick({drawerAdvanced:''});m.drawerChange('drawerLength','500');
+ assert.match(m.node('#drawerWarning').textContent,/510.*474/);
+ const before=m.run('JSON.stringify(project)');
+ m.drawerClick({drawerApply:''});assert.equal(m.run('JSON.stringify(project)'),before);
+ m.drawerChange('drawerLength','450');m.drawerClick({drawerApply:''});
+ assert.equal(m.run("C().fittings[0].drawerConfig.fit"),'internal');
+ assert.equal(m.run("parts().filter(p=>p.sheet.drawerBox).length"),4);
+ assert.equal(m.run("BoardOpenings.physical({...C(),panels:C().panels.map(p=>p.axis==='x'?{...p,d:445}:p)})"),false);
+});
+test('UI-27 · macierz systemów, każda dostępna odmiana, bez otworów poza płytą, bez ukrytej kopii modelu',()=>{
+ const b=drawerExample({},'overlay',805);
+ const count=b.run(`(()=>{
+   F().y=1400;const c=C();let n=0;
+   for(const [brand,items] of Object.entries(DrawerUI.catalogue))for(const [system,s] of Object.entries(items))
+     for(const v of s.variants)for(const fit of ['overlay','inset','internal']){
+       if(fit==='internal'&&!s.inner.includes(v.id))continue;
+       c.tree.drawerConfig={rows:[{brand,system,variant:v.id,method:v.pushOnly?'push':'handle'}],fit};
+       const state=JSON.stringify(project),rows=parts(),plan=plan25();
+       const faults=documentProblems(rows);
+       if(!plan.fits||faults.length||rows.some(r=>r.w<=0||r.h<=0||r.t<=0||FittingPlan.work(r.sheet).some(o=>!PanelModel.fits(r.sheet,o)))||
+          !plan.rows[0].build.hardware.every(h=>[h.w,h.h,h.d].every(n=>Number.isFinite(n)&&n>0))||
+          rows.filter(r=>r.sheet.drawerBox).length!==(s.kind==='wood'?5:2)||JSON.stringify(project)!==state)
+          throw Error([brand,system,v.id,fit,...faults].join(' '));
+       n++;
+     }
+   return n;
+ })()`);
+ assert.ok(count>=100);
 });

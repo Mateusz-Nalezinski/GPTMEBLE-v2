@@ -87,7 +87,7 @@ const BoardMode=(()=>{
    const f=F(),full=furnitureLayout(f),a={...full.items.find(a=>a.c.id===c.id),c};
    return PanelModel.item(f,full,a,CabinetUI.resolveConstruction(c,project.board),PanelModel.skipToe(a,full));
  }
- const isBody=p=>p.uid&&p.cutReady&&(p.kind==='manual'||!['front','drawerFront','plinth','filler'].includes(p.role));
+ const isBody=p=>p.uid&&p.cutReady&&!p.drawerBox&&(p.kind==='manual'||!['front','drawerFront','plinth','filler'].includes(p.role));
  function sync(){
    if(!active()){restore();return}
    if(drag?.type==='panel'&&workspace)return;

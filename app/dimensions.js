@@ -73,7 +73,7 @@ const CabinetSize=(()=>{
       if(n.axis&&!panels.has(n.id))error='Brak miejsca na półkę lub przegrodę. Zmień podział.';
       if(n.kind==='drawers'){
         const cell=drawerContext(c,n.id,source);
-        if(!cell||!DrawerUI.layout(DrawerUI.config(n),cell).ok)error='Brak miejsca na szuflady.';
+        if(!cell||!DrawerUI.layout(DrawerUI.config(n),cell).fits)error='Brak miejsca na szuflady.';
       }
     });
     if(error)return error;

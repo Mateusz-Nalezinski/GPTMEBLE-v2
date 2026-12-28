@@ -324,6 +324,8 @@ const FrontUI=(()=>{
     const row={brand:'Blum',side:key==='right'?'right':'left',system:key==='wide'?'wide':undefined};
     return normalize({type,fit:key==='inset'?'inset':'overlay',rows:key==='pair'?[row,{...row,side:'right'}]:[row]});
   }
+  // For a new 18/3 door use the H0 kit with a tabulated 15 mm overlay.
+  const initialFor=cell=>cell?.board===18&&cell.gap===3?preset('left'):normalize({});
   function mount(root,initial,scopes,{apply,cancel,remove}){
     let scope=0,draft=normalize(initial),active=-1,advanced=false,drag=null,notice='';
     const $=s=>root.querySelector(s), c=()=>scopes[scope].cell, L=()=>layout(draft,c()), current=()=>draft.rows[active<0?0:active], selectedRows=()=>active<0?draft.rows:[current()];
@@ -435,5 +437,5 @@ const FrontUI=(()=>{
     p.addEventListener('pointermove',e=>{if(drag){resize(draft,c(),drag.i,drag.w+(point(e).x-drag.x)/drag.s);render()}});p.addEventListener('pointerup',()=>drag=null);p.addEventListener('pointercancel',()=>drag=null);
     render();return {getDraft:()=>clone(draft)};
   }
-  return {types,fits,preset,choices,normalize,config,layout,resize,hardwareRows,hingeKit,ejector,mount,art};
+  return {types,fits,preset,initialFor,choices,normalize,config,layout,resize,hardwareRows,hingeKit,ejector,mount,art};
 })();
