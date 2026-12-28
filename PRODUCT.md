@@ -405,3 +405,115 @@ Dla frontów nakładanych na przegrodę obliczamy lewą i prawą odległość od
 - GTV [MODERN SLIDE PRO, rys. s. 3](https://api2.gtv.com.pl/pimcore/assets/attachments/karta_techniczna/PB-3D0SHX18PRO_H_karta%20techniczna_PL_EN_RU.pdf#page=2), [P2O, rys. s. 3](https://api2.gtv.com.pl/pimcore/assets/attachments/karta_techniczna/MODERN_SLIDE_PRO_P2O_karta_produktowa_24_1.pdf#page=2), [H45, s. 2](https://api2.gtv.com.pl/pimcore/assets/attachments/karta_techniczna/PK-L-H45-...-B__karta%20techniczna_12.pdf#page=2), [H53](https://www.gtv.com.pl/wp-content/uploads/2024/04/GTV-Prowadnice.pdf#page=19) i [INHC-H04, s. 1](https://api2.gtv.com.pl/pimcore/assets/attachments/karta_techniczna/ZM-INHC_H04_07.12.2021.pdf).
 - Blum, Katalog i podręcznik 2027/2028, strony drukowane 70–71, [197–213](https://publications.blum.com/2026/catalogue/pl/199/), [255–273](https://publications.blum.com/2026/catalogue/pl/257/), [299–315](https://publications.blum.com/2026/catalogue/pl/301/), [351–361](https://publications.blum.com/2026/catalogue/en/357/), [421](https://publications.blum.com/2026/catalogue/pl/421/), [447–461](https://publications.blum.com/2026/catalogue/pl/455/), 477 i 740–741. Dodatkowo [CLIP top BLUMOTION](https://d2.blum.com/services/BEC003/cliptopbmn_fl_dok_bus_%24sen-us_%24aof_%24v1.pdf#page=4) i [MERIVOBOX](https://d2.blum.com/services/BEC003/me25532842_ep_dok_bau_%24sen-il_%24aof_%24v5.pdf#page=10).
 - Pomocniczo porównano karty w [GPTMEBLE V1](https://github.com/Mateusz-Nalezinski/GPTMEBLE/tree/d1828c6/docs/hardware/selected/cards), reguły o sprzęcie i narożnikach z bazy technicznej oraz poradniki Tomasza Wasiaka „Jak zrobić meble kuchenne na wymiar” v.2 i „Jak zrobić szafę na wymiar” (s. 14 o dostępie). Wymiary okuć pochodzą z kart konkretnych systemów.
+
+
+### DATA-01 — Audyt dostępności modeli CAD (28.12.2026)
+
+Stan kodu: [a983718](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/a983718364b096eb8fcdc65fbc0ce2688d191bfb), gałąź develop. Źródła inwentarza: `app/fronts.js` (hingeKits, liftPlan i gtvStay), `app/drawers.js` (catalogue, mechanism), `app/drawer-build.js` (lengths i profile), `app/cabinets.js` (kit). PDF GTV 2025 s. 119, 123, 139–147, 160–233, 258, 274, 556 oraz Blum 2027/28 s. PDF 10–58, 448–465, 529–547 i strony kart powyżej. Zliczamy unikatowe jawne SKU lub rzeczywiście generowane SKU (włącznie z sufiksem T i akcesoriami); nie liczymy kolorów i długości bez resolvera SKU jako potwierdzonych indeksów. Dostępny oznacza widoczny plik w karcie dokładnego SKU, **nie** pobrany lub zwalidowany model. Brak wyniku nie dowodzi nieistnienia modelu.
+
+- **GTV: 11/23 = 47,83%** jawnych SKU ma publicznie wykazany plik 3D; 11 bez znalezionego pliku i 1 niedostępna karta. **Blum: 0/59 zweryfikowanych na poziomie pliku**, 59 do sprawdzenia po zalogowaniu. Łącznie 11/82 = 13,41% potwierdzonego publicznego pokrycia jawnych SKU, 71 niepotwierdzonych. Nie jest to procent faktycznie istniejących modeli.
+- Dla szuflad bez pełnego SKU odrębna próba GTV: **32/33 = 96,97%** reprezentatywnych wysokości/typów ruchu z co najmniej jedną długością, 1 rozbieżność indeksu. To nie jest pokrycie wszystkich długości, akcesoriów i frontów wewnętrznych; większość szuflad nie ma w kodzie kompletnego SKU. Wyniku próbki nie doliczamy do 82.
+- Pokrycie licencyjne publikowania modeli w aplikacji: **0 potwierdzonych zgód**. Nie pobrano plików, nie zmieniono geometrii aplikacji ani parametrów formatek.
+
+#### GTV — wszystkie jawne SKU w kodzie
+
+| SKU / strona producenta | Status |
+|---|---|
+| [ZM-INHC09H04-BE-2BAG](https://gtv.com.pl/produkt/ZM-INHC09H04-BE-2BAG/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [ZM-INHC08H04-BE-2BAG](https://gtv.com.pl/produkt/ZM-INHC08H04-BE-2BAG/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [ZM-INHC07H04-BE-2BAG](https://gtv.com.pl/produkt/ZM-INHC07H04-BE-2BAG/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [ZP-BIDI09-3DBEO](https://gtv.com.pl/produkt/ZP-BIDI09-3DBEO/) | CAD — STEP na karcie |
+| [ZP-BIDI08-3DBEO](https://gtv.com.pl/produkt/ZP-BIDI08-3DBEO/) | CAD — STEP na karcie |
+| [ZP-BIDI07-3DBEO](https://gtv.com.pl/produkt/ZP-BIDI07-3DBEO/) | CAD — STEP na karcie |
+| [ZM-HCKT165-3DBEO-S](https://gtv.com.pl/produkt/ZM-HCKT165-3DBEO-S/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [ZP-COCAKT165H2-ZE](https://gtv.com.pl/produkt/ZP-COCAKT165H2-ZE/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [ZP-COCA450-BE-F](https://gtv.com.pl/produkt/ZP-COCA450-BE-F/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [ZP-COCA8450-BE-F](https://gtv.com.pl/produkt/ZP-COCA8450-BE-F/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [ZP-COCA7450-BE](https://gtv.com.pl/produkt/ZP-COCA7450-BE/) | CAD — STEP na karcie |
+| [AM-PL-DL-MAG](https://gtv.com.pl/produkt/AM-PL-DL-MAG/) | CAD — STEP na karcie |
+| [PD-G0050-02-N02](https://gtv.com.pl/produkt/PD-G0050-02-N02/) | CAD — STEP na karcie |
+| [PD-G0060-02-N02](https://gtv.com.pl/produkt/PD-G0060-02-N02/) | CAD — STEP na karcie |
+| [PD-G0080-02-N02](https://gtv.com.pl/produkt/PD-G0080-02-N02/) | CAD — STEP na karcie |
+| [PD-G0100-02-N02](https://gtv.com.pl/produkt/PD-G0100-02-N02/) | CAD — STEP na karcie |
+| [PD-G0120-02-N02](https://gtv.com.pl/produkt/PD-G0120-02-N02/) | CAD — STEP na karcie |
+| [PD-G0150-02-N02](https://gtv.com.pl/produkt/PD-G0150-02-N02/) | Niepotwierdzony — strona niedostępna |
+| [PD-PD000-001B](https://gtv.com.pl/produkt/PD-PD000-001B/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [AM-MBSOFT-P2](https://gtv.com.pl/produkt/AM-MBSOFT-P2/) | CAD — STEP na karcie |
+| [WK-CF0750-01](https://gtv.com.pl/produkt/WK-CF0750-01/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [MR-ZSL011-01](https://gtv.com.pl/produkt/MR-ZSL011-01/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+| [NM-DAP77-100](https://gtv.com.pl/produkt/NM-DAP77-100/) | Nie znaleziono pliku CAD na karcie ani dokładnego wpisu ArchiUp |
+
+#### GTV — próbka modeli szuflad i prowadnic (wszystkie rodziny i wysokości, nie wszystkie długości)
+
+| Wariant w kodzie | Konkretny przykładowy indeks i źródło | Status |
+|---|---|---|
+| AXIS PRO SC H69 | [PB-AXISPRO-KPL69-450-10](https://gtv.com.pl/produkt/PB-AXISPRO-KPL69-450-10/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO SC H86 | [PB-AXISPRO-KPL250A](https://gtv.com.pl/produkt/PB-AXISPRO-KPL250A/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO SC H120 | [PB-AXISPRO-KPL250B](https://gtv.com.pl/produkt/PB-AXISPRO-KPL250B/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO SC H168 | [PB-AXISPRO-KPL250C](https://gtv.com.pl/produkt/PB-AXISPRO-KPL250C/) · [ArchiUp](https://archiup.com/pl/produkt/akcesoria-meblowe/gtv-poland-s-a-axis-pro-soft-close-komplet-szuflady-wysokiej-c-stp-step-obj-mtl-dwg_44505) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO SC H200 | [PB-AXISPRO-KPL250D](https://gtv.com.pl/produkt/PB-AXISPRO-KPL250D/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO P2O H69 | [PB-AXISPRO-P2O-KPL69-450-10](https://gtv.com.pl/produkt/PB-AXISPRO-P2O-KPL69-450-10/) · [ArchiUp](https://archiup.com/pl/produkt/akcesoria-meblowe/gtv-poland-s-a-dwg-obj-stp_44547) | PARTIAL — ArchiUp podaje inny kod K69-450-10, plik KPL69-450; sprawdzić zgodność |
+| AXIS PRO P2O H86 | [PB-AXISPRO-P2O-KPL300A](https://gtv.com.pl/produkt/PB-AXISPRO-P2O-KPL300A/) · [ArchiUp](https://archiup.com/pl/produkt/akcesoria-meblowe/gtv-poland-s-a-axis-pro-push-to-open-komplet-szuflady-niskiej-a-stp-step-dwg-obj-mtl_44548) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO P2O H120 | [PB-AXISPRO-P2O-KPL300B](https://gtv.com.pl/produkt/PB-AXISPRO-P2O-KPL300B/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO P2O H168 | [PB-AXISPRO-P2O-KPL300C](https://gtv.com.pl/produkt/PB-AXISPRO-P2O-KPL300C/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| AXIS PRO P2O H200 | [PB-AXISPRO-P2O-KPL300D](https://gtv.com.pl/produkt/PB-AXISPRO-P2O-KPL300D/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX SC H83 | [PB-D-KPL350A](https://gtv.com.pl/produkt/PB-D-KPL350A/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX SC H146 | [PB-D-KPL350B](https://gtv.com.pl/produkt/PB-D-KPL350B/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX SC H210 | [PB-D-KPL350C](https://gtv.com.pl/produkt/PB-D-KPL350C/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX P2O H83 | [PB-D-P2O350A](https://gtv.com.pl/produkt/PB-D-P2O350A/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX P2O H210 | [PB-D-P2O400C](https://gtv.com.pl/produkt/PB-D-P2O400C/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX PRO H84 | [PB-MBPRO-KPL300A](https://gtv.com.pl/produkt/PB-MBPRO-KPL300A/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX PRO H135 | [PB-MBPRO-KPL300B](https://gtv.com.pl/produkt/PB-MBPRO-KPL300B/) · [ArchiUp](https://archiup.com/pl/produkt/akcesoria-meblowe/gtv-poland-s-a-modern-box-pro-komplet-szuflady-sredniej-b-dwg-obj-stp_44560) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX PRO H199 | [PB-MBPRO-KPL300C](https://gtv.com.pl/produkt/PB-MBPRO-KPL300C/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX SQUARE H83 | [PB-KW-KPL350A](https://gtv.com.pl/produkt/PB-KW-KPL350A/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX SQUARE H146 | [PB-KW-KPL350B](https://gtv.com.pl/produkt/PB-KW-KPL350B/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN BOX SQUARE H210 | [PB-KW-KPL350C](https://gtv.com.pl/produkt/PB-KW-KPL350C/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| METALBOX H54 | [MP-054350-10](https://gtv.com.pl/produkt/MP-054350-10/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| METALBOX H86 | [MP-086400-10](https://gtv.com.pl/produkt/MP-086400-10/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| METALBOX H118 | [MP-118350-10](https://gtv.com.pl/produkt/MP-118350-10/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| METALBOX H150 | [MP-150300-10](https://gtv.com.pl/produkt/MP-150300-10/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| VERSALITE PLUS+ H45 | [PK-L-H45-600-B](https://gtv.com.pl/produkt/PK-L-H45-600-B/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| Standard H45 | [PK-0-H45-250](https://gtv.com.pl/produkt/PK-0-H45-250/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| PRO H45 | [PK-PRO-H45-300](https://gtv.com.pl/produkt/PK-PRO-H45-300/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| H53 | [PK-0-H53-1050](https://gtv.com.pl/produkt/PK-0-H53-1050/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| VERSALITE PRO P2O H45 | [PK-L-P2O-H45-500](https://gtv.com.pl/produkt/PK-L-P2O-H45-500/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| H45 P2O | [PK-P-H45-600-GX](https://gtv.com.pl/produkt/PK-P-H45-600-GX/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN SLIDE PRO SC | [PB-3D0SHX18-300-PRO](https://gtv.com.pl/produkt/PB-3D0SHX18-300-PRO/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+| MODERN SLIDE PRO P2O | [PB-3D0FPO18-300-PRO](https://gtv.com.pl/produkt/PB-3D0FPO18-300-PRO/) | CAD — karta produktu lub ArchiUp wymienia model 3D |
+
+Wybór wewnętrzny, relingi i profile, warianty długości, mechanizmy synchronizacji, oddzielne zaczepy i prowadnice nie mają jeszcze produkcyjnego resolvera. W GTV H69 P2O katalog PDF podaje PB-AXISPRO-P2O-KPL69-450-10; karta ArchiUp różni się zapisem. Nie uznawać za dokładny model bez wyjaśnienia. Przykładowe pliki CAD nie potwierdzają geometrii po rozłożeniu, osi ruchu, mocowań ani wymiarów formatek.
+
+#### Blum — jawne SKU do weryfikacji w zalogowanym serwisie
+
+Serwis [CAD/CAM](https://www.blum.com/pl/pl/services/industrial-production/cad-cam-dataservice/) i [E-SERVICES](https://e-services.blum.com/main/) udostępnia dane 3D, ale kafelek CAD/CAM bez konta wymaga logowania/rejestracji. Nie potwierdzono żadnego pliku według SKU. [FAQ o BXF i współpracy z dostawcami](https://www.blum.com/pl/pl/services/faq/) oraz [interfejs partnerski](https://www.blum.com/pl/pl/services/industrial-production/cad-cam-interface/).
+
+| Rodzina | SKU z kodu (każdy: niepotwierdzony plik; sprawdzić w E-SERVICES) |
+|---|---|
+| CLIP top / BLUMOTION | 71B3550, 71B3650, 71B3750, 71B7550, 71T3550, 71T3650, 71T3750, 70T3550, 70T3650, 70T3750, 70T7550.TLMB, 173L6100, 956.1004, 956A1004 |
+| AVENTOS HK top | 22K2300, 22K2500, 22K2700, 22K2900, 22K2300T, 22K2500T, 22K2700T, 22K2900T |
+| AVENTOS HKi | 24K2300, 24K2500, 24K2700, 24K2800, 24K2300T, 24K2500T, 24K2700T, 24K2800T, 24K4201A |
+| AVENTOS HK-S | 20K2B00.06, 20K2C00.06, 20K2E00.06, 175H3100 |
+| AVENTOS HK-XS | 20K1101, 20K1301, 20K1501, 20K5101, 20K4101 |
+| AVENTOS HF top | 22F2500, 22F2800, 22F3200, 22F3500, 22F3900, 70T5550.TL, 78Z5500T |
+| AVENTOS HS top | 22S2200, 22S2500, 22S2800, 22S3500, 20S4200 |
+| AVENTOS HL top | 22L2200, 22L2500, 22L3200, 22L3500, 22L3800, 22L3900 |
+| METABOX domyk | Z70.0320 |
+
+Blum prowadnice i szuflady bez kompletnych SKU: TANDEMBOX N/M/K/C/D; MERIVOBOX N/M/K/E-rail/E-cover/E-cap; LEGRABOX N/M/K/C-pure/C-free/F; METABOX N/M/K/H/B/D/D-boxside; TANDEM sprzęgło 560F/550F/560H/550H, bolce 561F/551F/561H/551H; MOVENTO 760H 40 kg, 766H 70 kg, 766H 60 kg. Wszystkie 35 wariantów bazowych (31 + 4 bolcowe), długości, ruch BLUMOTION/TIP-ON/TIP-ON BLUMOTION i wyposażenie wewnętrzne wymagają doboru pełnego SKU i sprawdzenia pliku. Zawiasy 70T3550/3650/3750 mają w BOM dopisek .TL — normalizacja dokładnego kodu do sprawdzenia. Informacyjne narożne (79T8500, 79B9550, GTV 135°/45°/90°), przesuwny bez systemu, klapa opuszczana bez dedykowanego SKU, cargo, zawieszki, wkręty HDF, kołki, drążki, uchwyty i pozostałe bezmarkowe części nie są rozstrzygniętymi SKU. Klapa opuszczana przechodzi przez gtvStay, który zwraca PD-PD000-001B jak dla podnośnika mechanicznego — wymaga oddzielnej weryfikacji, nie użyć jako dowodu prawidłowego doboru.
+
+#### Kandydaci na zamienniki GTV — nie zmieniać automatycznie
+
+| Dotychczas | Kandydat z modelem | Warunek przed zmianą |
+|---|---|---|
+| INHC nakładany / bliźniaczy / wpuszczany | SILENTO PRO: [ZM-HCSL09-3DBEO](https://archiup.com/en/product/furniture-accessories-1/gtv-poland-s-a-zawias-silento-pro-nakladany-dwg-obj-stp_45062), [ZM-HCSL08-3DBEO-20](https://archiup.com/pl/produkt/akcesoria-meblowe/gtv-poland-s-a-silento-pro-hinge-twin-black-dwg-obj-stp_45061), [ZM-HCSL07-3DBEO-20](https://archiup.com/pl/produkt/akcesoria-meblowe/gtv-poland-s-a-silento-pro-wpuszczany-czarny-stp-step-obj-mtl-dwg_45059) | Sprawdzić puszkę, TB, prowadnik H0, nałożenie, śruby i kolizje; inne opakowanie i kolor. |
+| HCKT 165° ZM-HCKT165-3DBEO-S | [ZM-HCKT165BE-S](https://gtv.com.pl/produkt/ZM-HCKT165BE-S/) | Zachować 165° i sprawdzić prowadnik, uskok, osie oraz miejsce montażu. |
+| COCA ZP-COCA450-BE-F | [ZP-COCA450-BE](https://gtv.com.pl/produkt/ZP-COCA450-BE/) | Bez sprężyny, potwierdzić pakiet i prowadnik, tabelę nałożenia. |
+| PD-G0150-02-N02 | [PD-G0150-N02](https://gtv.com.pl/produkt/PD-G0150-N02/) | Ta sama siła nominalna nie gwarantuje identycznego skoku, długości ani pozycji mocowania. |
+| Pozostałe nierozstrzygnięte pozycje | Zachować własne uproszczone modele | Właściwy dobór i wiercenia ważniejsze od wyglądu; nie zastępować mechanizmu o innym sposobie działania. |
+
+#### Licencje (odczytane w przeglądarce 28.12.2026)
+
+- [GTV — regulamin brył 3D](https://gtv.com.pl/regulamin-korzystania-z-bryl-trojwymiarowych/), wersja 04.12.2026, §2 ust. 9–14: bezpłatne wykorzystanie w projektach prywatnych i biznesowych, lecz ograniczenia niezależnego publicznego udostępniania, zakaz sublicencji, zakaz ingerencji w geometrię i zmian wpływających na wygląd lub montaż, zakaz prezentowania jako produkty innych marek. Bryły są poglądowe. Pobranie zbiorcze wymaga formularza i akceptacji regulaminu ([baza GTV](https://gtv.com.pl/baza-wiedzy/bryly-3d/)). Nie stosować GTV jako wizualnego modelu oznaczonego Blum. Nie publikować STEP/OBJ/GLB w publicznym Pages, nie upraszczać siatki ani redystrybuować bez zgody GTV AM/GTV.
+- [ArchiUp §4 i §5](https://archiup.com/pl/help/regulamin.html): dopuszcza użycie w większym projekcie, ale zabrania samodzielnej dystrybucji i agregowania zasobów do ponownego rozpowszechniania. Wystawienie biblioteki indywidualnych modeli klientowi przeglądarkowemu wymaga wyjaśnienia z posiadaczem praw, niezależnie od źródła pliku.
+- [Blum E-SERVICES → Legal terms and conditions → Terms of use](https://e-services.blum.com/main/), wersja 12/26: obejmuje CAD/CAM, ogranicza przekazywanie innym, przerabianie i sublicencje, a odstępstwa wymagają pisemnej zgody. Warunki publicznej, wielomarkowej aplikacji nie są potwierdzone. Nie umieszczać plików w repozytorium i nie konwertować do dystrybucji bez umowy partnerskiej.
+- Decyzja właściciela: priorytet GTV i wyłącznie warstwa wizualna; technika (formatki, wiercenia, obrys ruchu) pozostaje niezależna wg dokumentacji faktycznie wybranego okucia. Do uzyskania zgody najlepszy wariant: własne neutralne schematy/bryły, bez kopiowania plików producentów i bez sugerowania identyczności z oryginalnym CAD. Po zgodzie: oddzielne modele GTV dla GTV, pozycjonowanie/ruch/mocowania oparte na danych niezależnych od siatki i testy zgodności technicznej. W pierwszej kolejności GTV szuflady oraz prowadnice z potwierdzonymi plikami; brakujące zawiasy dopiero po porównaniu kart zamienników. Właściciel nie zatwierdził licencji ani publikacji plików.

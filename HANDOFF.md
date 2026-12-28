@@ -7,3 +7,7 @@ Kod [971b771](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/971b771f1
 - `node scripts/check.cjs` lokalnie 244/244. W `tests/prototype.test.cjs` dodano 13 scenariuszy, w tym test nierównego nałożenia na przegrodę, zmiany systemu i blokady przy braku 1 mm miejsca. Sprawdzono rzeczywistą geometrię Three.js z zastępczym rendererem. Bez testów w przeglądarce i prób warsztatowych.
 
 Obsługę opisuje [README.md](README.md), dane i karty [PRODUCT.md](PRODUCT.md). Odbiór i dalsze sprawdzanie mocowań są w [TASKS.md](TASKS.md).
+
+## DATA-01 · 28.12.2026 · develop
+
+Audyt CAD na bazie `a983718`. Rezerwacja zwolniona. Zmienione PRODUCT.md, TASKS.md, STATUS.md i HANDOFF.md, bez zmian kodu ani modeli. Potwierdzono źródła, zweryfikowano liczniki inwentarza; zakres nie obejmuje prób plików ani testów geometrii. GTV priorytet: uzyskać zgodę na publikację i następnie sprawdzić mocowania, formatki, osie ruchu oraz alternatywy. Nie scalać do main bez zgody. Warunki prawne i dokładne braki w istniejących dokumentach.
