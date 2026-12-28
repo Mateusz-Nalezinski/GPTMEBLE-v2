@@ -62,6 +62,7 @@ const CabinetSize=(()=>{
     return CabinetUI.kitError(c,t,project.gap);
   }
   function contentsError(c){
+    if(!ApplianceUI.valid(c))return 'Sprzęt nie mieści się w zabudowie.';
     const edited=BoardMode.problem(c);if(edited)return edited;
     const geometry=CabinetUI.resolveConstruction(c,project.board);
     const source={geometry,f:F(),full:furnitureLayout(F())};

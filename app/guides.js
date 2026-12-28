@@ -16,16 +16,17 @@ const Guides=(()=>{
  }
  function elevate(d,rise){
    if(!Number.isFinite(rise))return;
-   let lo=-Infinity,hi=Infinity;
-   for(const {a,box:b,base} of d.boxes){
+   let lo=-Infinity,hi=Infinity,lowLeg=false,highLeg=false;
+   for(const {base} of d.boxes){
      lo=Math.max(lo,-base);hi=Math.min(hi,20000-base);
-     for(const {a:q,box:v} of d.obstacles){
-       if(!overlap(b[0]+d.dx,b[2]+d.dx,v[0],v[2])||!overlap(b[1]+d.dy,b[3]+d.dy,v[1],v[3])||q.c.type==='gap')continue;
-       if(q.z>=a.top)hi=Math.min(hi,q.z-a.top);
-       if(q.top<=a.z)lo=Math.max(lo,q.top-a.z);
-     }
+   }
+   for(const [{a,box:b,leg:left},{a:q,box:v,leg:right}] of d.contacts){
+     if(!overlap(b[0]+d.dx,b[2]+d.dx,v[0],v[2])||!overlap(b[1]+d.dy,b[3]+d.dy,v[1],v[3]))continue;
+     if(q.z>=a.top&&q.z-a.top<hi){hi=q.z-a.top;highLeg=left||right}
+     if(q.top<=a.z&&q.top-a.z>lo){lo=q.top-a.z;lowLeg=left||right}
    }
    const z=clamp(rise,lo,hi);
+   if(rise<lo&&lowLeg||rise>hi&&highLeg)d.legStop=true;
    for(const {src,base,initial} of d.boxes){
      if(!z&&initial==null)delete src.lift;else src.lift=z?base+z:initial;
    }
@@ -45,7 +46,7 @@ const Guides=(()=>{
  function controls(doc){
    const tools=$('#measureTools'),lift=$('#liftTool'),measure=$('#measureTool');
    if(level!=='room'||mode||Surfaces.active())lifting=false;
-   lift.hidden=level!=='room'||!!mode||Surfaces.active();
+   lift.hidden=doc||level!=='room'||!!mode||Surfaces.active();
    measure.hidden=view!=='plan';
    tools.hidden=doc||lift.hidden&&measure.hidden;
    lift.setAttribute?.('aria-pressed',String(lifting));
@@ -60,18 +61,17 @@ const Guides=(()=>{
  function distances(d){
    const r=project.room,g=[Infinity,Infinity,Infinity,Infinity,Infinity,Infinity],z=d.rise||0;
    const limit=(i,value)=>{if(value>=-.001)g[i]=Math.min(g[i],Math.max(0,value))};
-   for(const {a,box:b,base} of d.boxes){
+   for(const [{a,box:b},{a:n,box:c}] of d.contacts){
+     const x=b[0]+d.dx,y=b[1]+d.dy,u=b[2]+d.dx,v=b[3]+d.dy;
+     const side=overlap(a.z+z,a.top+z,n.z,n.top);
+     const alongX=overlap(x,u,c[0],c[2]),alongY=overlap(y,v,c[1],c[3]);
+     if(side&&alongY){limit(0,x-c[2]);limit(1,c[0]-u)}
+     if(side&&alongX){limit(2,y-c[3]);limit(3,c[1]-v)}
+     if(alongX&&alongY){limit(4,a.z+z-n.top);limit(5,n.z-a.top-z)}
+   }
+   for(const {box:b,base} of d.boxes){
      const x=b[0]+d.dx,y=b[1]+d.dy,u=b[2]+d.dx,v=b[3]+d.dy;
      limit(0,x);limit(1,r.w-u);limit(2,y);limit(3,r.h-v);limit(4,base+z);
-     const gaps=(l,t,right,bottom,side,above,below)=>{
-       if(side&&overlap(y,v,t,bottom)){limit(0,x-right);limit(1,l-u)}
-       if(side&&overlap(x,u,l,right)){limit(2,y-bottom);limit(3,t-v)}
-       if(overlap(x,u,l,right)&&overlap(y,v,t,bottom)){limit(4,below);limit(5,above)}
-     };
-     for(const {a:n,box:c} of d.obstacles){
-       if(n.c.type==='gap')continue;
-       gaps(...c,overlap(a.z+z,a.top+z,n.z,n.top),n.z-a.top-z,a.z+z-n.top);
-     }
      for(const w of r.walls){
        // Clip an oblique partition to the current footprint on each axis.
        for(const axis of [0,1]){
@@ -95,7 +95,7 @@ const Guides=(()=>{
  }
  function plate(p=BoardUI.current()){
    const el=$('#plateSize');
-   el.hidden=view!=='iso'||!p;
+   el.hidden=view!=='iso'||!p||ViewTools.panel(selectedPanel(lastScene));
    if(!el.hidden)el.textContent=PanelModel.cut(p).concat(p[{x:'w',y:'d',z:'h'}[p.axis]]).map(docMM).join(' × ')+' mm';
  }
  // A cross-section through actual panel edges works for both generated and free boards.

@@ -30,7 +30,7 @@ function boot(storage=new Map(),pathname="/"){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/boards.js'),'utf8'),ctx,{filename:'boards.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panel-editor.js'),'utf8'),ctx,{filename:'panel-editor.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
-  for(const name of ['surfaces.js','guides.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
+  for(const name of ['surfaces.js','guides.js','room-fit.js','view-tools.js','appliances.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/extensions.js'),'utf8'),ctx,{filename:'extensions.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/dimensions.js'),'utf8'),ctx,{filename:'dimensions.js'});
@@ -2627,4 +2627,244 @@ test('UI-20 · wspólny element wymaga sąsiedztwa, a standardowe głębokości 
  b.click({act:'surface-cancel'});b.click({level:'room'});b.click({tool:'worktop'});
  for(const n of [600,900,1200])assert.match(b.node('#modalBody').innerHTML,new RegExp('depth-'+n));
  b.choose('cancel');assert.equal(b.run('project.furniture.length'),1);
+});
+
+function sceneHarness(b){
+  // Use the application's Three.js meshes, matrices and raycaster in Node.
+  // Only the GPU, controls and texture canvas are replaced.
+  const orbit=b.node('#orbit'),events={};
+  orbit.addEventListener=(name,fn,capture)=>(events[name]??=[])[capture?0:1]=fn;
+  b.run(fs.readFileSync(path.join(__dirname,'../app/three.min.js'),'utf8'));
+  b.run(`
+    globalThis.WebGL2RenderingContext=class {};
+    globalThis.console={warn:(msg,e)=>{throw e}};
+    document.createElement=()=>({getContext:()=>new Proxy({createRadialGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})})});
+    const T3=ThreeView;
+    ThreeView={...T3,WebGLRenderer:class {
+      setSize(){}setPixelRatio(){}
+      render(s,c){
+        s.updateMatrixWorld(true);c.updateMatrixWorld(true);
+        globalThis.camera3=c;globalThis.parts3=[];
+        s.traverse(m=>{if(m.isMesh&&m.userData.part)parts3.push(m)});
+      }
+    },OrbitControls:class {
+      constructor(c){this.c=c;this.target=new T3.Vector3()}
+      addEventListener(){} getDistance(){return this.c.position.distanceTo(this.target)}
+      update(){this.c.lookAt(this.target)}
+    }};
+    globalThis.center3=m=>{const p=m.getWorldPosition(new T3.Vector3()).project(camera3);return [(p.x+1)*W/2,(1-p.y)*H/2]};
+    view='iso';render();
+  `);
+  return (pt,type='pointerdown',extra={})=>{
+    const e={isPrimary:true,button:0,pointerId:1,clientX:pt[0],clientY:pt[1],stopImmediatePropagation(){this.done=true},...extra};
+    for(const cb of events[type]||[])if(cb&&!e.done)cb(e);
+  };
+}
+
+test('UI-21 · ukryta płyta przepuszcza wskazanie w rzucie i w scenie Three.js',()=>{
+ const b=manualFurniture(rack);
+ b.click({tool:'board-view-top'});pickBoard(b,3);
+ const before=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+ const pt=b.run("globalThis.plate21=selected;[transform.x+250*transform.s,transform.y+250*transform.s]");
+ assert.equal(b.node('#hideItem').hidden,false);
+ b.click({act:'view-hide'});
+ assert.equal(b.run("hits.some(q=>q.id===plate21)"),false);
+ b.pointer('pointerdown',...pt);b.pointer('pointerup',...pt);
+ assert.equal(b.run("BoardUI.current().name"),'Półka');
+ const pick=sceneHarness(b);
+ assert.equal(b.run("parts3.find(m=>m.userData.part.id===plate21).material.depthWrite"),false);
+ b.click({act:'view-restore'});
+ assert.equal(b.run("parts3.find(m=>m.userData.part.id===plate21).material.opacity"),1);
+ const pos=b.run("center3(parts3.find(m=>m.userData.part.id===plate21))");
+ pick(pos);pick(pos,'pointerup');
+ assert.equal(b.run("selected===plate21"),true);
+ b.click({act:'view-hide'});
+ assert.equal(b.run("parts3.find(m=>m.userData.part.id===plate21).material.opacity<.25"),true);
+ assert.equal(b.run("JSON.stringify(project)"),before);
+ assert.equal(b.run("undoStack.length"),history);
+ assert.equal(boot(b.storage).run("ViewTools.panel(selectedPanel(lastScene))"),false);
+});
+
+test('UI-21 · rzut pomieszczenia odsłania niższą szafkę i zachowuje obie w modelu',()=>{
+ const b=boot();kitchen(b);addRow(b,true);
+ b.run('ci=1;level="room";render()');
+ const before=b.run('JSON.stringify(project)');
+ assert.equal(b.run("hits.filter(q=>q.type==='module').length"),2);
+ b.click({act:'view-hide'});
+ assert.equal(b.run("hits.filter(q=>q.type==='module').length"),1);
+ assert.equal(b.run("hits.some(q=>q.id===C().id)"),false);
+ assert.equal(b.run("lastScene.groups[0].items.length"),2);
+ b.click({act:'view-hide'});
+ assert.equal(b.run("hits.filter(q=>q.type==='module').length"),2);
+ assert.equal(b.run('JSON.stringify(project)'),before);
+});
+
+test('UI-21 · pomiar z dwóch punktów i przeciągnięcie, mm niezależne od zoomu i osobne rzuty',()=>{
+ const b=manualFurniture(rack),before=b.run('JSON.stringify(project)');
+ const at=(u,v)=>b.run('[transform.x+'+u+'*transform.s,transform.y+'+v+'*transform.s]');
+ const click=(u,v)=>{for(const t of ['pointerdown','pointerup'])b.pointer(t,...at(u,v))};
+ b.click({act:'view-ruler'});click(90,110);click(390,510);
+ const dist=()=>b.run("ViewTools.lines().map(([a,b])=>Math.round(Math.hypot(a[0]-b[0],a[1]-b[1]))).join()");
+ assert.equal(dist(),'500');
+ b.run('zoom=1.2;pan.x=44;draw()');
+ b.pointer('pointerdown',...at(2,90));b.pointer('pointermove',...at(598,90));b.pointer('pointerup',...at(598,90));
+ assert.equal(dist(),'500,600');
+ b.click({tool:'board-view-top'});assert.equal(dist(),'');
+ b.click({act:'view-ruler'});click(100,50);click(100,450);
+ assert.equal(dist(),'400');b.click({act:'view-clear'});assert.equal(dist(),'');
+ b.click({tool:'board-view-front'});assert.equal(dist(),'500,600');
+ b.click({level:'room'});b.click({act:'view-ruler'});click(0,0);click(0,1000);
+ assert.equal(dist(),'1000');
+ b.click({act:'room-bottom'});assert.equal(dist(),'');
+ b.click({act:'view-ruler'});click(400,200);click(1000,200);
+ assert.equal(dist(),'600');assert.equal(b.run('JSON.stringify(project)'),before);
+});
+
+test('UI-22 · przyciąganie 3D do boku i lica obróconego mebla, Alt i różne wysokości',()=>{
+ const b=manualFurniture(rack);
+ b.run(`level='room';view='iso';F().x=100;F().y=100;
+ const other22=BoardUI.furniture('Drugi',450,720,510);Object.assign(other22,{x:1200,y:500,rotation:90});
+ project.furniture.push(other22);render();
+ globalThis.test22=(x,y,free=false)=>{
+   const d=startRoomDrag(0,furnitureLayout(F()).items[0]);moveInRoom(d,[x,y],free);
+   const v=[d.dx,d.dy].join();endRoomDrag(d,true);return v;
+ };`);
+ assert.equal(b.run('test22(480,390)'),'500,400');
+ assert.equal(b.run('test22(480,390,true)'),'480,390');
+ assert.equal(b.run('test22(480,1000)'),'480,1000');
+ assert.equal(b.run('test22(1200,400,true)'),'500,400');
+ assert.equal(b.run('project.furniture[1].cabinets[0].lift=800;test22(480,390)'),'480,390');
+});
+
+test('UI-22 · cokół zatrzymuje się na nogach na czterech ścianach, przy dodaniu, ruchu i zmianie grubości',()=>{
+ for(const [side,x,y] of [['top',0,-1],['bottom',0,1],['left',-1,0],['right',1,0]]){
+   const b=boot();b.click({level:'room'});b.run('project.furniture=[];render()');
+   b.click({act:'room-'+side});b.click({tool:'cabinet'});b.drawerClick({cabApply:'1'});
+   b.click({act:'surface-plinth'});b.choose('ok',manualFields({inset:50}));
+   assert.equal(b.run('project.furniture.length'),1);
+   b.click({act:'surface-plinth'});b.choose('ok');
+   assert.equal(b.run('project.furniture.length'),2);
+   b.click({view:'iso'});
+   b.run('globalThis.drag22=startRoomDrag(fi,furnitureLayout(F()).items[0]);moveInRoom(drag22,['+x*200+','+y*200+'])');
+   assert.equal(b.run('Math.hypot(drag22.dx,drag22.dy)'),4);
+   assert.equal(b.run('drag22.blocked&&drag22.legStop'),true);
+   assert.equal(b.run('roomConflict(F(),furnitureLayout(F()),C().id)'),false);
+   b.run('endRoomDrag(drag22,true)');
+   b.click({act:'surface-edit'});b.choose('ok',manualFields({d:40}));
+   assert.equal(b.run('C().d'),18);
+   assert.equal(b.run('validProject(project)'),true);
+   b.run('drag22=startRoomDrag(0,furnitureLayout(project.furniture[0]).items[0]);moveInRoom(drag22,['+(-x*120)+','+(-y*120)+'])');
+   assert.equal(b.run('Math.hypot(drag22.dx,drag22.dy)'),4);
+   assert.equal(b.run('drag22.legStop'),true);
+   b.run('endRoomDrag(drag22,true);project.furniture[1].x+='+x*25+';project.furniture[1].y+='+y*25+';project.furniture[0].cabinets[0].lift=300');
+   b.run('drag22=startRoomDrag(0,furnitureLayout(project.furniture[0]).items[0]);Guides.elevate(drag22,-300)');
+   assert.equal(b.run('drag22.legStop'),true);
+   assert.equal(b.run('project.furniture[0].cabinets[0].lift'),97);
+ }
+});
+
+test('UI-23 · niezależne wymiary zabudowy i lica AGD, ruch, cofanie, JSON i rozkrój',()=>{
+ const b=kitchenKit('microwave','wall');b.click({level:'cabinet'});
+ const count=b.run('parts().length');
+ b.click({act:'device-builtin-microwave'});
+ b.choose('ok',manualFields({w:480,h:300,d:210,faceW:590,faceH:355,faceD:25,x:60,y:8,z:120}));
+ assert.equal(b.run(`globalThis.micro=()=>lastScene.groups[0].items[0].boards.find(p=>p.device);
+   [micro().w,micro().h,micro().d,micro().fascia.w,micro().fascia.h,micro().fascia.d,micro().fascia.x].join()`),'480,300,210,590,355,25,5');
+ const [x,y,s]=b.run("const box23=hits.find(q=>q.type==='device');[box23.x+box23.w/2,box23.y+box23.h/2,transform.s]");
+ b.pointer('pointerdown',x,y);b.pointer('pointermove',x+20*s,y-120*s);b.pointer('pointerup',x+20*s,y-120*s);
+ assert.equal(b.run('[micro().x,micro().z,micro().fascia.x,micro().fascia.z].join()'),'80,240,25,212.5');
+ assert.equal(b.run('parts().length'),count);
+ b.click({act:'undo'});assert.equal(b.run('micro().z'),120);
+ b.click({act:'redo'});assert.equal(b.run('micro().z'),240);
+ const again=boot(b.storage);assert.equal(again.run('C().appliances[0].z'),240);
+ assert.equal(again.run('validProject(project)'),true);
+ assert.equal(again.run('C().appliances[0].faceH=-1;validProject(project)'),false);
+ b.click({act:'device-builtin-microwave'});b.choose('remove');
+ assert.equal(b.run('C().appliances'),undefined);assert.equal(b.run('micro().h'),350);
+});
+
+test('UI-23 · własny mebel, sprzęt w rzucie górnym i bocznym, kontakt z półką i usuwanie',()=>{
+ const b=manualFurniture(rack);b.click({act:'device-new'});
+ b.choose('ok',manualFields({type:'oven',w:490,h:160,d:250,x:55,z:385,y:0,faceW:580,faceH:220,faceD:25}));
+ const move=(dx,dy)=>{
+   const [x,y,s]=b.run("(()=>{const q=hits.find(q=>q.type==='device');return [q.x+q.w/2,q.y+q.h/2,transform.s]})()");
+   b.pointer('pointerdown',x,y);b.pointer('pointermove',x+dx*s,y+dy*s);b.pointer('pointerup',x+dx*s,y+dy*s);
+ };
+ move(0,300);assert.equal(b.run('C().appliances[0].z'),369);
+ b.click({tool:'board-view-top'});move(0,80);assert.equal(b.run('C().appliances[0].y'),80);
+ b.click({tool:'board-view-side'});move(60,-55);assert.equal(b.run('[C().appliances[0].y,C().appliances[0].z].join()'),'140,424');
+ assert.equal(b.run('parts().length'),5);
+ const id=b.run('C().appliances[0].id');b.click({act:'device-'+id});b.choose('remove');
+ assert.equal(b.run('C().appliances'),undefined);assert.equal(b.run('validProject(project)'),true);
+});
+
+test('UI-23 · dwa odrębne urządzenia w słupku i edycja tylko jednego przy zachowaniu podpór',()=>{
+ const b=kitchenKit('stack');b.click({level:'cabinet'});
+ b.click({act:'device-builtin-microwave'});b.choose('ok',manualFields({h:460}));
+ assert.match(b.node('#deviceError').textContent,/płyta/);
+ assert.equal(b.run('C().appliances'),undefined);
+ b.choose('ok',manualFields({h:330,w:500,d:430,faceH:370}));
+ assert.equal(b.run("lastScene.groups[0].items[0].boards.filter(p=>p.device).map(p=>p.h).join()"),'600,330');
+ const pick=sceneHarness(b);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.deviceId==='builtin-microwave').length"),5);
+ const pt=b.run("center3(parts3.find(m=>m.userData.part.deviceId==='builtin-microwave'))");
+ pick(pt);pick(pt,'pointerup');
+ assert.equal(b.run('ApplianceUI.active()'),'builtin-microwave');
+ b.click({act:'view-hide'});
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.deviceId==='builtin-microwave').every(m=>m.material.transparent)"),true);
+});
+
+test('UI-24 · raycasting, pojedyncza szuflada, animacja Three.js i sterowanie wszystkimi',()=>{
+ for(const b of [boot(),fittedRack()]){
+   const pick=sceneHarness(b),before=b.run('JSON.stringify(project)');
+   b.run(`globalThis.requestAnimationFrame=f=>{globalThis.tick24=f;return 24};globalThis.cancelAnimationFrame=()=>{};
+     globalThis.front24=()=>parts3.find(m=>m.userData.part.component==='facade');
+     globalThis.step24=t=>tick24(t)`);
+   const pt=b.run('center3(front24())');pick(pt);pick(pt,'pointerup');
+   assert.equal(b.run('PreviewMotion.extended()'),true);
+   b.run('step24(0);step24(70)');
+   const part=b.run('front24().parent.position.z');
+   assert.ok(part>0);
+   b.run('for(let t=140;t<=420;t+=70)step24(t)');
+   assert.ok(b.run('front24().parent.position.z')>part);
+   b.click({act:'view-drawers'});
+   b.run('for(let t=490;t<=910;t+=70)step24(t)');
+   assert.equal(b.run('front24().parent.position.z'),0);
+   assert.equal(b.run('JSON.stringify(project)'),before);
+ }
+});
+
+test('UI-24 · bez WebGL kliknięcie frontu, wsunięcie, otwarcie w pokoju i wewnętrzne za drzwiami',()=>{
+ const b=boot();b.click({view:'iso'});
+ const pos=b.run("(()=>{const q=hits.find(h=>h.motion==='drawer'&&h.face===4);return [q.x+q.w/2,q.y+q.h/2]})()");
+ b.pointer('pointerdown',...pos);b.pointer('pointerup',...pos);
+ assert.equal(b.run('PreviewMotion.extended()'),true);
+ b.click({act:'view-drawers'});assert.equal(b.run('PreviewMotion.extended()'),false);
+ b.click({level:'room'});b.click({view:'iso'});b.click({act:'view-drawers'});
+ assert.equal(b.run('PreviewMotion.extended()'),true);
+ const internal=motionBench();internal.click({act:'view-drawers'});
+ assert.equal(internal.run('positions()'),'1,1,1,1');
+ internal.click({act:'view-drawers'});assert.equal(internal.run('positions()'),'1,1,0,0');
+});
+
+test('UI-23 · własny panel zmywarki zachowuje geometrię urządzenia i trafia do zestawienia',()=>{
+ const b=boot();kitchen(b);b.click({tool:'cabinet'});b.drawerClick({cabKey:'purpose',cabValue:'dishwasher'});
+ b.drawerClick({cabKey:'space',cabValue:'450'});b.drawerClick({cabSpace:'1'});
+ for(const [field,value] of [['panelWidth',420],['panelHeight',700],['panelDepth',22]]){
+   b.listeners.get('change')({target:{dataset:{field:'extra.'+field},type:'number',value:String(value),min:1,max:1500}});
+ }
+ assert.equal(b.run('selectedExtra().w'),450);
+ assert.equal(b.run("const fascia23=lastScene.groups[0].items.find(i=>i.part.extra).panel;[fascia23.x,fascia23.w,fascia23.h,fascia23.d].join()"),'15,420,700,22');
+ assert.match(b.run("sharedParts().find(p=>p.name.includes('Front zmywarki')).material"),/22 mm/);
+ assert.equal(boot(b.storage).run('validProject(project)'),true);
+});
+
+test('UI-23 · lodówka w zabudowie pozostaje za frontem i odzyskuje zaznaczenie po odsłonięciu',()=>{
+ const b=kitchenKit('fridge');b.click({level:'cabinet'});
+ assert.equal(b.run("hits.some(q=>q.type==='device')"),false);
+ b.click({act:'toggleFront'});
+ assert.equal(b.run("hits.some(q=>q.type==='device'&&q.id==='builtin-fridge')"),true);
+ b.click({act:'device-builtin-fridge'});b.choose('ok',manualFields({w:520,d:460,faceW:540,faceD:14}));
+ assert.equal(b.run('C().appliances[0].type'),'fridge');
+ assert.equal(boot(b.storage).run('C().appliances[0].faceD'),14);
 });

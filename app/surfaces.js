@@ -54,7 +54,7 @@ const Surfaces=(()=>{
      return {error:'Wybierz stykające się szafki w jednym rzędzie na tej samej wysokości.'};
    const maxDepth=Math.max(...rows.map(e=>e.a.c.d)),thickness=project.board;
    const d=top?([600,900,1200].find(v=>v>=maxDepth)||maxDepth):thickness;
-   return {side,start,rear,front,w:rows.at(-1).end-start,d,h:top?38:Math.max(1,leg-project.gap),
+   return {side,start,rear,front,inset:top?0:RoomFit.inset(rows,d),w:rows.at(-1).end-start,d,h:top?38:Math.max(1,leg-project.gap),
      lift:top?a.top:a.z-leg,material:top?'Dąb naturalny':a.c.material};
  }
  function position(p,d,inset){
@@ -86,7 +86,7 @@ const Surfaces=(()=>{
    const fields=number('w','Długość')+number('d',top?'Głębokość':'Grubość')+
      (top?'<div class="surface-presets wide">'+[600,900,1200].map(d=>'<button type="button" data-choice="depth-'+d+'">'+d+'</button>').join('')+'</div>':'')+
      number('h',top?'Grubość':'Wysokość')+number('lift','Od podłogi',p.lift,0)+
-     (!top&&run?number('inset','Cofnięcie',Math.max(0,40-p.d),0):'')+
+     (!top&&run?number('inset','Cofnięcie',p.inset,0):'')+
      '<label class="field">Materiał<select name="material">'+Object.keys(palette).map(m=>'<option '+(p.material===m?'selected':'')+'>'+m+'</option>').join('')+'</select></label>';
    modal((edit?'Edytuj ':'Dodaj ')+title[type].toLowerCase()+' · mm',
      (run?'<p class="subtle">Dopasowano do szafek · '+rows.length+'</p>':'')+'<div class="fields">'+fields+'</div>'+
@@ -108,7 +108,7 @@ const Surfaces=(()=>{
        const maxX=project.room.w-(rotated?d:w),maxY=project.room.h-(rotated?w:d);
        const candidate={...f,x:clamp(x,0,maxX),y:clamp(y,0,maxY),cabinets:[next]};
        if(!BoardUI.valid(next)||maxX<0||maxY<0||roomConflict(candidate,furnitureLayout(candidate),c.id,f)){
-         notify('Zmień wymiar lub położenie płyty.');return false;
+         notify(top?'Zmień wymiar lub położenie płyty.':'Brak miejsca na cokół. Sprawdź położenie nóżek i wymiary.');return false;
        }
        return commit(()=>{apply();f.x=candidate.x;f.y=candidate.y},{anchorOrigin:false});
      }
@@ -120,7 +120,7 @@ const Surfaces=(()=>{
          [f.x,f.y]=position(run,d,top?null:inset);
          const box=roomBox(f,furnitureLayout(f).items[0]);
          if(box[0]<0||box[1]<0||box[2]>project.room.w||box[3]>project.room.h||roomConflict(f,furnitureLayout(f),c.id)){
-           notify('Brak miejsca na element. Sprawdź jego wymiary i wysokość.');return false;
+           notify(top?'Brak miejsca na element. Sprawdź jego wymiary i wysokość.':'Brak miejsca na cokół. Sprawdź nóżki i zmniejsz cofnięcie.');return false;
          }
          project.furniture.push(f);fi=project.furniture.length-1;ci=0;
        }else{

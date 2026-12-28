@@ -79,14 +79,14 @@ const CabinetUI=(()=>{
     if(name==='stack'){
       const a=k.sill,b=a+k.ovenH+t,top=b+k.microH;
       for(const z of [a-t,b-t,top])part('Podpora wnęki',z,t);
-      part('Piekarnik',a,k.ovenH,'appliance',d-35);
-      part('Mikrofala',b,k.microH,'appliance',d-35);
+      part('Piekarnik',a,k.ovenH,'appliance',d-35);inside.at(-1).deviceType='oven';
+      part('Mikrofala',b,k.microH,'appliance',d-35);inside.at(-1).deviceType='microwave';
       face('Front pod piekarnikiem',gap,a-gap);
       face('Front nad mikrofalą',top+gap,h-gap);
     }
     if(name==='fridge'){
       const end=t+k.niche,split=k.splitHeight;
-      part('Lodówka',t,k.niche,'appliance',d-45);
+      part('Lodówka',t,k.niche,'appliance',d-45);inside.at(-1).deviceType='fridge';
       if(h-end>=2*t+60)part('Półka nad lodówką',end,t);
       face('Front zamrażarki',gap,split-gap/2);
       const above=h-end>=2*t+60;
@@ -184,14 +184,19 @@ const CabinetUI=(()=>{
       for(const [i,x] of xs.entries())for(const [j,y] of [front,depth-front].entries()){add('Nóżka',x-halfX,y-halfY,-cfg.leg,2*halfX,2*halfY,cfg.leg,'support','#566761');p.at(-1).role='leg-'+(i===0?'left':i===xs.length-1?'right':'middle-'+i)+'-'+(j===0?'front':'rear')}
       if(cfg.support==='plinth')add('Cokół',0,Math.max(0,front-20),-cfg.leg,w,t,cfg.leg-3,'panel',mat,[w,cfg.leg-3])
     }
-    // Grey appliance envelopes are only placeholders, never cuts or parts.
+    // Equipment envelopes use the existing illustrative presets. No board cuts.
     const ax=t+Math.max(0,(w-2*t)*.08),aw=(w-2*t)*.84,ad=Math.min(depth*.6,depth-2*t);
     if(cfg.purpose==='sink'){const bowlH=Math.min(180,h*.32),z=h-bowlH,by=depth*.23,m=6,col='#b0c6c3';add('Dno komory zlewu',ax,by,z,aw,ad,m,'appliance',col);add('Komora zlewu – przód',ax,by,z+m,aw,m,bowlH-m,'appliance',col);add('Komora zlewu – tył',ax,by+ad-m,z+m,aw,m,bowlH-m,'appliance',col);for(const x of [ax,ax+aw-m])add('Komora zlewu – bok',x,by+m,z+m,m,ad-2*m,bowlH-m,'appliance',col);add('Odpływ',w/2-16,depth*.48,z-65,32,32,65,'appliance','#7e928c');add('Odpływ do tyłu',w/2-16,depth*.48,z-65,32,depth*.52,22,'appliance','#7e928c');add('Bateria',w/2-10,by+ad-18,h,20,20,105,'appliance','#a5b8b2');add('Wylewka',w/2-10,by+ad-78,h+85,20,80,20,'appliance','#a5b8b2')}
     if(cfg.purpose==='hob')add('Płyta grzewcza',ax,depth*.17,h-25,aw,ad,28,'appliance','#536661');
-    if(['oven','microwave'].includes(cfg.purpose)){const z=cfg.location==='built'?h*.42:Math.min(120,h*.15);add('Podparcie urządzenia (schemat)',t,0,Math.max(t,z-t),w-2*t,depth*.8,t,'reference',mat);add('Urządzenie',ax,8,z,aw,depth*.7,Math.min(cfg.purpose==='oven'?590:350,h-z-40),'appliance','#889c98')}
-    if(cfg.kit)for(const a of kitchen(c,fallback).inside)
+    if(['oven','microwave'].includes(cfg.purpose)){const z=cfg.location==='built'?h*.42:Math.min(120,h*.15);add('Podparcie urządzenia (schemat)',t,0,Math.max(t,z-t),w-2*t,depth*.8,t,'reference',mat);add('Urządzenie',ax,8,z,aw,depth*.7,Math.min(cfg.purpose==='oven'?590:350,h-z-40),'appliance','#889c98');if(p.at(-1)?.name==='Urządzenie')p.at(-1).deviceType=cfg.purpose}
+    if(cfg.kit)for(const a of kitchen(c,fallback).inside){
       add(a.name,a.x,a.y,a.z,a.w,a.d,a.h,a.kind,a.kind==='panel'?mat:a.name==='Lodówka'?'#bcc8c5':'#303a3e',a.kind==='panel'?[a.w,a.d]:null);
-    if(!cfg.kit&&cfg.purpose==='fridge')add('Lodówka',ax,8,t,aw,depth*.75,h-2*t,'appliance','#becac6');
+      if(a.deviceType&&p.at(-1)?.name===a.name)p.at(-1).deviceType=a.deviceType;
+    }
+    if(!cfg.kit&&cfg.purpose==='fridge'){
+      add('Lodówka',ax,8,t,aw,depth*.75,h-2*t,'appliance','#becac6');
+      if(p.at(-1)?.name==='Lodówka')p.at(-1).deviceType='fridge';
+    }
     return p;
   }
   // Cabinet-local mm: X right, Y from front to back, Z up.
@@ -200,7 +205,11 @@ const CabinetUI=(()=>{
   function partition(span,ratio,t){const offset=span*ratio,valid=Number.isFinite(offset)&&offset-t/2>=1&&span-offset-t/2>=1;return {offset,thickness:t,valid}}
   function shelfSettings(n){const s=n?.shelfConfig;return {version:1,kind:s?.version===1&&s.kind==='adjustable'?'adjustable':'fixed',front:s?.version===1&&Number.isFinite(s.front)?clamp(s.front,0,200):constructionPolicy.front,rear:constructionPolicy.rear}}
   function resolveConstruction(c,fallback){
-    if(Array.isArray(c.panels))return BoardUI.geometry(c);
+    if(Array.isArray(c.panels)){
+      const g=BoardUI.geometry(c);
+      if(c.appliances)g.shell=ApplianceUI.resolve(c,g.shell,fallback);
+      return g;
+    }
     if(CornerUI.has(c)){
       const m=CornerUI.model(c,board(c,fallback));
       return {version:1,reference:false,kit:null,policy:'corner-preview',shell:m.pieces.map((p,i)=>({...p,id:c.id+'/corner/'+i})),
@@ -210,7 +219,7 @@ const CabinetUI=(()=>{
     const reference=sampleFit(c,cfg,t);
     const issue=(id,message)=>{if(!warnings.some(w=>w.id===id&&w.message===message))warnings.push({id,message})};
     const baseShell=(raw||[]).map((p,i)=>({...p,id:c.id+'/shell/'+(p.name==='Nóżka'?p.role||'leg-'+i:({Dno:'bottom','Bok lewy':'left','Bok prawy':'right',Góra:'top','Pasek przedni':'front-rail','Pasek tylny':'rear-rail'}[p.name]||(p.name.startsWith('Plecy')?'back':p.name.startsWith('Pasek')?(p.name.includes('przedni')?'front-rail':'rear-rail'):'item-'+i)))}));
-    const shell=c.boardEdits?BoardMode.resolve(c,baseShell):baseShell;
+    const shell=ApplianceUI.resolve(c,c.boardEdits?BoardMode.resolve(c,baseShell):baseShell,t);
     const box=(id,name,x,y,z,w,d,h,cut,extra={})=>({...extra,id,name,x,y,z,w,d,h,cut,kind:'panel',color:colors[materials.indexOf(c.material)]||colors[0]});
     // Preserve the old shell and do not infer its assembly method.
     const expected=raw?shell.filter(p=>p.kind==='panel'&&p.name!=='Cokół'):[],rear=shell.find(p=>p.name.startsWith('Plecy'));

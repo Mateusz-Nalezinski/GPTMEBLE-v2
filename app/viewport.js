@@ -304,7 +304,7 @@ const Studio3D=(()=>{
         for(const offset of [0,w-side])box([x+offset,y,z],[side,depth,h],wall);
         box([x+side,y+depth-12,z+8],[w-2*side,12,h-8],wall);
       }
-      if(!locked&&level==='cabinet')moving.push(()=>{
+      if(!locked&&c===C())moving.push(()=>{
         const u=PreviewMotion.at('drawer',n.id,d.index);
         group.position.z=travel*u*u*(3-2*u);
       });
@@ -437,13 +437,15 @@ const Studio3D=(()=>{
           placePanel(parent,p,pick,c);
           continue;
         }
-        box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,data,null,p.kind==='support'?rod:cube);
-        if(['Piekarnik','Mikrofala','Urządzenie'].includes(p.name)){
-          const {z,h}=p,x=project.gap,w=c.w-2*x;
-          box([x,-t,z+2],[w,t,h-4],'#242d31',data);
-          box([x+22,-t-2,z+.12*h],[w-44,3,h*.61],'#526168',data);
-          box([x+w*.15,-t-18,z+.76*h],[w*.7,18,14],'#b4bfc1',data);
-          box([x+w*.41,-t-2,z+.89*h],[w*.18,3,20],'#879c9c',data);
+        const device=p.device?{...data,deviceId:p.device.id}:data;
+        box([p.x,p.y,p.z],[p.w,p.d,p.h],p.color,device,null,p.kind==='support'?rod:cube);
+        if(p.device){
+          const {x,y,z,w,d,h}=p.fascia;
+          box([x,y,z],[w,d,h],'#242d31',device);
+          if(p.device.type==='fridge')continue;
+          box([x+w*.05,y-1,z+.12*h],[w*.9,1,h*.61],'#526168',device);
+          box([x+w*.15,y-2,z+.76*h],[w*.7,2,h*.04],'#b4bfc1',device);
+          box([x+w*.41,y-1,z+.89*h],[w*.18,1,h*.05],'#879c9c',device);
         }
       }
       for(const op of g.openings){
@@ -504,8 +506,8 @@ const Studio3D=(()=>{
       }
       for(const {n,cfg,l} of item.faces)for(const d of l.panels){
         const m=placePanel(parent,d.sheet,{...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'});
-        if(!m||locked||level!=='cabinet'||cfg.type==='slide')continue;
-        for(const t of [.5,1])extensions.push(...movingFace(d,cfg,l,c,t).map(p=>vec(...p)));
+        if(!m||locked||c!==C()||cfg.type==='slide')continue;
+        if(level==='cabinet')for(const t of [.5,1])extensions.push(...movingFace(d,cfg,l,c,t).map(p=>vec(...p)));
         moving.push(()=>{
           const pts=movingFace(d,cfg,l,c,PreviewMotion.at('front',n.id,d.index)).map(p=>vec(...p));
           posePanel(m,pts);
@@ -523,6 +525,7 @@ const Studio3D=(()=>{
         }
       }
     }
+    const ghost=new T.MeshBasicMaterial({color:0x538881,transparent:true,opacity:.14,depthWrite:false});
     const fieldTint=new T.MeshBasicMaterial({color:0x28b79f,transparent:true,opacity:.18,depthWrite:false});
     const groupAt=(parent,{x,y,z=0,angle=0})=>{
       const group=new T.Group();
@@ -583,6 +586,12 @@ const Studio3D=(()=>{
             place(base,pos,size,color,{fi:index},null,round?rod:cube);
         }
       }
+      meshes=meshes.filter(mesh=>{
+        if(!ViewTools.faded(mesh.userData.part))return true;
+        mesh.material=ghost;
+        for(const child of mesh.children)child.visible=false;
+        return false;
+      });
       if(locked){shade.visible=false;paint();return}
       bounds=new T.Box3().setFromObject(model);
       if(BoardUI.active())bounds.set(vec(0,C().d,0),vec(C().w,0,C().h)).applyMatrix4(model.matrixWorld);
@@ -619,6 +628,7 @@ const Studio3D=(()=>{
     el.addEventListener('pointerdown',e=>{
       if(locked)return;
       if(panelDrag){finishPanel(true);return}
+      ApplianceUI.clear();
       if(BoardUI.active()&&e.isPrimary&&e.button===0){
         projectPointer(e);
         const hit=ray.intersectObjects(meshes,false)[0],p=hit?.object.userData.part;
@@ -691,7 +701,7 @@ const Studio3D=(()=>{
         projectPointer(e);
         const delta=roomDragDelta(d.point,d.normal,ray.ray,model.scale.z);
         if(!delta)return;
-        moveInRoom(d,delta);
+        moveInRoom(d,delta,e.altKey);
       }else slideSingle(d,100*(x*d.screenAxis[0]+y*d.screenAxis[1])/d.n);
       Guides.feedback(d);refresh();
     },true);
@@ -721,6 +731,7 @@ const Studio3D=(()=>{
       if(locked||drag||sliding)return;
       projectPointer(e);
       const h=ray.intersectObjects(meshes,false)[0],part=h?.object.userData.part;
+      if(part?.deviceId&&level==='cabinet')return ApplianceUI.edit(part.deviceId);
       if(!part?.panelId)return;
       const face=edgeAt(h,part);
       if(face!=null)toggleModelEdge(part,face);
@@ -748,6 +759,7 @@ const Studio3D=(()=>{
         extraSelected=hit.extra?hit.i:null;if(!hit.extra)ci=hit.i;kitchenArm=hit.arm||0;
         selected=null;selectionType='cell';
       }else{
+        if(hit.deviceId){ApplianceUI.select(hit.deviceId);return render()}
         if(!hit.id)return render();
         if(mode==='copyEquipment'){if(hit.type==='cell')copyEquipmentTo(hit.id);return}
         selected=hit.id;selectionType=hit.type;

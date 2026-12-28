@@ -28,6 +28,7 @@ const BoardUI=(()=>{
        !axes.every(k=>Number.isFinite(p[k])&&Number.isFinite(p[size[k]])&&p[size[k]]>=1)||!inside(c,p))return false;
      ids.add(p.id);
    }
+   if(c.appliances&&(!ApplianceUI.valid(c)||c.appliances.some(d=>c.panels.some(p=>overlap(d,p)))))return false;
    return !c.panels.some((a,i)=>c.panels.some((b,j)=>j<i&&overlap(a,b)))&&BoardOpenings.compatible(c,settings);
  }
  function geometry(c){
@@ -48,10 +49,12 @@ const BoardUI=(()=>{
    if(!axes.every(k=>Number.isFinite(p[k])&&Number.isFinite(p[size[k]])&&p[size[k]]>=1))return 'Wpisz poprawne wymiary płyty w mm.';
    if(!inside(c,p))return 'Płyta wychodzi poza obrys. Zmień wymiar lub położenie.';
    const other=c.panels.find(q=>q.id!==p.id&&overlap(p,q));
+   if(c.appliances?.some(q=>overlap(q,p)))return 'Tu jest już sprzęt. Zmień wymiar lub położenie.';
    if(other)return 'Tu jest już płyta „'+other.name+'”. Zmień wymiar lub położenie.';
    return '';
  }
  function select(id){
+   if(id)ApplianceUI.clear();
    selected=id||BoardMode.work().tree.id;selectionType=id?'panel':'cell';
  }
  function put(p,replace=false,others=BoardMode.work().panels){
@@ -459,7 +462,12 @@ const BoardUI=(()=>{
    }
    const order={front:p=>-p.y,side:p=>end(p,'x'),top:p=>end(p,'z')}[projection];
    for(const p of [...(BoardMode.active()?BoardMode.work().panels:item.boards)].sort((a,b)=>order(a)-order(b))){
+     if(p.device)continue;
      const box=screen(p);
+     if(ViewTools.board(item,p.id)){
+       if(!live&&projection!=='front'){ctx.save();ctx.globalAlpha=.16;rect(box.x,box.y,box.w,box.h,'#afc6b8');ctx.restore()}
+       continue;
+     }
      if(!live&&projection!=='front')rect(box.x,box.y,box.w,box.h,p.color||palette[p.material]||'#afc6b8','#8e8777');
      hits.push({type:'panel',id:p.id,...box});
    }
@@ -468,7 +476,7 @@ const BoardUI=(()=>{
      if(BoardMode.active())BoardMode.paint(item);else BoardOpenings.paint(item);
    }
    const sel=current();
-   if(!sel)return;
+   if(!sel||ViewTools.board(item,sel.id))return;
    const b=screen(sel);
    rect(b.x,b.y,b.w,b.h,'#0eac9a31','#00776c',2);
    for(const [x,y,key,sign] of [
@@ -518,9 +526,20 @@ const BoardUI=(()=>{
    render();
  }
  function movement(d,delta,snap=0){
-   const c=BoardMode.work(),q={...d.source};
+   const c=BoardMode.work();
    if(d.p!==current())return;
-   const others=c.panels.filter(a=>a!==d.p);
+   const others=c.panels.filter(a=>a!==d.p).concat(ApplianceUI.bodies(C()));
+   const next=moveBox(c,d,others,delta,snap);
+   if(issue(c,next)||axes.some(k=>next[size[k]]<1))return;
+   d.blocked=c.fittings&&!BoardOpenings.compatible({...c,panels:c.panels.map(p=>p===d.p?next:p)});
+   if(d.blocked)return;
+   Object.assign(d.p,next);
+   if(BoardMode.active())BoardMode.save();
+   d.moved=axes.some(k=>next[k]!==d.source[k]||next[size[k]]!==d.source[size[k]]);
+ }
+ // A board and the body of an appliance follow identical contact and snap rules.
+ function moveBox(c,d,others,delta,snap){
+   const q={...d.source};
    for(const [axis,shift] of Object.entries(delta)){
      const k=size[axis],handle=d.handle;
      if(BoardMode.linked(d.p.id)?.points&&(handle||axis!=='z'))continue;
@@ -554,12 +573,7 @@ const BoardUI=(()=>{
      }
      next[axis]=round(a);next[k]=round(b-a);
    }
-   if(issue(c,next)||axes.some(k=>next[size[k]]<1))return;
-   d.blocked=c.fittings&&!BoardOpenings.compatible({...c,panels:c.panels.map(p=>p===d.p?next:p)});
-   if(d.blocked)return;
-   Object.assign(d.p,next);
-   if(BoardMode.active())BoardMode.save();
-   d.moved=axes.some(k=>next[k]!==d.source[k]||next[size[k]]!==d.source[size[k]]);
+   return next;
  }
  function move2D(d,p,e){
    const [u,v]=views[projection],dx=(p.x-d.point.x)/d.scale,dy=(p.y-d.point.y)/d.scale;
@@ -589,7 +603,7 @@ const BoardUI=(()=>{
    change(axis,round(p[axis]+dir*(e.shiftKey?10:1)));
  }
  return {active,has,current,valid,furniture,make,geometry,finish,finishPanel,toggleFace,toggleAt,edgeClick,assembly,select,setup,example,view:changeProjection,art,renderPanel,tool,change,
-   frame,dimensionsOnScreen,applySize,drawBoards,hitAt,start,start2D,movement,move2D,keydown,exact};
+   frame,dimensionsOnScreen,applySize,drawBoards,inside,overlap,moveBox,hitAt,start,start2D,movement,move2D,keydown,exact};
 })();
 
 // The overlay follows the same projection as the board. Pointer displacement is
@@ -634,7 +648,7 @@ const BoardArrows=(()=>{
  function paint(projectPoint){
    const root=$('#boardArrows'),p=BoardUI.current();
    root.hidden=true;
-   if(view!=='iso'||!p||BoardMode.linked(p.id)?.points||!root.append)return;
+   if(view!=='iso'||!p||BoardMode.linked(p.id)?.points||!root.append||ViewTools.panel(selectedPanel(lastScene)))return;
    Guides.plate(p);
    if(!buttons||thickness!==p.axis){
      thickness=p.axis;

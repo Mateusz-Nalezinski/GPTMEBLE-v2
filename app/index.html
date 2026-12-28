@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>GPTMEBLE V2 — Studio</title>
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
   <header>
@@ -53,6 +53,7 @@
       <p id="panelHint"></p>
       <button id="finishBoards" class="primary" data-act="finishBoards" hidden>Gotowe</button>
       <button id="pickedPanel" data-act="editPanel" hidden></button>
+      <div id="deviceTools" role="group" aria-label="Sprzęt do zabudowy" hidden></div>
       <div id="tools" class="tiles"></div>
       <div id="properties"></div>
       <div class="aside-bottom">
@@ -72,8 +73,14 @@
       <div class="stage" id="stage">
         <div id="measureTools" class="switch" role="group" aria-label="Narzędzia widoku" hidden>
           <button type="button" id="measureTool" data-act="measure" aria-pressed="false" title="Pokaż wymiary i odstępy w mm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5v14M22 5v14M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4"/></svg>Wymiaruj</button>
-          <button type="button" id="liftTool" data-act="lift" aria-pressed="false" title="Przeciągaj pionowo lub przytrzymaj Shift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M7 7l5-5 5 5M7 17l5 5 5-5"/></svg>Podnoś</button>
+          <button type="button" id="hideItem" data-act="view-hide" hidden title="Ukryj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M9 5.5q8-2 13 6.5l-3 4M5 8l-3 4q6 9 14 6M10 10a3 3 0 004 4"/></svg><span>Ukryj</span></button>
+          <button type="button" id="showAll" data-act="view-restore" hidden title="Pokaż wszystko"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12M15 12a3 3 0 11-6 0 3 3 0 016 0"/></svg><span>Pokaż wszystko</span></button>
+          <button type="button" id="drawersMotion" data-act="view-drawers" hidden title="Wysuń szuflady"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13V4h16v9M2 13h20v7H2zM4 8l-2 5m18-5 2 5M10 16h4"/></svg><span>Wysuń szuflady</span></button>
+          <button type="button" id="rulerTool" data-act="view-ruler" hidden title="Wskaż dwa punkty · Shift blokuje kierunek, Alt wyłącza przyciąganie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16L16 3l5 5L8 21zM7 12l3 3M10 9l2 2M13 6l3 3"/></svg><span>Pomiar</span></button>
+          <button type="button" id="clearRuler" data-act="view-clear" hidden title="Usuń własne pomiary z tego rzutu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span>Usuń pomiary</span></button>
         </div>
+        <button type="button" id="liftTool" data-act="lift" aria-pressed="false" title="Przeciągaj pionowo lub przytrzymaj Shift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M7 7l5-5 5 5M7 17l5 5 5-5"/></svg>Podnoś</button>
+        <output id="rulerHint" class="live-mm" hidden></output>
         <output id="plateSize" class="live-mm" hidden></output>
         <output id="moveGaps" class="live-mm" hidden></output>
         <canvas id="canvas" tabindex="0" aria-label="Rysunek projektu"></canvas>
@@ -111,17 +118,20 @@
   <script src="drawers.js"></script>
   <script src="fronts.js"></script>
   <script src="corners.js"></script>
-  <script src="openings.js?v=18"></script>
-  <script src="panels.js?v=18"></script>
-  <script src="board-mode.js?v=18"></script>
-  <script src="boards.js?v=18"></script>
-  <script src="panel-editor.js?v=18"></script>
-  <script src="cabinets.js?v=18"></script>
-  <script src="viewport.js?v=18"></script>
-  <script src="surfaces.js?v=18"></script>
-  <script src="guides.js?v=18"></script>
-  <script src="dimensions.js?v=18"></script>
+  <script src="openings.js?v=24"></script>
+  <script src="panels.js?v=24"></script>
+  <script src="board-mode.js?v=24"></script>
+  <script src="boards.js?v=24"></script>
+  <script src="panel-editor.js?v=24"></script>
+  <script src="cabinets.js?v=24"></script>
+  <script src="viewport.js?v=24"></script>
+  <script src="surfaces.js?v=24"></script>
+  <script src="guides.js?v=24"></script>
+  <script src="dimensions.js?v=24"></script>
   <script src="extensions.js"></script>
-  <script src="app.js?v=18"></script>
+  <script src="room-fit.js?v=24"></script>
+  <script src="view-tools.js?v=24"></script>
+  <script src="appliances.js?v=24"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>

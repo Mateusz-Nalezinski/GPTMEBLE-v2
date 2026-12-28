@@ -536,8 +536,8 @@ canvas {display:block;width:100%;height:100%;touch-action:none;outline-offset:-3
 /* Workspace controls share the edge with zoom, keeping the drawing clear. */
 #measureTools{position:absolute;z-index:4;right:15px;bottom:64px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);padding:3px;gap:2px}
 #measureTools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;font-size:12px;padding:5px 8px}
-#measureTools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-#measureTools button[aria-pressed=true]{color:white;background:#08776b}
+#measureTools svg,#liftTool svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#measureTools button[aria-pressed=true],#liftTool[aria-pressed=true]{color:white;background:#08776b}
 .live-mm{z-index:5;pointer-events:none;position:absolute;left:50%;bottom:16px;transform:translateX(-50%);border-radius:11px;box-shadow:var(--shadow);background:#123d3aec;color:white;font-size:13px;font-weight:600;line-height:1.45;letter-spacing:.02em;padding:8px 13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #moveGaps{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 11px;max-width:90%;width:max-content;bottom:110px}
 #moveGaps b{color:#92f2d8}
@@ -565,3 +565,30 @@ canvas {display:block;width:100%;height:100%;touch-action:none;outline-offset:-3
  #tools:has([data-tool="cornerCab"]) .tile{min-height:55px;font-size:11px}
  #tools:has([data-tool="cornerCab"]) .tile svg{height:28px}
 }
+/* Compact, contextual view controls. Keep the centre available for placement. */
+#measureTools:not([hidden]){display:flex;flex-direction:column;align-items:stretch;max-height:calc(100% - 122px);overflow:auto;border-radius:12px}
+#measureTools button{justify-content:flex-start;border-radius:8px;white-space:nowrap;line-height:1.15}
+#measureTools button:hover:not([aria-pressed=true]){background:#edf5f3}
+#measureTools button svg{flex-shrink:0}
+#liftTool{position:absolute;display:inline-flex;align-items:center;gap:6px;right:15px;bottom:15px;z-index:4;padding:8px 11px;min-height:36px;font-size:12px;border:1px solid var(--line);border-radius:11px;color:var(--muted);background:#fff;box-shadow:var(--shadow)}
+#rulerHint{bottom:59px;background:#075991}
+@media(max-width:800px),(max-height:530px){
+ #liftTool{right:7px;bottom:9px;min-height:31px;padding:5px 8px;font-size:11px}
+ #measureTools:not([hidden]){max-height:calc(100% - 101px);right:7px;bottom:49px}
+ #measureTools button{min-height:34px;gap:4px;padding:4px 6px}
+ #measureTools button svg{width:15px;height:15px}
+}
+@media(max-width:520px),(max-height:410px){
+ #measureTools:not([hidden]){flex-direction:row;max-width:calc(100% - 14px)}
+ #measureTools button{flex-direction:column;justify-content:center;max-width:68px;font-size:10px;text-align:center;white-space:normal;gap:2px;line-height:1.1}
+ #measureTools button span{max-width:58px}
+ #rulerHint{bottom:106px;font-size:11px}
+}
+#deviceTools:not([hidden]){display:flex;gap:5px;margin:0 0 10px;flex-wrap:wrap}
+#deviceTools button{display:inline-flex;align-items:center;justify-content:center;flex:auto;gap:5px;color:#245a54;background:#f4faf8;border:1px solid #c8dcd7;border-radius:9px;min-height:34px;font-size:12px}
+#deviceTools button:is(:hover,[aria-pressed=true]){background:#d8f3ec;border-color:#339185}
+#deviceTools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6}
+.device-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:15px 0;padding:0;border:0;min-width:0}
+.device-fields legend{font-weight:600;font-size:14px;padding:0 0 6px}
+#deviceError{color:#aa3821;font-size:13px}
+#deviceError:empty{display:none}

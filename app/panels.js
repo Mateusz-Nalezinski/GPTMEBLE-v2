@@ -258,7 +258,7 @@ const PanelModel=(()=>{
      corner.faces=corner.faces.map((p,i)=>add('kit/'+c.cabinetConfig.purpose+'/'+i,'front',p,'y',fronts));
      return {panels,geometry:g,corner,boards:corner.pieces.filter(p=>p.uid),faces:[],kit:corner.faces,nodes,drawers};
    }
-   const shell=g.shell.length||BoardUI.has(c)||CabinetUI.config(c)?g.shell:BoardMode.resolve(c,legacy(c));
+   const shell=g.shell.some(p=>!p.device)||BoardUI.has(c)||CabinetUI.config(c)?g.shell:BoardMode.resolve(c,legacy(c)).concat(g.shell);
    const boards=[...shell,...g.interior].filter(p=>!skipPlinth||p.name!=='Cokół').map(make).concat(free);
    if(c.filler>0&&!BoardUI.has(c)){
      const q={name:'Blenda',x:c.w,y:0,z:0,w:c.filler,d:cabBoard(c),h:c.h,kind:'panel'};
