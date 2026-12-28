@@ -30,6 +30,14 @@ Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, ser
 - **Wymiaruj** na rysunku 2D włącza lub wyłącza dodatkowe odległości w mm. Przybliż rysunek, gdy w polu brakuje miejsca na opis. W 3D podczas zmiany płyty widać aktualne wymiary A × B × grubość.
 - W pomieszczeniu włącz **Podnoś** albo przytrzymaj Shift i przeciągnij mebel w pionie. Na widoku ściany przeciągnij bezpośrednio w górę lub w dół. Możesz też wpisać wartość **Od podłogi**. Podczas ruchu widać odstępy po bokach oraz nad i pod meblem.
 
+## Narzędzia widoku i sprzęt
+
+- W 3D wskaż płytę i wybierz **Ukryj** po prawej. Na rzucie pokoju możesz tak samo odsłonić dolne szafki pod blatem. W **Edytuj płyty → Z góry** ukryjesz pojedynczą płytę. Przez półprzezroczysty element można klikać. Przywróć go przez **Pokaż** albo **Pokaż wszystko**.
+- W 2D kliknij **Pomiar** i wskaż dwa punkty albo przeciągnij linię. Shift trzyma poziom lub pion, Alt pomija przyciąganie. Esc kończy mierzenie. **Usuń pomiary** czyści bieżący rzut. Widoczność i linie są tymczasowe i pozostają poza zapisem projektu.
+- Na poziomie **Korpus** wybierz **＋ Sprzęt** lub nazwę urządzenia. Ustaw osobno wymiary części wewnętrznej i panelu zewnętrznego. W 2D przeciągnij sprzęt, dwuklikiem otworzysz jego wymiary. Gdy zasłaniają go drzwi, kliknij **Pokaż wnętrze**. Wzory są poglądowe. Sprawdź instrukcję montażu wybranego modelu.
+- W 3D kliknij środek frontu szuflady w korpusie. **Wysuń szuflady** i **Wsuń szuflady** sterują całym zestawem w wybranej szafce, również w pomieszczeniu.
+- W pomieszczeniu 3D sąsiednie krawędzie przyciągają się z odległości do 25 mm. Alt pozwala ustawić odstęp ręcznie. Przy zbyt dużym cofnięciu cokołu program zatrzyma go przy nóżkach.
+
 ## Blaty i cokoły
 
 1. Wskaż pierwszą szafkę dolną. Dla kilku szafek wybierz **Zaznacz kilka** i kliknij pozostałe w tym samym rzędzie. Ponowne kliknięcie wyłącza szafkę z wyboru.

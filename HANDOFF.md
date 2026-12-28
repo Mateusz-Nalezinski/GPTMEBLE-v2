@@ -1,10 +1,9 @@
-# Przekazanie · UI-17–20 · 27.12.2026
+# Przekazanie · UI-21–24 · 28.12.2026
 
-Kod [d0b8f7b](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/d0b8f7be4b6693112da6d7cbff271bddc27d7577) na podstawie `a0cdc24` z `main`. Rezerwacja zwolniona.
+Kod [d5e8ea6](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/d5e8ea6de58f1cc9cd182fa685a9d05882735a65) na podstawie `d41d05f`. Praca w `develop` z aktualnego `main`. Rezerwacja zwolniona.
 
-- Edytor gotowej szafki korzysta z `app/board-mode.js`, `app/boards.js`, `app/openings.js`, `app/panels.js` i `app/cabinets.js`. Narzędzia pomiarowe i ruch używają `app/guides.js` i `app/dimensions.js`. Osobne elementy obsługuje `app/surfaces.js`. Integracja w `app/app.js`, `app/viewport.js`, `app/index.html` i `app/style.css`.
-- `node scripts/check.cjs` lokalnie 219/219. W `tests/prototype.test.cjs` scenariusze dla automatycznych odcinków korzystają z jawnych ustawień starszego pliku. Nowe scenariusze sprawdzają m.in. brak automatycznych elementów, dopasowanie w czterech kierunkach, warstwy, cofanie i walidację po odczycie.
-- Na wyraźne zlecenie właściciela sprawdzono rzeczywistą aplikację w Chromium 143 z WebGL2 przez SwiftShader. Na komputerze zweryfikowano zmianę wymiaru płyty strzałką, podnoszenie, przesuwanie, etykiety, ściany, podział, front, zaznaczenie kilku szafek w obu widokach, blat, cokół i ponowny odczyt. W emulacji 390 × 844 sprawdzono narzędzia, projekcje i dodanie szafki narożnej.
-- Zasady oraz źródła rozmiarów są w [PRODUCT.md](PRODUCT.md). Instrukcja obsługi jest w [README.md](README.md). Stan zadań zawiera [TASKS.md](TASKS.md).
+- `app/view-tools.js` przechowuje tylko tymczasowe dane widoku. `app/room-fit.js` dostarcza pary brył do kontroli kontaktu oraz przyciągania. Ruch pionowy i odczyty są w `app/guides.js`. Wymiary dopasowanego cokołu wyznacza `app/surfaces.js`.
+- `app/appliances.js` rozwiązuje wymiary obu części sprzętu i obsługuje wybór oraz edycję. Przesuwanie wykorzystuje `BoardUI.moveBox`. Integracja obejmuje `app/boards.js`, `app/cabinets.js`, `app/panels.js` i `app/dimensions.js`. Geometria widoków i ruch szuflad korzystają z `app/app.js` oraz `app/viewport.js`. Menu znajduje się w `app/index.html` i `app/style.css`.
+- `node scripts/check.cjs` lokalnie 231/231, w tym 12 nowych scenariuszy w `tests/prototype.test.cjs`. Sprawdzono m.in. wybór przez przezroczystą płytę, ruch szuflady w kolejnych klatkach, opór nogi w obu kierunkach, powrót po cofnięciu i odczyt danych. Testy Three.js zastępują renderer GPU, sterowanie kamerą i płótno tekstur. Nie uruchamiano przeglądarki.
 
-Przy odbiorze na własnym urządzeniu warto sprawdzić dotykowe zaznaczanie cienkich płyt. Każde ramię kuchni L wymaga osobnego odcinka. Ręczne zmiany konstrukcji wymagają sprawdzenia podparcia i mocowań.
+Instrukcja obsługi jest w [README.md](README.md), zasady i format danych w [PRODUCT.md](PRODUCT.md), a pozostałe prace w [TASKS.md](TASKS.md).
