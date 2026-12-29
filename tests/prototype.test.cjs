@@ -20,7 +20,7 @@ function boot(storage=new Map(),pathname="/"){
     return nodes.get(selector);
   }
   const doc={querySelector:node,addEventListener:(k,v)=>listeners.set(k,v),createElement:()=>({click(){}})};
-  const ctx=vm.createContext({document:doc,location:{pathname},devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
+  const ctx=vm.createContext({document:doc,TextDecoder,DecompressionStream,location:{pathname},devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/corners.js'),'utf8'),ctx,{filename:'corners.js'});
@@ -30,7 +30,7 @@ function boot(storage=new Map(),pathname="/"){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/boards.js'),'utf8'),ctx,{filename:'boards.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panel-editor.js'),'utf8'),ctx,{filename:'panel-editor.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
-  for(const name of ['surfaces.js','guides.js','room-fit.js','view-tools.js','appliances.js','drawer-build.js','fitting-plan.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
+  for(const name of ['surfaces.js','guides.js','room-fit.js','view-tools.js','appliances.js','drawer-build.js','fitting-plan.js','gtv-cad.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/extensions.js'),'utf8'),ctx,{filename:'extensions.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/dimensions.js'),'utf8'),ctx,{filename:'dimensions.js'});
@@ -3086,4 +3086,128 @@ test('UI-27 · macierz systemów, każda dostępna odmiana, bez otworów poza p�
    return n;
  })()`);
  assert.ok(count>=100);
+});
+
+function cadFile28(key,x,y,z){
+ // Independent test fixture in millimetres. No manufacturer files in the repository.
+ const obj=['v 0 0 0','v '+x+' 0 0','v 0 '+y+' 0','v 0 0 '+z,'f 1 3 2','f 1 2 4','f 1 4 3','f -3 -2 -1'].join('\n');
+ return Object.assign(new Blob([obj]),{name:key+'.obj'});
+}
+test('UI-28 · lokalne CAD GTV, indeks zależy od rodziny, wariantu, ruchu i długości',()=>{
+ const b=drawerExample({nl:500});
+ for(const [system,variant,method,nl,key] of [
+   ['axis','H69','push',450,'PB-AXISPRO-P2O-KPL69-450-10'],['axis','H86','handle',500,'PB-AXISPRO-KPL500A'],
+   ['modern','H210','push',400,'PB-D-P2O400C'],['square','H146','handle',350,'PB-KW-KPL350B'],
+   ['modernPro','H135','handle',300,'PB-MBPRO-KPL300B'],['metal','H86','handle',400,'MP-086400-10'],
+   ['ball','soft45','handle',450,'PK-L-H45-450-B'],['wood','custom','push',300,'PB-3D0FPO18-300-PRO']
+ ]){
+   b.run('C().tree.drawerConfig.rows=['+JSON.stringify({system,variant,method,nl})+']');
+   assert.equal(b.run('GtvCad.drawerKey(plan25().rows[0])'),key);
+ }
+ b.run("C().tree.drawerConfig.rows=[{brand:'Blum',system:'tandem',variant:'M',nl:450}]");
+ assert.equal(b.run('GtvCad.drawerKey(plan25().rows[0])'),null);
+});
+test('UI-28 · szuflada używa lokalnej bryły 1:1 tylko w spoczynku, bez zmiany płyt i operacji',async()=>{
+ const b=drawerExample({nl:500}),key='PB-AXISPRO-KPL500A',load=b.run('GtvCad.load');
+ const snapshot=()=>b.run('JSON.stringify([project,hardware(),parts().map(p=>[p.sheet.cut,p.sheet.autoHoles,p.sheet.axes])])');
+ sceneHarness(b);
+ const before=snapshot();
+ assert.match(await load([cadFile28(key+'1',554,500,86)],[key],()=>{}),/Brak zgodnych/);
+ assert.match(await load([cadFile28(key+'_2',554,500,86)],[key],()=>{}),/Wczytano 1/);
+ b.run("changeView('hardware')");
+ assert.match(b.node('#doc').innerHTML,/1 \/ 1 wczytano/);
+ b.run("changeView('iso');globalThis.cad28=()=>parts3.filter(m=>m.visible&&m.userData.part.cad)");
+ assert.equal(b.run("cad28().length"),1);
+ assert.equal(b.run("cad28()[0].scale.toArray().join()"),'1,1,1');
+ assert.equal(b.run("parts3.some(m=>m.visible&&m.userData.part.component==='fixedRunner')"),false);
+ b.run("PreviewMotion.toggle('drawer',C().tree.id,0);render()");
+ assert.equal(b.run("cad28().length"),0);
+ assert.equal(b.run("parts3.some(m=>m.visible&&m.userData.part.component==='fixedRunner')"),true);
+ assert.equal(snapshot(),before);
+ b.run("PreviewMotion.toggle('drawer',C().tree.id,0);C().tree.drawerConfig.rows[0].nl=450;render()");
+ assert.equal(b.run('cad28().length'),0);
+});
+test('UI-28 · GTV BIDI na osiach zawiasów, brak podmiany Blum i błędnych plików',async()=>{
+ const b=auditCabinet(),key='ZP-BIDI09-3DBEO',load=b.run('GtvCad.load');
+ b.run("C().w=400;C().tree.frontConfig={type:'swing',fit:'overlay',rows:[{side:'left',brand:'GTV',system:'spring'}]};showFronts=true");
+ assert.match(await load([cadFile28(key,25,65,52)],[key],()=>{}),/Wczytano 1/);
+ const broken=Object.assign(new Blob(['v 0 0 0\nf 1 2 3']),{name:key+'.obj'});
+ assert.match(await load([broken],[key],()=>{}),/Błąd geometrii/);
+ sceneHarness(b);
+ assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.cad).length"),2);
+ b.run("PreviewMotion.toggle('front',C().tree.id,0);render()");
+ assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.cad).length"),0);
+ b.run("PreviewMotion.toggle('front',C().tree.id,0);C().tree.frontConfig=FrontUI.preset('left');render()");
+ assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.cad).length"),0);
+});
+test('UI-28 · GTV gazowy, liczba mechanizmów zgodna z planem, brak montażu przy braku doboru',()=>{
+ const b=auditCabinet();
+ b.run("C().h=400;C().tree.frontConfig={type:'lift',rows:[{brand:'GTV',system:'gas',massKg:1}]};showFronts=true");
+ sceneHarness(b);
+ assert.equal(b.run('frontGroups(C())[0].l.plans[0].qty'),1);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.component==='frontHardware').length"),3);
+ b.run("C().tree.frontConfig.rows[0].massKg=10;render()");
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.component==='frontHardware').length"),0);
+});
+function splitCad28(nl,bad=false){
+ // Three pairs of simple solids in STEP coordinates. Wall planes at ±180 mm.
+ const data=Buffer.alloc(8+6*104);
+ data.write('GTV1');data.writeUInt32LE(6,4);
+ let off=8;
+ for(const side of [-1,1])for(const stage of [0,1,2]){
+   data.writeUInt32LE(4,off);data.writeUInt32LE(4,off+4);off+=8;
+   const x=side*(180-stage*8),h=[40,25,85][stage];
+   for(const v of [x,0,0,x-side*4,0,0,x,h,0,x,0,11.5-nl]){
+     data.writeFloatLE(v,off);off+=4;
+   }
+   for(const i of [0,1,2,0,2,3,0,3,1,1,2,3]){data.writeUInt32LE(i,off);off+=4}
+ }
+ if(bad)data.writeUInt32LE(4,off-4);
+ return Object.assign(new Blob([data]),{name:'PB-AXISPRO-KPL'+nl+'A.gtv'});
+}
+test('UI-28 · paczka offline, osobne prowadnice i wysuw, ponowny dobór bez importu',async()=>{
+ const b=drawerExample({nl:500});
+ sceneHarness(b);
+ const snapshot=()=>b.run('JSON.stringify([project,hardware(),parts().map(p=>[p.sheet.cut,p.sheet.autoHoles])])');
+ const before=snapshot();
+ assert.match(await b.run('GtvCad.attach')([splitCad28(500),splitCad28(450)]),/2 modeli.*Wczytano 1/);
+ b.run(`render();globalThis.group28=()=>parts3.filter(m=>m.visible&&m.userData.part.cad);
+ globalThis.positions28=()=>group28().map(m=>m.getWorldPosition(new T3.Vector3()).z)`);
+ assert.equal(b.run('group28().length'),6);
+ assert.ok(b.run("group28().every(m=>m.geometry.index.array.constructor.name==='Uint32Array'&&m.scale.toArray().join()==='1,1,1')"));
+ const z=b.run('positions28()');
+ b.run("PreviewMotion.toggle('drawer',C().tree.id,0);render()");
+ const dz=b.run('positions28()'),travel=b.run('plan25().rows[0].build.travel');
+ for(let i=0;i<6;i++)assert.ok(Math.abs(dz[i]-z[i]-travel*b.run('group28()['+i+'].userData.part.stage')/2)<1e-5);
+ assert.equal(snapshot(),before);
+ b.run("C().tree.drawerConfig.rows[0].nl=450;C().w=700");
+ await b.run('GtvCad.sync()');
+ assert.equal(b.run("group28().filter(m=>m.userData.part.cad==='PB-AXISPRO-KPL450A').length"),6);
+ assert.equal(b.run("group28().filter(m=>m.userData.part.stage===0).map(m=>m.position.x).sort((a,b)=>a-b).join()"),'20,680');
+});
+test('UI-28 · nieprawidłowy indeks, ucięta siatka i niezgodna długość nie zastępują modelu',async()=>{
+ const b=drawerExample({nl:500}),key='PB-AXISPRO-KPL500A',load=f=>b.run('GtvCad.load')([f],[key],()=>{});
+ assert.match(await load(splitCad28(500)),/Wczytano 1/);
+ assert.match(await load(splitCad28(500,true)),/Uszkodzony model/);
+ assert.match(await load(Object.assign(splitCad28(500).slice(0,20),{name:key+'.gtv'})),/Uszkodzony model/);
+ assert.match(await load(Object.assign(splitCad28(550),{name:key+'.gtv'})),/Niezgodna głębokość/);
+ sceneHarness(b);
+ assert.equal(b.run('parts3.filter(m=>m.visible&&m.userData.part.cad).length'),6);
+});
+test('UI-28 · H69 P2O ma opisany zamiennik tylko w podglądzie, dokładny indeks ma pierwszeństwo',async()=>{
+ const b=drawerExample({system:'axis',variant:'H69',method:'push',nl:450});
+ const key='PB-AXISPRO-P2O-KPL69-450-10',source='PB-AXISPRO-KPL69-450-10';
+ const file=k=>Object.assign(splitCad28(450),{name:k+'.gtv'});
+ const before=b.run('JSON.stringify([project,hardware()])');
+ sceneHarness(b);
+ await b.run('GtvCad.attach')([file(source)]);
+ b.run("changeView('hardware')");
+ assert.match(b.node('#doc').innerHTML,/Model poglądowy GTV PB-AXISPRO-KPL69-450-10/);
+ b.run("changeView('iso')");
+ assert.equal(b.run('parts3.find(m=>m.userData.part.cad).userData.part.cadSource'),source);
+ assert.equal(b.run('GtvCad.drawerKey(plan25().rows[0])'),key);
+ await b.run('GtvCad.attach')([file(source),file(key)]);
+ b.run('render()');
+ assert.equal(b.run('parts3.find(m=>m.userData.part.cad).userData.part.cadSource'),key);
+ assert.equal(b.run('JSON.stringify([project,hardware()])'),before);
 });

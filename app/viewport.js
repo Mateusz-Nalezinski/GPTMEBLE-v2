@@ -283,6 +283,39 @@ const Studio3D=(()=>{
       if(shape===cube)mesh.add(new T.LineSegments(edges,active?highlight:lines));
       parent.add(mesh);mesh.userData.part=data;meshes.push(mesh);return mesh;
     }
+    // CAD is a rigid visual layer. Never infer board dimensions, movement or drilling from a mesh.
+    const cadMetal=new T.MeshStandardMaterial({color:0xb0bcc4,roughness:.36,metalness:.22,side:T.DoubleSide});
+    function modelAt(parent,asset,key,center,data,angle=0,axis=new T.Vector3(0,1,0)){
+      const m=new T.Mesh(asset.shape,cadMetal);
+      m.setRotationFromMatrix(asset.rotation);
+      const turn=new T.Quaternion().setFromAxisAngle(axis,angle);
+      m.quaternion.premultiply(turn);
+      m.position.copy(vec(...center)).add(vec(...asset.shift).applyQuaternion(turn));
+      m.userData.part={...data,cad:key,cadSource:asset.source};parent.add(m);meshes.push(m);
+      return m;
+    }
+    function drawerCad(parent,group,d,cell,data){
+      if(locked)return;
+      const key=GtvCad.drawerKey(d),asset=GtvCad.mesh(T,key);
+      if(!asset)return;
+      const {nl,y,z,p}=d.build,[width,depth,h]=asset.size;
+      if(Math.abs(depth-nl)>15||h>p.required+2)return;
+      const floor=p.ball?z+(d.row.boxHeight-h)/2:z;
+      if(asset.groups){
+        const mid=new T.Group();parent.add(mid);
+        const stages=[parent,mid,group],[sx,sy,sz]=asset.shift;
+        for(const q of asset.groups){
+          const [dx,dy,dz]=q.offset;
+          modelAt(stages[q.motion],q.asset,key,[cell.x+q.side*cell.w+dx+sx,y+dy+sy,floor+dz+sz],
+            {...data,component:q.motion===0?'fixedRunner':'drawerHardware',fitting:key,stage:q.motion});
+        }
+        return {mid};
+      }
+      // A single rigid kit can only represent a matching cabinet in the closed pose.
+      if(width>cell.w+1||width<cell.w-2*(p.bottomLoss||p.loss||40))return;
+      return modelAt(parent,asset,key,[cell.x+cell.w/2,y+depth/2,floor+h/2],
+        {...data,component:'drawerHardware',fitting:key});
+    }
     function drawer(parent,c,n,op,d,cell,context,fit){
       const group=new T.Group();parent.add(group);
       const data={...cell,motion:'drawer',index:d.index};
@@ -295,11 +328,19 @@ const Studio3D=(()=>{
         place(group,[q.x,q.y,q.z],[q.w,q.d,q.h],q.color,facade);
       }else placePanel(group,d.sheet,facade);
       for(const p of d.sheets)placePanel(group,p,{...cell,component:'drawerBoard'});
-      for(const q of hardware)place(q.fixed?parent:group,[q.x,q.y,q.z],[q.w,q.d,q.h],q.color,
-        {...data,component:q.fixed?'fixedRunner':'drawerHardware',fitting:q.name});
+      const cad=drawerCad(parent,group,d,context,data),schematic=[];
+      if(!cad?.mid)for(const q of hardware)schematic.push(place(q.fixed?parent:group,[q.x,q.y,q.z],[q.w,q.d,q.h],q.color,
+        {...data,component:q.fixed?'fixedRunner':'drawerHardware',fitting:q.name}));
+      const switchModel=u=>{
+        if(!cad)return;
+        if(cad.mid){cad.mid.position.z=travel*u*u*(3-2*u)/2;return}
+        cad.visible=u===0;
+        for(const m of schematic)if(m)m.visible=!cad.visible;
+      };
+      switchModel(0);
       if(!locked&&c===C())moving.push(()=>{
         const u=PreviewMotion.at('drawer',n.id,d.index);
-        group.position.z=travel*u*u*(3-2*u);
+        switchModel(u);group.position.z=travel*u*u*(3-2*u);
       });
     }
     const rawEdge=new T.MeshBasicMaterial({color:0xe32a35});
@@ -440,6 +481,8 @@ const Studio3D=(()=>{
     function faceHardware(parent,mesh,group,d,data){
       const {l,cfg,cell}=group,plan=l.plans[d.index],p=d.sheet;
       const links=[];
+      const key=GtvCad.frontKey(cfg,d,plan),asset=GtvCad.mesh(T,key);
+      const cad=[],first=meshes.length,child=mesh.children.length;
       const link=(x,y,z,point,color)=>{
         const start=vec(x,y,z),arm=place(parent,[0,0,0],[12,10,1],color,data);
         links.push(pts=>{
@@ -461,6 +504,13 @@ const Studio3D=(()=>{
         const y=plan.bore?.plate??(cfg.fit==='inset'?p.d+2:0)+37;
         for(const top of plan.axes){
           const v=p.h-top,anchor=side(right,p.z+v,y);
+          if(asset&&Math.max(...asset.size)<=200){
+            const [w,depth]=asset.size;
+            const inset=asset.wallOffset??w/2;
+            const x=cell.x+(right?cell.w-inset:inset);
+            cad.push(modelAt(parent,asset,key,[x,p.y+p.d+depth/2-(asset.wallOffset==null?0:12),p.z+v],
+              data,right?Math.PI:0,new T.Vector3(0,0,1)));
+          }
           onFace(mesh,p,'Y+',u,v,35,3,'#9babb4',true);
           onFace(mesh,p,'Y+',u,v,21,6,'#697c86',true);
           for(const dv of [-22.5,22.5])onFace(mesh,p,'Y+',u+(right?9.5:-9.5),v+dv,6,2,'#90a0a9',true);
@@ -468,14 +518,29 @@ const Studio3D=(()=>{
             pts[7].clone().lerp(pts[6],1-u/p.w),top/p.h),'#c9d1d4');
         }
       }else if(plan?.code&&['lift','fold','over','parallel'].includes(cfg.type)&&!d.panel){
-        for(const right of [false,true]){
+        const gtv=cfg.type==='lift'&&d.row.brand==='GTV';
+        for(const right of gtv&&plan.qty===1?[false]:[false,true]){
+          if(asset&&asset.size[0]<cell.w/2&&asset.size[1]<=cell.depth&&asset.size[2]<=p.h){
+            const [w,depth,h]=asset.size;
+            if(asset.extended){
+              // GTV supplies this stay fully extended. Centre the end plate below the open flap.
+              cad.push(modelAt(parent,asset,key,[cell.x+w/2,p.y-28,p.z+p.h-p.d-98],data,-Math.PI/4,new T.Vector3(1,0,0)));
+            }else cad.push(modelAt(parent,asset,key,[cell.x+(right?cell.w-w/2:w/2),p.y+p.d+depth/2,p.z+p.h-h/2],data,right?Math.PI:0));
+          }
           const x=cell.x+(right?cell.w-20:0),z=p.z+p.h-Math.min(108,p.h*.6);
           place(parent,[x,p.d,z],[20,Math.min(149,cell.depth-p.d),77],'#98a5ac',data);
           place(parent,[x+2,p.d+8,z+7],[16,88,60],'#c4cbd0',data);
           link(x+10,p.d+70,z+36,pts=>pts[right?5:4].clone().lerp(pts[right?6:7],.55),'#70848d');
         }
       }
-      return pts=>{for(const move of links)move(pts)};
+      if(!cad.length)return pts=>{for(const move of links)move(pts)};
+      const schematic=[...meshes.slice(first).filter(m=>!m.userData.part.cad),...mesh.children.slice(child)];
+      return (pts,u=0)=>{
+        for(const move of links)move(pts);
+        const shown=asset.extended?u===1:u===0;
+        for(const m of cad)m.visible=shown;
+        for(const m of schematic)m.visible=!shown;
+      };
     }
     function cabinet(parent,item){
       const {c,part:data,geometry:g}=item;
@@ -485,7 +550,25 @@ const Studio3D=(()=>{
       const t=cabBoard(c);
       const part=(type,id)=>({...data,type,id});
       const box=(...args)=>place(parent,...args);
+      if(!locked&&g.reference)for(const m of g.mounts){
+        const key=g.kit.find(k=>k.type===m.type)?.sku?.replace(/^GTV /,'');
+        const asset=GtvCad.mesh(T,key);
+        if(!asset||Math.max(...asset.size)>65)continue;
+        // CAD axis +Z follows the connector axis. The pin straddles the contact face.
+        const axis=vec(...m.axis),dir=new T.Vector3(0,1,0);
+        const fix=modelAt(parent,asset,key,m.point,{...data,component:'connector'});
+        const rot=new T.Quaternion().setFromUnitVectors(dir,axis);
+        fix.quaternion.premultiply(rot);
+        fix.position.copy(vec(...m.point)).add(vec(...asset.shift).applyQuaternion(rot));
+        if(m.type==='confirmat')fix.position.addScaledVector(axis,asset.size[2]/2);
+      }
       for(const p of item.boards){
+        if(!locked&&g.reference&&p.kind==='support'){
+          const key=g.kit.find(k=>k.type==='foot').sku.replace(/^GTV /,''),asset=GtvCad.mesh(T,key);
+          if(asset&&Math.abs(asset.size[2]-p.h)<=1&&asset.size[0]<=p.w+1&&asset.size[1]<=p.d+1){
+            modelAt(parent,asset,key,[p.x+p.w/2,p.y+p.d/2,p.z+p.h/2],{...data,component:'foot'});continue;
+          }
+        }
         if(p.uid){
           const pick=p.kind==='manual'?part('panel',p.id):p.nodeId?part('partition',p.nodeId):data;
           placePanel(parent,p,pick,c);
@@ -569,8 +652,8 @@ const Studio3D=(()=>{
         if(c!==C())continue;
         if(level==='cabinet')for(const t of [.5,1])extensions.push(...points(t));
         moving.push(()=>{
-          const pts=points(PreviewMotion.at('front',n.id,d.index));
-          posePanel(m,pts);links(pts);
+          const u=PreviewMotion.at('front',n.id,d.index),pts=points(u);
+          posePanel(m,pts);links(pts,u);
         });
       }
       if(!locked&&level==='cabinet'&&showMounts){
@@ -691,7 +774,7 @@ const Studio3D=(()=>{
       ApplianceUI.clear();
       if(BoardUI.active()&&e.isPrimary&&e.button===0){
         projectPointer(e);
-        const hit=ray.intersectObjects(meshes,false)[0],p=hit?.object.userData.part;
+        const hit=ray.intersectObjects(meshes,false).find(h=>h.object.visible),p=hit?.object.userData.part;
         if(p?.type==='panel'){
           const direction=ray.ray.direction;
           const normal=['x','y','z'].sort((a,b)=>Math.abs(direction[b])-Math.abs(direction[a]))[0];
@@ -705,7 +788,7 @@ const Studio3D=(()=>{
       if(!e.isPrimary||e.button!==0||level==='cabinet')return;
       const r=el.getBoundingClientRect();
       ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
-      const hit=ray.intersectObjects(meshes,false)[0],part=hit?.object.userData.part;
+      const hit=ray.intersectObjects(meshes,false).find(h=>h.object.visible),part=hit?.object.userData.part;
       if(part?.fi==null)return;
       if(Surfaces.active()){
         e.stopImmediatePropagation();Surfaces.toggle(part.fi,part.slot);return;
@@ -790,7 +873,7 @@ const Studio3D=(()=>{
     doublePick(el,e=>{
       if(locked||drag||sliding)return;
       projectPointer(e);
-      const h=ray.intersectObjects(meshes,false)[0],part=h?.object.userData.part;
+      const h=ray.intersectObjects(meshes,false).find(h=>h.object.visible),part=h?.object.userData.part;
       if(part?.deviceId&&level==='cabinet')return ApplianceUI.edit(part.deviceId);
       if(!part?.panelId)return;
       const face=edgeAt(h,part);
@@ -806,7 +889,7 @@ const Studio3D=(()=>{
       press=null;if(moved>5)return;
       const r=el.getBoundingClientRect();
       ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
-      const intersection=ray.intersectObjects(meshes,false)[0],hit=intersection?.object.userData.part;
+      const intersection=ray.intersectObjects(meshes,false).find(h=>h.object.visible),hit=intersection?.object.userData.part;
       pickedPanelId=hit?.panelId||null;
       if(!hit)return;
       if(level==='room'){
