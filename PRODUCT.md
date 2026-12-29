@@ -517,3 +517,24 @@ Blum prowadnice i szuflady bez kompletnych SKU: TANDEMBOX N/M/K/C/D; MERIVOBOX N
 - [ArchiUp §4 i §5](https://archiup.com/pl/help/regulamin.html): dopuszcza użycie w większym projekcie, ale zabrania samodzielnej dystrybucji i agregowania zasobów do ponownego rozpowszechniania. Wystawienie biblioteki indywidualnych modeli klientowi przeglądarkowemu wymaga wyjaśnienia z posiadaczem praw, niezależnie od źródła pliku.
 - [Blum E-SERVICES → Legal terms and conditions → Terms of use](https://e-services.blum.com/main/), wersja 12/26: obejmuje CAD/CAM, ogranicza przekazywanie innym, przerabianie i sublicencje, a odstępstwa wymagają pisemnej zgody. Warunki publicznej, wielomarkowej aplikacji nie są potwierdzone. Nie umieszczać plików w repozytorium i nie konwertować do dystrybucji bez umowy partnerskiej.
 - Decyzja właściciela: priorytet GTV i wyłącznie warstwa wizualna; technika (formatki, wiercenia, obrys ruchu) pozostaje niezależna wg dokumentacji faktycznie wybranego okucia. Do uzyskania zgody najlepszy wariant: własne neutralne schematy/bryły, bez kopiowania plików producentów i bez sugerowania identyczności z oryginalnym CAD. Po zgodzie: oddzielne modele GTV dla GTV, pozycjonowanie/ruch/mocowania oparte na danych niezależnych od siatki i testy zgodności technicznej. W pierwszej kolejności GTV szuflady oraz prowadnice z potwierdzonymi plikami; brakujące zawiasy dopiero po porównaniu kart zamienników. Właściciel nie zatwierdził licencji ani publikacji plików.
+
+#### UI-28 · prywatny podgląd GTV · 29.12.2026
+
+Wyniki poniżej dotyczą zawartości pobranej [paczki GTV](https://gtv.com.pl/baza-wiedzy/bryly-3d/). Wcześniejszy audyt DATA-01 opisuje oferty na stronach. Żadna bryła, ścieżka lokalna ani korekta pozycji nie trafia do GitHub Pages ani do projektu JSON. Użytkownik wybiera prywatne pliki na czas sesji. Zasady publikacji wynikają z [regulaminu GTV](https://gtv.com.pl/regulamin-korzystania-z-bryl-trojwymiarowych/). Używamy modeli wyłącznie w podglądzie GTV. Wymiary, obrzeża, obróbka, wysuw, koszt i lista zakupów wynikają z dotychczasowych danych technicznych wybranego okucia. Brak podmian Blum.
+
+- Przekonwertowano 217 plików STEP, w tym 206 kompletów szuflad i prowadnic oraz 9 zawiasów i 2 podnośniki. Open CASCADE 7.8, siatkowanie 0,06 mm / 0,28 rad, bez skalowania. Prywatny format aplikacji `.gtv` ma nagłówek GTV1, liczbę części u32 i dla każdej części liczbę wierzchołków i trójkątów u32, trójki XYZ float32 w mm, trójki indeksów u32 od zera, little-endian. ZIP rozpakowuje tylko dopasowania, sprawdza CRC, długości, współrzędne i indeksy. Ręczny import STEP korzysta z [occt-import-js 0.0.23](https://github.com/kovacsv/occt-import-js) z jsDelivr z kontrolą SHA-256. Własny ZIP działa offline.
+- **Szuflady i prowadnice**. Macierz z DrawerUI.catalogue.GTV, dopuszczonych metod i DrawerBuild.lengths zawiera 217 kombinacji rodziny, wariantu, ruchu i długości. Liczba ta przypadkowo pokrywa się z liczbą plików całej paczki. Po nazwie pasuje 206/217 (94,93%), w tym H69 bez końcówki koloru. Dwie bryły przekroczyły tolerancję podglądu głębokości ±15 mm. Do 204 dopasowań dodano 4 zamienniki. **208/217 (95,85%)** przeszło kontrolę geometrii podglądu. 9 pozostaje na schemacie. Kolor, kompletacja i zgodność montażowa nie były przedmiotem tej kontroli.
+- **Jawne SKU GTV z DATA-01**. 4/23 bezpośrednio w paczce (trzy BIDI i COCA7450), 12/23 z poglądowym odpowiednikiem, razem 16/23 (69,57%) według mapowania. Siedem bez pliku w tej paczce. Jeden model gazowy obsługuje sześć sił. Nie sumować SKU i kombinacji szuflad.
+- Dokładny indeks ma pierwszeństwo. Panel pokazuje osobno indeks techniczny i źródło zastępcze. Odpowiedniki dotyczą wyłącznie wyglądu.
+
+| Wybór GTV | Model poglądowy GTV |
+|---|---|
+| AXIS PRO P2O H69 450/500 | AXIS PRO SC H69 tej samej długości |
+| PK-0-H45-650 i PK-L-P2O-H45-700 | PK-PRO-H45-650 i PK-PRO-H45-700 odpowiednio |
+| ZM-INHC07/08/09 H04-BE-2BAG | ZM-INHC07/08/09 BEO odpowiedniej strony nałożenia |
+| ZM-HCKT165-3DBEO-S | ZM-HCKT165BE-S |
+| ZP-COCA450-BE-F | ZP-COCA450-BE |
+| PD-PD000-001B | PD-PD000-001 |
+| PD-G0050/0060/0080/0100/0120/0150-02-N02 | PD-G0_-N02_full_extension |
+
+W szufladach podgląd ustawia osobno lewą i prawą stronę, pomija elementy przecinające środek zestawu demonstracyjnego i pokazuje formatki projektu. Podział na szynę stałą, pośrednią i ruchomą jest przybliżony. Nierozdzielny zawias i podnośnik mechaniczny są widoczne w pozycji zamkniętej, gazowy w pełnym otwarciu. W pozostałych pozycjach działa schemat. Weryfikacja obejmuje odczyt prywatnego ZIP, skończone normalne i obrysy siatek oraz wybrane sceny Three.js w Node. Nie potwierdza kolizji, położenia wszystkich mocowań ani fizycznej kinematyki.

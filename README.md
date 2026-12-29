@@ -8,6 +8,7 @@ Prywatny projekt UI First: prosty edytor pomieszczeń, mebli i korpusów. To pro
 
 Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, serwera ani konta. Lokalna biblioteka Three.js obsługuje wspólny model 2D i 3D. Przykładowy projekt szafy uruchamia się od razu.
 
+- **Modele GTV**. Wybierz **Zestawienia → Okucia → Modele 3D GTV**, wskaż prywatny `GTV-GPTMEBLE-3D.zip` bez rozpakowywania i kliknij **Pokaż w 3D**. Wybierz okucie GTV, np. szufladę AXIS PRO H86 500 mm, i wysuń ją. Kolejne warianty wczytują się z tej samej paczki do odświeżenia strony. ZIP działa lokalnie i wymaga obsługi DecompressionStream deflate-raw, podgląd wymaga WebGL. Możesz też wybrać [oryginały GTV](https://gtv.com.pl/baza-wiedzy/bryly-3d/) w mm. Dla STEP potrzebny jest internet do pobrania czytnika. Brak dopasowania pozostawia schemat. Szczegóły w [PRODUCT.md](PRODUCT.md).
 - Kliknij nazwę projektu, aby otworzyć plik JSON lub utworzyć projekt. Wypróbuj **Nowy projekt → Przykłady i wzorce → Kuchnia L**.
 - Wybierz **Pomieszczenie** i kliknij nazwę ściany. Dwuklik szafki otwiera jej wnętrze. W 2D kółko myszy lub dwa palce zmieniają skalę. Przeciągnij tło po powiększeniu. Naciśnij wartość procentową, aby przywrócić cały widok.
 - W **Pomieszczeniu** kliknij od razu rodzaj szafki, np. **Dolna**, **Wisząca**, **Wysoka** lub **Narożna**. Po zatwierdzeniu program znajdzie wolne miejsce. W 2D i 3D przeciągnij szafkę, aby ją przesunąć. W zestawie kuchennym **Obróć szafkę** oddziela i obraca wskazany element, a **Obróć zestaw** obraca całość.
