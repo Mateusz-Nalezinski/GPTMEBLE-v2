@@ -3510,3 +3510,61 @@ test('UI-32 · Pokaż wnętrze pozostawia gazowy i zawiasy bez płyty oraz bez k
  assert.equal(b.run("parts3.filter(m=>m.userData.part.gasPart).length"),4);
  assert.equal(b.run("parts3.filter(m=>m.userData.part.type==='front'&&m.userData.part.panelId).length"),1);
 });
+test('UI-33 · osobny przykład klapy gazowej startuje otwarty i nie zmienia zapisów użytkownika',async()=>{
+ const saved=auditCabinet();
+ saved.run('saveDraft()');
+ const main=saved.storage.get('gptmeble-v2-draft-1');
+ const b=boot(saved.storage,'/GPTMEBLE-v2/','?demo=gas'),requests=online29(b);
+ assert.equal(b.run('view'),'iso');
+ assert.equal(b.run('validProject(project)&&showFronts&&PreviewMotion.opening()'),true);
+ assert.equal(b.run('frontGroups(C())[0].l.plans[0].code'),'PD-G0100-02-N02');
+ assert.equal(b.run('documentProblems(parts()).length'),0);
+ sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.visible&&m.userData.part.cad).length===8");
+ assert.equal(requests.length,2);
+ assert.ok(b.run("PreviewMotion.at('front',C().tree.id,0)===1"));
+ b.run("C().w=456;saveDraft()");
+ assert.equal(saved.storage.get('gptmeble-v2-draft-1'),main);
+ assert.ok(saved.storage.get('gptmeble-v2-draft-1-gas'));
+ assert.equal(boot(saved.storage,'/GPTMEBLE-v2/','?demo=gas').run('C().w'),456);
+});
+test('UI-33 · VIM P1/P2 przy granicy głębokości GTV 80 mm',()=>{
+ const b=auditCabinet();
+ for(const h of [319,389]){
+   b.run("C().h="+h+";C().tree.frontConfig=FrontUI.normalize({type:'drop',rows:[{system:'vim'}]})");
+   const plan=depth=>b.run("FrontUI.layout(C().tree.frontConfig,{...frontContext(C(),C().tree.id),depth:"+depth+"}).plans[0]");
+   assert.match(plan(79.9).reason,/80 mm/);
+   assert.ok(!plan(79.9).code&&!plan(79.9).vim);
+   assert.ok(plan(80).vim&&plan(81).code);
+ }
+});
+test('UI-33 · import niedostępnego PUSH GTV nie przełącza na Blum, zachowuje wcześniejszy Blum',()=>{
+ const b=boot();
+ const row=brand=>b.run("FrontUI.normalize({type:'lift',rows:[{brand:'"+brand+"',method:'push'}]}).rows[0]");
+ assert.equal(row('GTV').brand,'GTV');
+ assert.equal(row('GTV').method,'handle');
+ assert.equal(row('Blum').brand,'Blum');
+ assert.equal(row('Blum').method,'push');
+});
+test('UI-33 · GTV 90° wszystkie 24 progi siły z tabeli, uchwyt i wysokości pośrednie',()=>{
+ const b=auditCabinet();
+ const table=[[50,1.5,1.1,.9,.7],[60,1.8,1.3,1.1,.9],[80,2.4,1.8,1.4,1.2],
+   [100,3,2.2,1.8,1.5],[120,3.6,2.7,2.1,1.8],[150,4.1,3.2,2.3,2.1]];
+ // For H=300, two 8 mm reveals leave exactly 280 mm clear below the top.
+ const plan=(h,kg,g=0,gap=8)=>b.run(`project.gap=${gap};C().h=${h+2*gap};C().tree.frontConfig=FrontUI.normalize({type:'lift',rows:[{system:'gas',massKg:${kg},handleG:${g}}]});frontGroups(C())[0].l.plans[0]`);
+ const sku=n=>'PD-G'+String(n).padStart(4,'0')+'-02-N02';
+ assert.ok(plan(300,1,0,3).reason);
+ for(const [j,h] of [300,400,500,600].entries()){
+   for(const [i,row] of table.entries()){
+     const kg=row[j+1];
+     assert.equal(plan(h,kg).code,sku(row[0]),h+' / '+kg);
+     assert.equal(plan(h,Math.round(kg*1000-100)/1000,100).code,sku(row[0]),h+' / '+kg+' z uchwytem');
+     assert.equal(plan(h,kg,1).code,i===5?undefined:sku(table[i+1][0]));
+     if(j>0)assert.equal(plan(h-50,kg).code,sku(row[0]));
+   }
+ }
+ for(const h of [299,601]){
+   const p=plan(h,1);
+   assert.ok(p.reason&&!p.code&&!p.qty);
+ }
+});

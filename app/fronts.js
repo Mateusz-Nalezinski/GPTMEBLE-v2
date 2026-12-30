@@ -41,6 +41,8 @@ const FrontUI=(()=>{
     const rows=(Array.isArray(cfg.rows)&&cfg.rows.length?cfg.rows:[{}]).slice(0,type==='swing'||type==='slide'?4:1).map((r,i)=>{
       let method=methods[r.method]?r.method:'handle',brand=r.brand==='Blum'?'Blum':'GTV';
       if(type==='slide')return {weight:Math.max(.001,num(r.weight,1)),method:method==='push'?'handle':method,grip:clamp(num(r.grip,30),15,60),side:i%2?'right':'left',brand:r.system==='pro18'?'GTV':null,system:r.system==='pro18'?'pro18':null};
+      // An unsupported imported GTV method must not opt in to an archived brand.
+      if(brand==='GTV'&&!FittingAccess.blum&&!choices(type,fit,brand,method).length&&choices(type,fit,brand,'handle').length)method='handle';
       if(!choices(type,fit,brand,method).length){const other=brand==='GTV'?'Blum':'GTV';if(choices(type,fit,other,method).length)brand=other;else{method='handle';brand=choices(type,fit,brand,method).length?brand:other}}
       const systems=choices(type,fit,brand,method);
       return {density:r.density===760?760:680,massKg:Number.isFinite(r.massKg)&&r.massKg>0?r.massKg:null,
@@ -174,7 +176,9 @@ const FrontUI=(()=>{
   }
   // GTV 2025 PDF 119,123. 90 degrees. Never extrapolate the graph.
   function gtvStay(r,l,c,mass,handle){
-    const kg=mass+handle,h=l.rows[0].h;
+    // Round only binary arithmetic noise before comparing catalogue thresholds.
+    // 1.3 kg plus a 100 g handle must stay within the 1.4 kg column.
+    const kg=Number((mass+handle).toFixed(12)),h=l.rows[0].h;
     const manual={reason:'Sprawdź wysokość, masę i mocowanie klapy w tabeli GTV.'};
     if(r.system==='skr'){
       const width=l.rows[0].w;
@@ -187,6 +191,7 @@ const FrontUI=(()=>{
     if(r.system==='vim'){
       const width=l.rows[0].w;
       const arm=h>=250&&h<=340?'P1':h>=350&&h<=400?'P2':null;
+      if(c.depth<80)return {reason:'VIM · wymagana głębokość wewnętrzna co najmniej 80 mm.'};
       if(!arm||width<120||width>900||c.board!==18||c.h<(arm==='P1'?140:210)||c.partial||l.problems.length)
         return {reason:'VIM · płyta 18 mm, klapa 250–340 lub 350–400 mm, szerokość do 900 mm. Sprawdź kartę.'};
       const count=width<=600||arm==='P1'&&width<=700&&h<=270?1:2;
@@ -197,7 +202,7 @@ const FrontUI=(()=>{
         visuals:[code+'-PZ',code+'-PO','PD-MD-ZB-01-PZ','PD-MD-ZB-01-PO']};
     }
     if(r.system==='horizon'){
-      const lf=h*(mass+2*handle);
+      const lf=Number((h*(mass+2*handle)).toFixed(9));
       const range=[['LIGHT',300,450,2,5,500,1350],['MEDIUM',300,650,2.8,7,1100,2250],
         ['STRONG',350,650,4.5,10,2000,4050],['STRONG-PLUS',400,650,8,12,3500,5200]];
       const choice=range.find(([,a,b,min,max,u,v])=>h>=a&&h<=b&&kg>=min&&kg<=max&&lf>=u&&lf<=v);
