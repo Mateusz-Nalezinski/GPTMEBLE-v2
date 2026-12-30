@@ -324,9 +324,18 @@ const FrontUI=(()=>{
     const row={brand:'Blum',side:key==='right'?'right':'left',system:key==='wide'?'wide':undefined};
     return normalize({type,fit:key==='inset'?'inset':'overlay',rows:key==='pair'?[row,{...row,side:'right'}]:[row]});
   }
-  // For a new 18/3 door use the H0 kit with a tabulated 15 mm overlay.
-  const initialFor=cell=>cell?.board===18&&cell.gap===3?preset('left'):normalize({});
+  // Keep the original presets for existing projects. Gate only new choices.
+  const initialFor=cell=>FittingAccess.blum&&cell?.board===18&&cell.gap===3?preset('left'):normalize({});
   function mount(root,initial,scopes,{apply,cancel,remove}){
+    const availableType=type=>type==='slide'||!!families[type]?.GTV||FittingAccess.blum&&!!families[type]?.Blum;
+    const supports=(type,fit,method)=>type==='slide'?method!=='push':
+      Object.keys(families[type]||{}).some(b=>FittingAccess.accepts(b)&&choices(type,fit,b,method).length);
+    const fresh=(r,type,fit)=>({...r,brand:'GTV',system:null,method:supports(type,fit,r.method)?r.method:'handle'});
+    if(FittingAccess.archived(root,initial,cancel,()=>{
+      const type=availableType(initial.type)?initial.type:'lift';
+      const rows=initial.rows.map(r=>r.brand==='Blum'?fresh(r,type,initial.fit):r);
+      mount(root,{...initial,type,rows},scopes,{apply,cancel,remove});
+    },()=>remove(scopes[0].id)))return;
     let scope=0,draft=normalize(initial),active=-1,advanced=false,drag=null,notice='';
     const $=s=>root.querySelector(s), c=()=>scopes[scope].cell, L=()=>layout(draft,c()), current=()=>draft.rows[active<0?0:active], selectedRows=()=>active<0?draft.rows:[current()];
     root.innerHTML=`<div class="drawer-layout front-layout">
@@ -369,7 +378,7 @@ const FrontUI=(()=>{
       <div class="drawer-footer"><span>Podgląd demonstracyjny · nie do produkcji</span>
       <div class="actions"><button id="frontRemove" data-front-remove>Usuń front</button><button data-front-cancel>Anuluj</button><button class="primary" data-front-apply>Zatwierdź</button></div></div>`;
     $('#frontAreaWrap').hidden=scopes.length<2;
-    $('#frontSpecial').innerHTML=[['corner','Łamane w bok','GTV 135° + 165° / Blum 79T8500 + 155°'],['angled','Front ukośny','GTV HCKT 45°'],['blind','Przy blendzie','GTV HCKT 90° / Blum 79B9550']].map(([k,label,models])=>'<div class="drawer-card front-info">'+specialArt(k)+'<span>'+label+'</span><small>'+models+'</small></div>').join('');
+    $('#frontSpecial').innerHTML=[['corner','Łamane w bok','GTV 135° + 165°'],['angled','Front ukośny','GTV HCKT 45°'],['blind','Przy blendzie','GTV HCKT 90°']].map(([k,label,models])=>'<div class="drawer-card front-info">'+specialArt(k)+'<span>'+label+'</span><small>'+models+'</small></div>').join('');
     $('#frontArea').innerHTML=scopes.map((s,i)=>'<option value="'+i+'">'+s.label+'</option>').join('');
     const tile=(key,value,label,graphic,pressed,disabled=false)=>'<button type="button" class="drawer-card" data-'+key+'="'+value+'" aria-pressed="'+pressed+'" '+(disabled?'disabled':'')+'>'+graphic+'<span>'+label+'</span></button>';
     const btn=(key,value,label,pressed,disabled=false)=>'<button type="button" data-'+key+'="'+value+'" aria-pressed="'+pressed+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
@@ -405,11 +414,11 @@ const FrontUI=(()=>{
       $('[data-front-count="1"]').disabled=draft.rows.length>=4;
       $('#faceMass').value=r.massKg??'';$('#faceDensity').value=r.density||680;
       $('#handleWrap').hidden=r.method!=='handle';$('#handleG').value=r.handleG||0;
-      $('#frontTypes').innerHTML=Object.entries(types).map(([k,v])=>tile('front-type',k,v,art(k),draft.type===k)).join('');$('#frontCountWrap').hidden=!['swing','slide'].includes(draft.type);$('#frontCount').value=draft.rows.length;
+      $('#frontTypes').innerHTML=Object.entries(types).filter(([k])=>availableType(k)).map(([k,v])=>tile('front-type',k,v,art(k),draft.type===k)).join('');$('#frontCountWrap').hidden=!['swing','slide'].includes(draft.type);$('#frontCount').value=draft.rows.length;
       $('#frontFits').innerHTML=Object.entries(fits).map(([k,v])=>tile('front-fit',k,v,art('swing',k,'handle','left','fit'),draft.fit===k,draft.type!=='swing'&&k!=='overlay')).join('');
-      $('#frontScope').textContent=active<0?'Wszystkie fronty':'Front '+(active+1);$('#frontMethods').innerHTML=Object.entries(methods).map(([k,v])=>tile('front-method',k,v,art('swing',draft.fit,k,'left','method'),r.method===k,draft.type==='slide'?k==='push':!['GTV','Blum'].some(b=>choices(draft.type,draft.fit,b,k).length))).join('');
+      $('#frontScope').textContent=active<0?'Wszystkie fronty':'Front '+(active+1);$('#frontMethods').innerHTML=Object.entries(methods).map(([k,v])=>tile('front-method',k,v,art('swing',draft.fit,k,'left','method'),r.method===k,!supports(draft.type,draft.fit,k))).join('');
       $('#frontGripWrap').hidden=r.method!=='grip';$('#frontGrip').value=r.grip;$('#frontSideWrap').hidden=draft.type!=='swing'||(draft.rows.length===2&&active<0);$('#frontSides').innerHTML=btn('front-side','left','Lewa',r.side==='left')+btn('front-side','right','Prawa',r.side==='right');
-      $('#frontBrands').innerHTML=['GTV','Blum'].map(b=>btn('front-brand',b,b,r.brand===b,!choices(draft.type,draft.fit,b,r.method).length)).join('');
+      $('#frontBrands').innerHTML=['GTV','Blum'].map(b=>btn('front-brand',b,b,r.brand===b,!FittingAccess.accepts(b)||!choices(draft.type,draft.fit,b,r.method).length)).join('');
       const systems=choices(draft.type,draft.fit,r.brand,r.method);$('#frontSystemWrap').hidden=!systems.length||draft.type==='swing';$('#frontHingeWrap').hidden=draft.type!=='swing';$('#frontHingeKits').innerHTML=draft.type==='swing'?systems.map(([id])=>{const k=hingeKits[r.brand][id];return '<button type="button" class="drawer-variant" data-front-kit="'+id+'" aria-pressed="'+(r.system===id)+'">'+hingeArt(draft.fit,['wide','widePush'].includes(id),r.method==='push',k.pack,id)+'<b>'+k.name+'</b><small>'+k.label+'</small></button>'}).join(''):'';$('#frontSystem').innerHTML=systems.map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join('');$('#frontSystem').value=r.system||'';
       $('#frontTechNote').textContent=draft.type==='swing'?kitDescription({...draft,fit:l.plans[Math.max(0,active)].fit||draft.fit},r,l.rows[Math.max(0,active)]?.h):draft.type==='slide'?'System przesuwny do późniejszego doboru; pokazano tylko schemat podziału.':family(draft,r)+' · '+summary(l.plans[0])+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
       $('#frontRemove').hidden=!scopes[scope].config;$('#frontAdvanced').hidden=!advanced;$('#frontWidthWrap').hidden=active<0||draft.rows.length<2;$('#frontWidth').value=active<0?'':mm(l.rows[active]?.w||0);
@@ -418,10 +427,18 @@ const FrontUI=(()=>{
     }
     root.onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;notice='';
       if('frontCancel'in d)return cancel();if('frontRemove'in d)return remove(scopes[scope].id);if('frontApply'in d){if(L().ok)apply(clone(draft),scopes[scope].id);return}
-      if(d.frontType){draft=normalize({...draft,rows:draft.rows.map(r=>({...r,massKg:null,...(d.frontType==='lift'&&draft.type!=='lift'?{brand:'Blum',system:'hk'}:{})})),type:d.frontType,fit:d.frontType==='swing'?draft.fit:'overlay'});active=-1}
+      if(d.frontType&&availableType(d.frontType)&&d.frontType!==draft.type){
+        const type=d.frontType,fit=type==='swing'?draft.fit:'overlay';
+        const rows=draft.rows.map(r=>{
+          const row={...r,massKg:null};
+          if(!FittingAccess.blum)return fresh(row,type,fit);
+          return type==='lift'?{...row,brand:'Blum',system:'hk'}:row;
+        });
+        draft=normalize({...draft,type,fit,rows});active=-1;
+      }
       if(d.frontFit&&(draft.type==='swing'||d.frontFit==='overlay'))draft=normalize({...draft,rows:draft.rows.map(r=>({...r,massKg:null})),fit:d.frontFit});
-      if(d.frontMethod){const old=current().brand;edit({method:d.frontMethod});if(current().brand!==old)notice='Zmieniono producenta na zgodny z wybranym sposobem otwierania.'}
-      if(d.frontBrand&&choices(draft.type,draft.fit,d.frontBrand,current().method).length)edit({brand:d.frontBrand,system:null});
+      if(d.frontMethod&&supports(draft.type,draft.fit,d.frontMethod)){const old=current().brand;edit({method:d.frontMethod});if(current().brand!==old)notice='Zmieniono producenta na zgodny z wybranym sposobem otwierania.'}
+      if(d.frontBrand&&FittingAccess.accepts(d.frontBrand)&&choices(draft.type,draft.fit,d.frontBrand,current().method).length)edit({brand:d.frontBrand,system:null});
       if(d.frontKit&&choices(draft.type,draft.fit,current().brand,current().method).some(s=>s[0]===d.frontKit))edit({system:d.frontKit});
       if(d.frontSide){if(draft.rows.length===2&&active<0)notice='Zaznacz pojedynczy front.';else edit({side:d.frontSide})}
       if(d.frontCount)count(draft.rows.length+Number(d.frontCount));
@@ -430,7 +447,7 @@ const FrontUI=(()=>{
       render();
     };
     root.onchange=e=>{const t=e.target;notice='';if(t.id==='faceMass')edit({massKg:Number(t.value)||null});if(t.id==='faceDensity')edit({density:Number(t.value),massKg:null});if(t.id==='handleG')edit({handleG:Number(t.value)});
-      if(t.id==='frontArea'){scope=Number(t.value);active=-1;draft=normalize(scopes[scope].config||draft)}if(t.id==='frontCount')count(t.value);if(t.id==='frontGrip')edit({grip:num(t.value,30)});if(t.id==='frontSystem')edit({system:t.value});if(t.id==='frontWidth'&&active>=0)resize(draft,c(),active,t.value);render()};
+      if(t.id==='frontArea'){scope=Number(t.value);active=-1;draft=normalize(scopes[scope].config?.rows.some(r=>!FittingAccess.blum&&r.brand==='Blum')?draft:scopes[scope].config||draft)}if(t.id==='frontCount')count(t.value);if(t.id==='frontGrip')edit({grip:num(t.value,30)});if(t.id==='frontSystem')edit({system:t.value});if(t.id==='frontWidth'&&active>=0)resize(draft,c(),active,t.value);render()};
     root.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='frontWidth'&&active>=0){e.preventDefault();resize(draft,c(),active,e.target.value);render()}};
     const p=$('#frontPreview'),point=e=>{const a=p.createSVGPoint();a.x=e.clientX;a.y=e.clientY;return a.matrixTransform(p.getScreenCTM().inverse())};
     p.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-front-boundary]'),dim=e.target.closest('[data-front-dim]'),r=e.target.closest('[data-front-row]');if(b){const i=Number(b.dataset.frontBoundary),l=L();drag={i,x:point(e).x,w:l.rows[i].w,s:draw().s};active=i;p.setPointerCapture(e.pointerId);e.preventDefault()}else if(dim||r){active=Number(dim?dim.dataset.frontDim:r.dataset.frontRow);render();if(dim){$('#frontWidth').focus();$('#frontWidth').select()}}else{active=-1;render()}});

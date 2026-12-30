@@ -1,5 +1,5 @@
 'use strict';
-// Local GTV files belong to the viewer session. No meshes, paths or visual settings in project JSON.
+// Prefer local overrides, then built-in GTV files. Keep geometry and visual settings outside project JSON.
 const GtvCad=(()=>{
  const models=new Map(),limit=32*1024*1024;
  // Visual reference finish only. Never feed an inferred index to the ordering or drilling code.
@@ -258,8 +258,30 @@ const GtvCad=(()=>{
    if(size.some(x=>!Number.isFinite(x)||x<=0||x>3000))return;
    return {groups,size,shift:[0,0,0],bytes:groups.reduce((n,g)=>n+g.m.bytes,0)};
  }
+ // The embedded STEP assemblies have separate cup and arm solids. Both use the
+ // same local origin so the closed pose is exactly the original assembly.
+ function splitHinge(m,chunks){
+   const fixed=[],cup=[];
+   for(const c of chunks){
+     let moving=true;
+     for(let i=0;i<c.points.length;i+=3){
+       if(m.axes[1]===3?c.points[i+2]>m.lo[2]+46:c.points[i]<m.hi[0]-27){moving=false;break}
+     }
+     (moving?cup:fixed).push(c);
+   }
+   if(!cup.length||!fixed.length)return;
+   function centred(parts){
+     const a=prepare(parts);
+     const delta=m.lo.map((v,i)=>(a.lo[i]+a.hi[i]-v-m.hi[i])/2);
+     for(let i=0;i<a.vertices.length;i++)a.vertices[i]+=delta[i%3];
+     a.axes=m.axes;a.shift=m.shift;a.source=m.source;
+     return a;
+   }
+   const frame=centred(fixed);
+   m.vertices=frame.vertices;m.index=frame.index;m.cup=centred(cup);
+ }
  function remove(key){
-   const m=models.get(key);m?.shape?.dispose();
+   const m=models.get(key);m?.shape?.dispose();m?.cup?.shape?.dispose();
    for(const g of m?.groups||[])g.m.shape?.dispose();
    models.delete(key);
  }
@@ -278,7 +300,9 @@ const GtvCad=(()=>{
    const m=models.get(key);
    if(!m)return;
    if(m.groups)return {size:m.size,shift:m.shift,groups:m.groups.map(g=>({...g,asset:shapeFor(T,g.m)}))};
-   return shapeFor(T,m);
+   const asset=shapeFor(T,m);
+   if(m.cup)asset.cup=shapeFor(T,m.cup);
+   return asset;
  }
  function shapeFor(T,m){
    if(!m.shape){
@@ -334,11 +358,13 @@ const GtvCad=(()=>{
            if(!key.startsWith('MP-')&&nl&&Math.abs(m.size[1]-nl)>15)fail('Niezgodna głębokość CAD '+Math.round(m.size[1])+' mm. Pozostaje schemat.');
          }
          m.converted=/\.gtv$/i.test(f.name);
+         m.builtin=!!f.builtin;
          m.source=source;
          for(const g of m.groups||[])g.m.source=source;
          if(/^(ZP-BIDI|ZM-INHC|ZP-COCA)/.test(source)&&chunks.length>1)m.axes=[2,-1,3];
          if(source==='ZM-HCKT165BE-S')m.axes=[2,3,1];
          if(m.axes?.[0]===2)m.wallOffset=(m.lo[1]+m.hi[1])/2+(source==='ZM-HCKT165BE-S'?13:0);
+         if(m.builtin&&m.wallOffset!=null)splitHinge(m,chunks);
          if(source==='PD-PD000-001')m.axes=[-3,1,-2];
          if(source==='PD-G0_-N02_full_extension'){m.axes=[-3,2,1];m.extended=true}
          install(key,m);loaded++;
@@ -348,36 +374,54 @@ const GtvCad=(()=>{
    return loaded||errors.length?['Wczytano '+loaded,...errors].join(' • '):'Brak zgodnych nazw GTV, STEP lub OBJ. Sprawdź indeks, długość i zawartość ZIP.';
  }
  let status='',busy=false,pack=[];
- const attempted=new Set();
- // Keep only file slices for unused SKUs. Decode on first use, also after changing a drawer.
+ const attempted=new Set(),failed=new Set();
+ // Do not fetch a catalogue at startup. Resolve the visible project's indices only.
+ function candidates(key){
+   for(const k of new Set([key,visualKey(key)])){
+     const local=pack.filter(f=>matches(k,f.name));
+     if(local.length)return local;
+     const built=GtvLibrary.file(k);
+     if(built)return [built];
+   }
+   return [];
+ }
  async function sync(){
-   if(busy||!pack.length)return;
+   if(busy||(!pack.length&&typeof fetch!=='function'))return;
    const keys=list();
-   const needed=keys.filter(k=>!models.has(k)&&!attempted.has(k));
-   if(!needed.length)return;
-   for(const k of needed)attempted.add(k);
-   const wanted=pack.filter(f=>needed.some(k=>matches(k,f.name)||matches(visualKey(k),f.name)));
-   if(!wanted.length)return;
+   const batch=[];
+   for(const key of keys){
+     if(models.has(key)||attempted.has(key))continue;
+     const files=candidates(key);
+     if(!files.length)continue;
+     attempted.add(key);batch.push({key,files});
+     if(batch.length===4)break;
+   }
+   if(!batch.length)return;
    busy=true;
    try{
-     for(const k of models.keys())if(!keys.includes(k)&&models.get(k).converted){
+     for(const [k,m] of models)if(!keys.includes(k)&&m.converted){
        remove(k);attempted.delete(k);
      }
-     status=await load(wanted,needed,()=>{});
-   }catch{status='Nie udało się odczytać paczki GTV.'}
-   finally{busy=false;render()}
+     await Promise.all(batch.map(async({key,files})=>{
+       try{await load(files,[key],()=>{})}catch{/* Keep the previous visual if loading fails. */}
+       if(!models.has(key))failed.add(key);
+     }));
+   }finally{
+     busy=false;
+     if(view==='hardware'||view==='iso')render();
+   }
  }
  async function attach(files){
    const items=[];
    for(const f of files)items.push(...await entries(f));
    const ready=items.filter(f=>/\.gtv$/i.test(f.name));
    if(ready.length){
-     pack=ready;attempted.clear();
+     pack=ready;attempted.clear();failed.clear();
      for(const [k,m] of models)if(m.converted)remove(k);
    }
    const keys=list();
    const result=await load(items,keys,key=>{if(view==='hardware')$('#gtvStatus').textContent='Wczytuję '+key});
-   if(ready.length)for(const k of keys)attempted.add(k);
+   for(const k of keys)if(models.has(k))failed.delete(k);else if(ready.length)attempted.delete(k);
    return ready.length?'Paczka GTV · '+ready.length+' modeli. '+(keys.length?result:'Dodaj okucie GTV.'):result;
  }
  function panel(){
@@ -386,15 +430,15 @@ const GtvCad=(()=>{
    const row=key=>{
      const m=models.get(key);
      const url='https://gtv.com.pl/produkt/'+encodeURIComponent(key)+'/';
-     const actions=m?'<div>'+(m.source===key?'':'Model poglądowy GTV '+esc(m.source)+' · ')+dimensions(m).map(x=>Math.round(x*10)/10).join(' × ')+' mm '+(m.groups?'· osobne strony i prowadnice':'· Obróć o 90° '+
+     const actions=m?'<div>'+(m.builtin?'GPTMEBLE Lite · ':'')+(m.source===key?'':'Model poglądowy GTV '+esc(m.source)+' · ')+dimensions(m).map(x=>Math.round(x*10)/10).join(' × ')+' mm '+(m.groups?'· osobne strony i prowadnice':'· Obróć o 90° '+
        ['X','Y','Z'].map((a,i)=>'<button data-rotate="'+i+'">'+a+'</button>').join(' '))+
        '<div>Przesuń w mm '+['X','Y','Z'].map((a,i)=>'<label>'+a+' <input style="width:5em" type="number" step="0.5" min="-500" max="500" data-shift="'+i+'" value="'+m.shift[i]+'"></label>').join(' ')+
-       ' <button data-remove-cad>Usuń model</button></div></div>':' · schemat';
+       ' <button data-remove-cad>Ukryj model w tej sesji</button></div></div>':failed.has(key)?' · błąd pobierania <button data-reload-cad>Spróbuj ponownie</button>':attempted.has(key)&&!busy?' <button data-reload-cad>Przywróć model</button>':busy?' · wczytywanie…':' · schemat';
      return '<p><a href="'+url+'" target="_blank" rel="noopener noreferrer">'+esc(key)+'</a></p><div data-cad-key="'+esc(key)+'">'+actions+'</div>';
    };
-   return '<details id="gtvCad" '+(models.size||status||busy?'open':'')+'><summary>Modele 3D GTV · '+keys.filter(k=>models.has(k)).length+' / '+keys.length+' wczytano</summary>'+
-     '<p><a href="https://gtv.com.pl/baza-wiedzy/bryly-3d/" target="_blank" rel="noopener noreferrer">Pobierz z GTV</a> · Wybierz GTV-GPTMEBLE-3D.zip (offline) albo pliki GTV, STEP, STP lub OBJ (mm) z kodem w nazwie. Modele zostają w tej karcie do odświeżenia. Czytnik STEP pobieramy z jsDelivr tylko na czas importu.</p>'+
-     '<p>Kody pomocnicze do podglądu. Sprawdź ustawienie w 3D. Modele zastępcze dotyczą tylko wyglądu. Zawiasy widać przy zamkniętym froncie, siłownik gazowy przy otwartej klapie. Przy braku dopasowania wraca schemat.</p>'+
+   return '<details id="gtvCad" '+(status||failed.size?'open':'')+'><summary>Modele 3D GTV · '+keys.filter(k=>models.has(k)).length+' / '+keys.length+' wczytano</summary>'+
+     '<p><a href="https://gtv.com.pl/baza-wiedzy/bryly-3d/" target="_blank" rel="noopener noreferrer">Pobierz z GTV</a> · Modele GPTMEBLE Lite na podstawie GTV wczytują się automatycznie w widoku 3D. Opcjonalnie zastąp je w tej karcie własnym ZIP lub plikami GTV, STEP, STP albo OBJ (mm). Tylko import STEP wymaga czytnika z jsDelivr.</p>'+
+     '<p>Kody pomocnicze do podglądu. Sprawdź ustawienie w 3D. Modele zastępcze dotyczą tylko wyglądu. Puszki wbudowanych zawiasów poruszają się z drzwiami. Siłownik gazowy widać przy otwartej klapie. Przy braku dopasowania wraca schemat.</p>'+
      '<input type="file" id="gtvFiles" aria-label="Wczytaj modele GTV" multiple accept=".gtv,.stp,.step,.obj,.zip" '+(busy?'disabled':'')+'><output id="gtvStatus" aria-live="polite">'+esc(status)+'</output>'+
      [...new Set([...keys,...models.keys()])].map(row).join('')+'<button data-view="iso">Pokaż w 3D</button></details>';
  }
@@ -414,9 +458,12 @@ const GtvCad=(()=>{
      }
    };
    doc.addEventListener('click',e=>{
-     const el=e.target.closest('[data-rotate],[data-remove-cad]');
+     const el=e.target.closest('[data-rotate],[data-remove-cad],[data-reload-cad]');
      if(!el)return;
      const key=el.closest('[data-cad-key]').dataset.cadKey;
+     if(el.dataset.reloadCad!==undefined){
+       attempted.delete(key);failed.delete(key);render();return;
+     }
      if(el.dataset.rotate!==undefined)rotate(models.get(key),+el.dataset.rotate);
      else{remove(key);attempted.add(key);status=''}
      renderDoc();

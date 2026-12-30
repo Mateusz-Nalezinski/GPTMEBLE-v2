@@ -9,7 +9,10 @@ const cabinetModel=fs.readFileSync(path.join(__dirname,'../app/cabinets.js'),'ut
 const src=fs.readFileSync(path.join(__dirname,'../app/app.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../app/index.html'),'utf8');
 
-function boot(storage=new Map(),pathname="/"){
+// Exercise the dormant multi-brand configuration separately from the deployed UI.
+const access=fs.readFileSync(path.join(__dirname,'../app/fitting-access.js'),'utf8');
+const bothBrands=storage=>boot(storage,'/','',true);
+function boot(storage=new Map(),pathname="/",search="",multiBrand=false){
   const nodes=new Map(), listeners=new Map();
   const context2d=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
   function node(selector){
@@ -20,7 +23,9 @@ function boot(storage=new Map(),pathname="/"){
     return nodes.get(selector);
   }
   const doc={querySelector:node,addEventListener:(k,v)=>listeners.set(k,v),createElement:()=>({click(){}})};
-  const ctx=vm.createContext({document:doc,TextDecoder,DecompressionStream,location:{pathname},devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
+  const ctx=vm.createContext({document:doc,TextDecoder,DecompressionStream,location:{pathname,search},devicePixelRatio:1,ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},Blob,URL,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
+  if(multiBrand)ctx.FittingAccess=Object.freeze({...vm.runInNewContext(access+'\nFittingAccess'),blum:true});
+  else vm.runInContext(access,ctx,{filename:'fitting-access.js'});
   vm.runInContext(model,ctx,{filename:'drawers.js'});
   vm.runInContext(frontModel,ctx,{filename:'fronts.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/corners.js'),'utf8'),ctx,{filename:'corners.js'});
@@ -30,7 +35,7 @@ function boot(storage=new Map(),pathname="/"){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/boards.js'),'utf8'),ctx,{filename:'boards.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/panel-editor.js'),'utf8'),ctx,{filename:'panel-editor.js'});
   vm.runInContext(cabinetModel,ctx,{filename:'cabinets.js'});
-  for(const name of ['surfaces.js','guides.js','room-fit.js','view-tools.js','appliances.js','drawer-build.js','fitting-plan.js','gtv-cad.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
+  for(const name of ['surfaces.js','guides.js','room-fit.js','view-tools.js','appliances.js','drawer-build.js','fitting-plan.js','gtv-library.js','gtv-cad.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/'+name),'utf8'),ctx,{filename:name});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/viewport.js'),'utf8'),ctx,{filename:'viewport.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/extensions.js'),'utf8'),ctx,{filename:'extensions.js'});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../app/dimensions.js'),'utf8'),ctx,{filename:'dimensions.js'});
@@ -73,11 +78,11 @@ test('Kliknięcie pola i przeciągnięcie krawędzi podziału',()=>{
   b.click({act:'undo'});assert.equal(b.run('segments.at(-1).model.ratio'),before);
 });
 // 4 fronts with unequal heights or 3 high BOXSIDE sets require more than the sample's 466 mm.
-function drawerBench(){
-  const b=boot();b.run("C().tree.ratio=.42;render()");return b;
+function drawerBench(start=boot){
+  const b=start();b.run("C().tree.ratio=.42;render()");return b;
 }
-test('Kreator szuflad: wybór z rysunku, zapis, undo/redo i wspólny model',()=>{
-  const b=drawerBench();const original=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
+test('Obie marki · Kreator szuflad: wybór z rysunku, zapis, undo/redo i wspólny model',()=>{
+  const b=drawerBench(bothBrands);const original=b.run('JSON.stringify(project)'),history=b.run('undoStack.length');
   b.click({tool:'drawers'});assert.equal(b.node('#modal').hidden,false);
   assert.match(b.node('#modalBody').innerHTML,/Liczba szuflad/);assert.doesNotMatch(b.node('#modalBody').innerHTML,/Edytowana szuflada/);
   assert.match(b.node('#drawerFits').innerHTML,/polygon/);
@@ -116,8 +121,8 @@ test('Geometria frontów 18/3: własny korpus, zabudowa, wpuszczany, chwyt i prz
   assert.equal(data.a,594);assert.equal(data.b,597);assert.equal(data.i,558);assert.equal(data.grip,30);
   assert.deepEqual(data.h,[236,236,236]);assert.ok(Math.abs(data.delta-31)<.01);assert.ok(Math.abs(data.total-720)<.01);
 });
-test('Potwierdzone rodziny push-to-open; warianty i szuflady wewnętrzne filtrowane',()=>{
-  const b=boot();b.click({tool:'drawers'});b.drawerClick({method:'push'});
+test('Obie marki · Potwierdzone rodziny push-to-open; warianty i szuflady wewnętrzne filtrowane',()=>{
+  const b=bothBrands();b.click({tool:'drawers'});b.drawerClick({method:'push'});
   assert.match(b.node('#drawerSystem').innerHTML,/AXIS PRO/);assert.match(b.node('#drawerSystem').innerHTML,/MODERN BOX/);
   assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/MODERN BOX PRO|SQUARE|METALBOX/);
   b.drawerChange('drawerSystem','modern');
@@ -189,8 +194,8 @@ test('GTV Metalbox: cztery wysokości, domyk jako opcja, rysunek i zapis',()=>{
   b.drawerClick({drawerApply:''});assert.equal(b.run('getNode(selected).drawerConfig.rows.every(r=>!r.metalSoft)'),true);
 });
 
-test('Blum TANDEM: pełny/częściowy wysuw, boki 18/16, BLUMOTION i TIP-ON',()=>{
-  const b=drawerBench();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
+test('Obie marki · Blum TANDEM: pełny/częściowy wysuw, boki 18/16, BLUMOTION i TIP-ON',()=>{
+  const b=drawerBench(bothBrands);b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
   for(const id of ['full18','partial18','full16','partial16'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
   assert.match(b.node('#drawerTechNote').textContent,/BLUMOTION.*560F.*30 kg.*18 mm/);
   b.drawerClick({variant:'partial18'});assert.match(b.node('#drawerTechNote').textContent,/550F.*częściowy/);
@@ -203,8 +208,8 @@ test('Blum TANDEM: pełny/częściowy wysuw, boki 18/16, BLUMOTION i TIP-ON',()=
   b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/TANDEM.*płyta boku 16 mm.*TIP-ON bez BLUMOTION/);
   assert.equal(b.run('DrawerUI.config({drawerConfig:{fit:"overlay",rows:[{brand:"Blum",system:"wood",variant:"custom"}]}}).rows[0].variant'),'full18');
 });
-test('Blum MOVENTO: 40/60/70 kg, długości, 16 mm i dwa mechanizmy na nacisk',()=>{
-  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','movento');
+test('Obie marki · Blum MOVENTO: 40/60/70 kg, długości, 16 mm i dwa mechanizmy na nacisk',()=>{
+  const b=bothBrands();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','movento');
   for(const id of ['load40','load60','load70'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
   assert.match(b.node('#drawerTechNote').textContent,/760H.*40 kg.*250–600.*16 mm/);
   b.drawerClick({method:'push'});assert.equal(b.node('#drawerMotionWrap').hidden,false);
@@ -216,8 +221,8 @@ test('Blum MOVENTO: 40/60/70 kg, długości, 16 mm i dwa mechanizmy na nacisk',(
   assert.equal(b.run('project.board'),18);
   b.click({view:'hardware'});assert.match(b.node('#doc').innerHTML,/MOVENTO.*70 kg.*TIP-ON bez BLUMOTION/);
 });
-test('Blum METABOX: N/M/K/H, relingi i BOXSIDE, opcjonalny BLUMOTION',()=>{
-  const b=drawerBench();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','meta');
+test('Obie marki · Blum METABOX: N/M/K/H, relingi i BOXSIDE, opcjonalny BLUMOTION',()=>{
+  const b=drawerBench(bothBrands);b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','meta');
   for(const id of ['N','M','K','H','B','D','D-boxside'])assert.match(b.node('#drawerVariants').innerHTML,new RegExp('data-variant="'+id+'"'));
   assert.equal(b.node('#drawerMetalSoftWrap').hidden,false);assert.match(b.node('#drawerTechNote').textContent,/Bez domyku.*25 kg/);
   b.drawerClick({variant:'D-boxside'});b.drawerChange('drawerMetalSoft','true');
@@ -228,8 +233,8 @@ test('Blum METABOX: N/M/K/H, relingi i BOXSIDE, opcjonalny BLUMOTION',()=>{
   b.drawerClick({fit:'overlay'});b.drawerClick({method:'push'});assert.doesNotMatch(b.node('#drawerSystem').innerHTML,/METABOX/);
 });
 
-test('TANDEM na bolce: tylko zaawansowane, seria i długości zgodne z katalogiem, ponowna edycja i undo',()=>{
-  const b=boot();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
+test('Obie marki · TANDEM na bolce: tylko zaawansowane, seria i długości zgodne z katalogiem, ponowna edycja i undo',()=>{
+  const b=bothBrands();b.click({tool:'drawers'});b.drawerClick({brand:'Blum'});b.drawerChange('drawerSystem','wood');
   assert.equal(b.node('#drawerTandemMountWrap').hidden,true);
   b.drawerClick({drawerAdvanced:''});assert.equal(b.node('#drawerTandemMountWrap').hidden,false);
   assert.equal(b.node('#drawerTandemMount').value,'clip');
@@ -248,8 +253,8 @@ test('TANDEM na bolce: tylko zaawansowane, seria i długości zgodne z katalogie
   b.drawerClick({drawerCancel:''});assert.equal(b.run('getNode(selected).drawerConfig.rows[0].tandemMount'),'pin');
   b.click({act:'undo'});assert.notEqual(b.run('getNode(selected).kind'),'drawers');
 });
-test('Kreator drzwiczek: cały korpus, podział, kliknięcie frontu, szerokość i undo',()=>{
-  const b=boot();b.run('selected=first(C().tree).id');
+test('Obie marki · Kreator drzwiczek: cały korpus, podział, kliknięcie frontu, szerokość i undo',()=>{
+  const b=bothBrands();b.run('selected=first(C().tree).id');
   const before=b.run('JSON.stringify(project)');
   b.click({tool:'front'});assert.match(b.node('#modalBody').innerHTML,/Liczba drzwiczek/);
   assert.match(b.node('#frontTypes').innerHTML,/polygon/);
@@ -303,8 +308,8 @@ test('Komplety zawiasów: GTV INHC 2BAG, szerokokątne i COCA z odbojnikiem',()=
   b.click({tool:'front'});assert.match(b.node('#frontTechNote').textContent,/ZP-COCA450-BE-F/);
   b.drawerClick({frontCancel:''});
 });
-test('Komplety Blum: automatyczne osadzenie, 155° i magnetyczny TIP-ON',()=>{
-  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'Blum'});
+test('Obie marki · Komplety Blum: automatyczne osadzenie, 155° i magnetyczny TIP-ON',()=>{
+  const b=bothBrands();b.click({tool:'front'});b.drawerClick({frontBrand:'Blum'});
   assert.match(b.node('#frontTechNote').textContent,/71B3550 \+ 173L6100/);
   b.drawerClick({frontKit:'wide'});assert.match(b.node('#frontTechNote').textContent,/71B7550 \+ 173L6100/);
   b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/71B3650 \+ 173L6100/);
@@ -319,8 +324,8 @@ test('Komplety Blum: automatyczne osadzenie, 155° i magnetyczny TIP-ON',()=>{
   b.drawerClick({frontCancel:''});
 });
 
-test('Komplety sprężynowe: BIDI i CLIP top z filtrowaniem osadzenia i sposobu otwierania',()=>{
-  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});
+test('Obie marki · Komplety sprężynowe: BIDI i CLIP top z filtrowaniem osadzenia i sposobu otwierania',()=>{
+  const b=bothBrands();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});
   b.drawerClick({frontKit:'spring'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI09-3DBEO.*prowadnik/);
   b.drawerClick({frontFit:'half'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI08-3DBEO/);
   b.drawerClick({frontFit:'inset'});assert.match(b.node('#frontTechNote').textContent,/ZP-BIDI07-3DBEO/);
@@ -330,8 +335,8 @@ test('Komplety sprężynowe: BIDI i CLIP top z filtrowaniem osadzenia i sposobu 
   b.drawerClick({frontApply:''});assert.equal(b.run('getNode(selected).frontConfig.rows[0].system'),'spring');
   b.click({tool:'front'});b.drawerClick({frontMethod:'push'});assert.doesNotMatch(b.node('#frontHingeKits').innerHTML,/data-front-kit="spring"/);assert.match(b.node('#frontTechNote').textContent,/TIP-ON/);
 });
-test('Grafiki frontów: odrębne ruchy, przekroje i informacyjne narożniki bez fałszywej konfiguracji',()=>{
-  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});
+test('Obie marki · Grafiki frontów: odrębne ruchy, przekroje i informacyjne narożniki bez fałszywej konfiguracji',()=>{
+  const b=bothBrands();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});
   for(const id of ['swing','lift','drop','fold','over','parallel','slide'])assert.match(b.node('#frontTypes').innerHTML,new RegExp('data-diagram="opening-'+id+'"'));
   for(const id of ['overlay','inset','half'])assert.match(b.node('#frontFits').innerHTML,new RegExp('data-diagram="fit-'+id+'"'));
   for(const id of ['handle','push','grip'])assert.match(b.node('#frontMethods').innerHTML,new RegExp('data-diagram="method-'+id+'"'));
@@ -341,8 +346,8 @@ test('Grafiki frontów: odrębne ruchy, przekroje i informacyjne narożniki bez 
   assert.match(b.node('#frontHingeKits').innerHTML,/data-diagram="hinge-overlay-hinge"/);
 });
 
-test('Szerokokątne bez sprężyny: komplet z odbojnikiem, tylko nakładany',()=>{
-  const b=boot();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});b.drawerClick({frontMethod:'push'});b.drawerClick({frontKit:'widePush'});
+test('Obie marki · Szerokokątne bez sprężyny: komplet z odbojnikiem, tylko nakładany',()=>{
+  const b=bothBrands();b.click({tool:'front'});b.drawerClick({frontBrand:'GTV'});b.drawerClick({frontMethod:'push'});b.drawerClick({frontKit:'widePush'});
   assert.match(b.node('#frontTechNote').textContent,/ZP-COCAKT165H2-ZE.*prowadnik H2.*AM-PL-DL-MAG/);
   b.drawerClick({frontBrand:'Blum'});b.drawerClick({frontKit:'widePush'});
   assert.match(b.node('#frontTechNote').textContent,/70T7550\.TLMB \+ 173L6100.*TIP-ON/);
@@ -965,8 +970,8 @@ test('4D · GTV 90° według wysokości płyty',()=>{
  assert.equal(plan('gas',1.8).code,'PD-G0080-02-N02');assert.ok(plan('gas',3.3).reason);
  assert.equal(plan('mechanical',5).qty,2);assert.ok(plan('mechanical',9).reason);
 });
-test('4 · kafelek, otwarcie 3D, montaż, zapis i cofnięcie',()=>{
- const b=boot();b.click({act:'new'});b.choose('full');
+test('Obie marki · 4 · kafelek, otwarcie 3D, montaż, zapis i cofnięcie',()=>{
+ const b=bothBrands();b.click({act:'new'});b.choose('full');
  b.run("selected=C().tree.id;selectionType='partition';view='plan'");
  b.click({tool:'front'});b.drawerClick({frontCount:'1'});b.drawerClick({frontAdvanced:''});
  b.drawerClick({frontBrand:'Blum'});b.drawerClick({frontApply:''});
@@ -990,8 +995,8 @@ test('4 · ruch zachowuje wymiary skrzydeł i obu części HF',()=>{
   assert.ok(ok,key);
  }
 });
-test('4 · edycja masy w zaawansowanych i ponowne otwarcie projektu',()=>{
- const b=boot();b.click({act:'new'});b.choose('full');b.run("selected=C().tree.id;selectionType='partition';view='plan'");
+test('Obie marki · 4 · edycja masy w zaawansowanych i ponowne otwarcie projektu',()=>{
+ const b=bothBrands();b.click({act:'new'});b.choose('full');b.run("selected=C().tree.id;selectionType='partition';view='plan'");
  b.click({tool:'front'});b.drawerClick({frontType:'fold'});b.drawerClick({frontApply:''});b.click({tool:'front'});
  b.drawerClick({frontAdvanced:''});b.drawerChange('faceMass','5');b.drawerChange('handleG','100');b.drawerClick({frontApply:''});
  assert.equal(boot(b.storage).run('frontGroups(C())[0].l.plans[0].lf'),720*5.1);
@@ -1673,7 +1678,7 @@ test('UI-11 · jeden edytor przy dodawaniu i zmianie frontu, bez zapisu przed po
  assert.doesNotMatch(editor,/frontCustom|instantDoors|data-instant|Dostosuj front/);
  assert.match(editor,/id="frontTypes"/);assert.match(editor,/id="frontFits"/);
  assert.equal(b.node('#frontRemove').hidden,true);
- b.drawerClick({frontType:'fold'});assert.equal(b.node('#frontFits').hidden,true);
+ b.drawerClick({frontType:'lift'});assert.equal(b.node('#frontFits').hidden,true);
  b.drawerClick({frontType:'swing'});b.drawerClick({frontFit:'inset'});
  b.drawerClick({frontCount:'1'});b.drawerClick({frontCancel:''});
  assert.equal(b.run('JSON.stringify(project)'),original);
@@ -2917,6 +2922,9 @@ test('UI-25 · osie szuflad przesuwają się po zmianie osadzenia i kierunku zaw
  assert.equal(b.run("sheet25('side').axes[0].u"),55);
  b.run('C().tree=leaf();selected=C().tree.id;render()');
  b.click({tool:'front'});b.drawerClick({frontApply:''});
+ assert.equal(b.run("C().tree.frontConfig.rows[0].brand"),'GTV');
+ assert.equal(b.run("sheet25('front').autoHoles.length"),0);
+ b.run("C().tree.frontConfig=FrontUI.preset('left')");
  assert.equal(b.run("sheet25('front').autoHoles.map(o=>[o.face,o.u,o.v,o.diameter,o.depth].join()).join('|')"),'Y+,572.5,624,35,13|Y+,572.5,90,35,13');
  assert.equal(b.run("sheet25('side').axes.map(a=>[a.face,a.u,a.v].join()).join('|')"),'X+,37,593|X+,37,625|X+,37,59|X+,37,91');
  b.run("C().tree.frontConfig=FrontUI.preset('right')");
@@ -3210,4 +3218,137 @@ test('UI-28 · H69 P2O ma opisany zamiennik tylko w podglądzie, dokładny indek
  b.run('render()');
  assert.equal(b.run('parts3.find(m=>m.userData.part.cad).userData.part.cadSource'),key);
  assert.equal(b.run('JSON.stringify([project,hardware()])'),before);
+});
+
+// Resolve the exact relative URLs that Pages serves, including the shipped binary files.
+function online29(b,fail=false){
+ const requests=[];
+ b.run('fn=>{location.protocol="https:";globalThis.fetch=fn}')(async(url,options)=>{
+   assert.equal(options.mode,'same-origin');requests.push(url);
+   if(fail)return new Response('unavailable',{status:503});
+   return new Response(fs.readFileSync(path.join(__dirname,'../app',url)));
+ });
+ return requests;
+}
+async function wait29(b,check){
+ const end=Date.now()+15000;
+ while(!b.run(check)){
+   if(Date.now()>end)assert.fail('Timeout: '+check);
+   await new Promise(resolve=>setTimeout(resolve,10));
+ }
+}
+test('UI-29 · AXIS PRO z aplikacji bez importu, pojedynczy odczyt i zmiana długości',async()=>{
+ const b=drawerExample({nl:500}),requests=online29(b);
+ const snapshot=()=>b.run('JSON.stringify([project,hardware(),parts().map(p=>[p.sheet.cut,p.sheet.autoHoles])])');
+ const before=snapshot();
+ b.run("changeView('plan')");assert.equal(requests.length,0);
+ sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.visible&&m.userData.part.cad==='PB-AXISPRO-KPL500A').length===6");
+ assert.equal(requests.length,1);assert.match(requests[0],/^gtv\/PB-AXISPRO-KPL500A-[a-f0-9]+\.bin$/);
+ b.run("PreviewMotion.toggle('drawer',C().tree.id,0);render()");
+ assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.cad).length"),6);
+ assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.fitting&&!m.userData.part.cad).length"),0);
+ assert.equal(requests.length,1);assert.equal(snapshot(),before);
+ b.run("C().tree.drawerConfig.rows[0].nl=450;render()");
+ await wait29(b,"parts3.filter(m=>m.userData.part.cad==='PB-AXISPRO-KPL450A').length===6");
+ assert.equal(requests.length,2);
+ b.run("C().tree.drawerConfig.rows=[{brand:'Blum',system:'tandem',variant:'M',nl:450}];render()");
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.cad).length"),0);
+ assert.equal(requests.length,2);
+});
+test('UI-29 · zintegrowany BIDI, puszka porusza się z frontem, ramię pozostaje na korpusie',async()=>{
+ const b=auditCabinet();
+ b.run("C().w=400;C().tree.frontConfig={type:'swing',fit:'overlay',rows:[{side:'left',brand:'GTV',system:'spring'}]};showFronts=true");
+ const requests=online29(b);
+ sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.userData.part.hingePart==='cup').length===2");
+ b.run("globalThis.hinge29=part=>parts3.find(m=>m.visible&&m.userData.part.hingePart===part).getWorldPosition(new T3.Vector3())");
+ for(const side of ['left','right']){
+   b.run("C().tree.frontConfig.rows[0].side='"+side+"';render()");
+   const arm=b.run("hinge29('arm')"),cup=b.run("hinge29('cup')");
+   assert.ok(arm.distanceTo(cup)<.001);
+   b.run("PreviewMotion.toggle('front',C().tree.id,0);render()");
+   assert.ok(arm.distanceTo(b.run("hinge29('arm')"))<.001);
+   assert.ok(cup.distanceTo(b.run("hinge29('cup')"))>10);
+   assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.cad==='ZP-BIDI09-3DBEO').length"),4);
+ }
+ assert.equal(requests.length,1);
+});
+test('UI-29 · brak sieci pozostawia działający wysuw i nie wywołuje pętli pobierania',async()=>{
+ const b=drawerExample({nl:500}),requests=online29(b,true);
+ sceneHarness(b);
+ await wait29(b,"GtvCad.panel().includes('Spróbuj ponownie')");
+ b.run("PreviewMotion.toggle('drawer',C().tree.id,0);render();render()");
+ assert.equal(requests.length,1);
+ assert.ok(b.run("parts3.some(m=>m.visible&&m.userData.part.component==='fixedRunner')"));
+});
+test('UI-29 · bezpośredni przykład otwiera 3D i trzy zestawy GTV, zachowuje projekt właściciela',async()=>{
+ const saved=auditCabinet();
+ saved.run('saveDraft()');
+ const main=saved.storage.get('gptmeble-v2-draft-1');
+ const b=boot(saved.storage,'/GPTMEBLE-v2/','?demo=gtv'),requests=online29(b);
+ assert.equal(b.run('view'),'iso');
+ assert.equal(b.run('documentProblems(parts()).length'),0);
+ assert.ok(b.run('PreviewMotion.extended()'));
+ sceneHarness(b);
+ await wait29(b,'parts3.filter(m=>m.visible&&m.userData.part.cad).length===18');
+ assert.equal(requests.length,3);
+ b.run('saveDraft()');
+ assert.equal(saved.storage.get('gptmeble-v2-draft-1'),main);
+ assert.ok(saved.storage.get('gptmeble-v2-draft-1-gtv'));
+});
+test('UI-30 · wybór Blum jest wyłączony, także przez zdarzenia i po zmianie typu',()=>{
+ const b=boot();
+ assert.match(html,/fitting-access\.js\?v=\d+/);
+ b.click({tool:'front'});
+ assert.match(b.node('#frontBrands').innerHTML,/data-front-brand="Blum"[^>]*disabled/);
+ assert.doesNotMatch(b.node('#frontTypes').innerHTML,/data-front-type="(over|parallel|fold)"/);
+ assert.doesNotMatch(b.node('#frontSpecial').innerHTML,/Blum/);
+ assert.match(b.node('#frontHingeKits').innerHTML,/INHC 2BAG/);
+ b.drawerClick({frontMethod:'push'});
+ for(const frontType of ['lift','fold','over','parallel'])b.drawerClick({frontType});
+ b.drawerClick({frontBrand:'Blum'});b.drawerClick({frontMethod:'push'});
+ assert.match(b.node('#frontMethods').innerHTML,/data-front-method="push"[^>]*disabled/);
+ assert.doesNotMatch(b.node('#frontSystem').innerHTML,/AVENTOS/);
+ b.drawerClick({frontApply:''});
+ assert.equal(b.run('getNode(selected).frontConfig.type'),'lift');
+ assert.equal(b.run('getNode(selected).frontConfig.rows[0].brand'),'GTV');
+ assert.equal(b.run('getNode(selected).frontConfig.rows[0].system'),'gas');
+ const d=drawerBench();d.click({tool:'drawers'});
+ assert.match(d.node('#drawerBrands').innerHTML,/data-brand="Blum"[^>]*disabled/);
+ d.drawerClick({brand:'Blum'});d.drawerChange('drawerSystem','legra');
+ assert.doesNotMatch(d.node('#drawerSystem').innerHTML,/LEGRABOX|TANDEM|MOVENTO/);
+ d.drawerClick({drawerApply:''});
+ assert.ok(d.run("getNode(selected).drawerConfig.rows.every(r=>r.brand==='GTV')"));
+});
+test('UI-30 · istniejący Blum pozostaje w szkicu, zmiana na GTV tylko po zatwierdzeniu',()=>{
+ for(const tool of ['front','drawers']){
+   const b=boot();
+   b.run(tool==='front'?"getNode(selected).frontConfig=FrontUI.preset('fold')":
+     "Object.assign(getNode(selected),{kind:'drawers',drawerConfig:{fit:'overlay',rows:[{brand:'Blum',system:'tandem',variant:'M'}]}})");
+   const snapshot=()=>b.run("JSON.stringify([project,hardware(),parts().map(p=>[p.sheet.cut,p.sheet.autoHoles])])");
+   const before=snapshot();b.click({tool});
+   assert.match(b.node('#modalBody').innerHTML,/Projekt z okuciami Blum/);
+   b.drawerClick({archive:'replace'});assert.equal(snapshot(),before);
+   b.drawerClick(tool==='front'?{frontCancel:''}:{drawerCancel:''});assert.equal(snapshot(),before);
+   b.click({tool});b.drawerClick({archive:'replace'});
+   b.drawerClick(tool==='front'?{frontApply:''}:{drawerApply:''});
+   const key=tool==='front'?'frontConfig':'drawerConfig';
+   assert.equal(b.run('getNode(selected).'+key+'.rows[0].brand'),'GTV');
+   b.click({act:'undo'});assert.equal(snapshot(),before);
+ }
+});
+test('UI-30 · tylko GTV, wszystkie osadzenia i rodzaje otwierania bez przejścia na Blum',()=>{
+ const b=boot();b.click({tool:'front'});
+ for(const type of ['slide','lift','drop','swing']){
+   b.drawerClick({frontType:type});
+   for(const fit of ['half','overlay','inset']){
+     b.drawerClick({frontFit:fit});
+     for(const method of ['push','handle','grip']){
+       b.drawerClick({frontMethod:method});
+       assert.doesNotMatch(b.node('#frontBrands').innerHTML,/data-front-brand="Blum" aria-pressed="true"/);
+       assert.doesNotMatch(b.node('#frontTechNote').textContent,/CLIP top|AVENTOS|BLUMOTION/);
+     }
+   }
+ }
 });

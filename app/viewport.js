@@ -488,7 +488,7 @@ const Studio3D=(()=>{
         links.push(pts=>{
           const end=point(pts);
           arm.position.copy(start).lerp(end,.5);
-          arm.scale.z=start.distanceTo(end);
+          arm.scale.z=Math.max(.001,start.distanceTo(end));
           arm.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),end.sub(start).normalize());
         });
       };
@@ -503,7 +503,27 @@ const Studio3D=(()=>{
         const u=cup?.u??(right?22:p.w-22);
         const y=plan.bore?.plate??(cfg.fit==='inset'?p.d+2:0)+37;
         for(const top of plan.axes){
-          const v=p.h-top,anchor=side(right,p.z+v,y);
+          const v=p.h-top;
+          if(asset?.cup){
+            const x=cell.x+(right?cell.w-asset.wallOffset:asset.wallOffset),z=p.z+v;
+            const center=[x,p.y+p.d+asset.size[1]/2-12,z],axis=new T.Vector3(0,0,1);
+            const angle=right?Math.PI:0;
+            modelAt(parent,asset,key,center,{...data,hingePart:'arm'},angle,axis);
+            const cupMesh=modelAt(parent,asset.cup,key,center,{...data,hingePart:'cup'},angle,axis);
+            // Rigid cup follows the inner face of the door, using the same pose as the board.
+            const origin=vec(p.x,p.y+p.d,p.z+p.h),rel=cupMesh.position.clone().sub(origin);
+            const initial=cupMesh.quaternion.clone(),turn=new T.Quaternion(),across=new T.Vector3(1,0,0);
+            const pin=vec(x,p.y+p.d+4,z),pinRel=pin.clone().sub(origin);
+            links.push(pts=>{
+              turn.setFromUnitVectors(across,pts[5].clone().sub(pts[4]).normalize());
+              cupMesh.position.copy(rel).applyQuaternion(turn).add(pts[4]);
+              cupMesh.quaternion.copy(initial).premultiply(turn);
+            });
+            // The connector illustrates the change in span. It is not a drilling reference.
+            link(x,p.y+p.d+4,z,pts=>pinRel.clone().applyQuaternion(turn).add(pts[4]),'#adb9c2');
+            continue;
+          }
+          const anchor=side(right,p.z+v,y);
           if(asset&&Math.max(...asset.size)<=200){
             const [w,depth]=asset.size;
             const inset=asset.wallOffset??w/2;

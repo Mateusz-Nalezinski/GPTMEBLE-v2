@@ -212,7 +212,8 @@ function normalize(){for(const f of project.furniture){const seen=new Set();for(
    return;
  }
  if(C()&&!getNode(selected)){selected=first(C().tree).id;selectionType='cell'}if(selectionType==='front'&&(!showFronts||!getNode(selected)||!FrontUI.config(getNode(selected)))){if(getNode(selected)?.axis)selected=first(getNode(selected)).id;selectionType='cell'}if(selectionType==='partition'&&!getNode(selected)?.axis)selectionType='cell'}
-const DRAFT_KEY='gptmeble-v2-draft-1'+(typeof location!=='undefined'&&/\/dev(?:\/|$)/.test(location.pathname)?'-preview':'');let draftStatus='Brak lokalnego zapisu';
+const gtvDemo=typeof location!=='undefined'&&location.search==='?demo=gtv';
+const DRAFT_KEY='gptmeble-v2-draft-1'+(gtvDemo?'-gtv':'')+(typeof location!=='undefined'&&/\/dev(?:\/|$)/.test(location.pathname)?'-preview':'');let draftStatus='Brak lokalnego zapisu';
 function validRoomDrawing(r){
  return Array.isArray(r.walls)&&r.walls.every(w=>w&&[w.x1,w.y1,w.x2,w.y2].every(Number.isFinite))
    &&Array.isArray(r.openings)&&r.openings.every(o=>o&&Object.hasOwn(roomSides,o.side)
@@ -292,7 +293,19 @@ function validProject(p){
 }
 function loadDraft(){try{const raw=localStorage.getItem(DRAFT_KEY);if(!raw)return;const d=JSON.parse(raw);if(!validProject(d.project))throw Error();project=d.project;level=['room','furniture','cabinet'].includes(d.level)?d.level:'cabinet';fi=Number.isInteger(d.fi)?d.fi:0;ci=Number.isInteger(d.ci)?d.ci:0;extraSelected=d.extraSelected||null;selected=d.selected;BoardMode.restore(d.boardMode);BoardUI.view(d.boardView||'front');selectionType=['cell','front','partition','panel','opening'].includes(d.selectionType)?d.selectionType:'cell';showFronts=!!d.showFronts;kitchenArm=d.kitchenArm||0;roomSide=Object.hasOwn(roomSides,d.roomSide)?d.roomSide:null;draftStatus='Przywrócono zapis lokalny'}catch{draftStatus='Zapis lokalny niedostępny lub uszkodzony'}}
 function saveDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(capture()));draftStatus='Zapisano lokalnie'}catch{draftStatus='Brak zapisu lokalnego · zapisz plik'}updateDraftStatus()}
-loadDraft();normalize();
+if(gtvDemo){
+ const c=newCab(600,720,563);
+ c.cabinetConfig=CabinetUI.defaults('counter');
+ c.tree=leaf('drawers');
+ c.tree.drawerConfig={version:1,fit:'overlay',rows:['H86','H120','H168'].map(variant=>
+   ({brand:'GTV',system:'axis',variant,method:'handle',nl:500}))};
+ project.name='GTV · AXIS PRO';
+ Object.assign(F(),{name:'Szafka z szufladami',cabinets:[c]});
+ ci=0;view='iso';
+}
+let freshGtvDemo=false;
+{const initial=project;loadDraft();freshGtvDemo=gtvDemo&&project===initial}
+normalize();
 const iconPaths={addExtra:'M4 5h24v22H4zM4 11h24M9 8h1M13 8h1M10 15h12v8H10z',addFiller:'M5 4h22v24H5zM5 4h5v24H5zM22 4h5v24h-5z',dishwasher:'M5 4h22v24H5zM5 10h22M10 8h1M14 8h1',washer:'M5 4h22v24H5zM5 10h22M16 19a6 6 0 1 0 .1 0',fridge:'M6 3h20v26H6zM6 20h20M10 9v8',gap:'M4 4h24v24H4zM4 16h24',upperCabinet:'M5 4h22v15H5zM16 4v15M5 25h22M13 25h6',cabLeft:'M26 16H6M13 9l-7 7 7 7',cabRight:'M6 16h20M19 9l7 7-7 7',wall:'M4 5h24v22H4z M4 12h24M4 20h24M12 5v7M20 12v8M12 20v7',door:'M7 28V4h18v24M7 4l13 4v20L7 28M16 17h1',window:'M5 5h22v22H5zM16 5v22M5 16h22',furniture:'M3 5h26v23H3zM16 5v23M6 17h7M19 11h7M19 19h7',cabinet:'M7 3h18v26H7zM10 6h12v20H10zM10 16h12',shelf:'M4 6v21M28 6v21M4 16h24v4H4z',divider:'M4 5h24v22H4zM14 5h4v22h-4z',drawers:'M5 5h22v23H5zM5 12h22M5 20h22M12 9h8M12 16h8M12 24h8',rail:'M3 7h26M16 7v4q4 0 3 3l-3 2-11 7h22l-11-7',front:'M5 4h22v24H5zM16 4v24M12 15v4M20 15v4',clear:'M7 20L20 7l7 7-13 13H7zM14 27h14',split:'M5 5h22v22H5zM5 16h22M16 5v22',move:'M16 3v26M3 16h26M12 7l4-4 4 4M12 25l4 4 4-4M7 12l-4 4 4 4M25 12l4 4-4 4',rotate:'M26 9a12 12 0 1 0 1 14M26 3v7h-7',copy:'M5 5h16v16H5zM12 12h16v16H12z',delete:'M6 8h20M12 8V4h8v4M9 8l2 20h10l2-20M14 12v12M18 12v12',filler:'M5 4h22v24H5zM5 4h5v24H5zM22 4h5v24h-5z',plinth:'M5 4h22v24H5zM5 23h22v5H5z',material:'M5 5h22v22H5zM10 5q-5 10 2 22M17 5q8 11 0 22M24 5q-6 10 0 22',size:'M4 10h24v12H4zM9 10v5M14 10v7M19 10v5M24 10v7'};
 function icon(k){k=({kitchenFurniture:'cabinet',rotateUnit:'rotate',tall:'cabinet',floorCab:'cabinet',cancelMode:'clear',cancelCopy:'clear',otherWall:'move',removeEquipment:'delete',removeFront:'delete',removePartition:'delete',copyEquipment:'copy',partitionSize:'size',shelfSettings:'shelf',frontVisibility:'front'})[k]||k;return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="'+(iconPaths[k]||iconPaths.size)+'"/></svg>'}
 function removablePartition(n){return !!(n?.axis&&[n.a,n.b].every(x=>!x.axis&&x.kind==='empty'&&!FrontUI.config(x)))}
@@ -2347,4 +2360,5 @@ $('#doc').onclick=e=>{
 CabinetSize.init();
 if(repairLegacyWallOffsets())saveDraft();
 render();resize();
+if(freshGtvDemo)PreviewMotion.toggle('drawer',C().tree.id,0);
 
