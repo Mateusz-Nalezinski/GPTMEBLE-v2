@@ -1,7 +1,7 @@
-# Przekazanie · UI-28 · 29.12.2026
+# Przekazanie · UI-30 · 29.12.2026
 
-Kod [6543af4](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/6543af4c2ac953806fdda1c40f8ce27895b72f8c) na podstawie develop 6e73d7c. Właściciel zlecił publikację na main. Rezerwacja zwolniona.
+Kod [b1139e0](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/b1139e0606150dd4c13655f71a3cf5b42b1e2bfe) na podstawie 28fedfb. Właściciel zlecił publikację na main. Rezerwacja zwolniona.
 
-- app/gtv-cad.js odpowiada za lokalny import i dobór. app/app.js, app/index.html i app/viewport.js podłączają panel i ruch. Bez zmian doboru technicznego i formatu projektu.
-- tests/prototype.test.cjs zawiera niezależne dane syntetyczne. node scripts/check.cjs lokalnie 251/251. Oddzielnie przetestowano prywatny ZIP i scenę Three.js w Node z zastępczym rendererem. AXIS PRO 500 mm dał przesunięcia 0, 250 i 500 mm. Bez testu GPU w przeglądarce.
-- [README.md](README.md) opisuje obsługę, [PRODUCT.md](PRODUCT.md) źródła i ograniczenia, [STATUS.md](STATUS.md) stan. Następny krok to odbiór UI-28 i sprawdzenie braków w [TASKS.md](TASKS.md). Nie dołączać brył do publikacji bez potwierdzonych praw.
+- app/gtv, gtv-library.js, gtv-cad.js i scripts/gtv-lite.py obsługują modele Lite. app/fitting-access.js, drawers.js, fronts.js, index.html i style.css ograniczają wybór marki, zachowując obliczenia starych projektów. Zasady w [PRODUCT.md](PRODUCT.md), obsługa w [README.md](README.md).
+- node scripts/check.cjs lokalnie 259/259. W tests/prototype.test.cjs testy aktywnej konfiguracji GTV i osobno dotychczasowych funkcji obu marek. W tests/gtv-assets.test.cjs kontrola geometrii po dekodowaniu. Powtórne generowanie identyczne bajtowo. Poza repo porównano pozycje trójkątów i granice każdej części ze wzorcem oraz dobór dla 217 wariantów. Bez odbioru WebGL i warsztatowego.
+- Następne kroki w [TASKS.md](TASKS.md) pod UI-28, UI-29 i DATA-02. Nie włączać Blum przy uzupełnianiu GTV.
