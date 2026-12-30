@@ -1,7 +1,7 @@
-# Przekazanie · UI-30 · 29.12.2026
+# Przekazanie · UI-31 · 30.12.2026
 
-Kod [b1139e0](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/b1139e0606150dd4c13655f71a3cf5b42b1e2bfe) na podstawie 28fedfb. Właściciel zlecił publikację na main. Rezerwacja zwolniona.
+Kod [2a42c59](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/2a42c59ab8c327bf596d0234bf0ad6652d21f76f), podstawa develop 835fff5. Rezerwacja zwolniona. Zgodnie z dyspozycją właściciela prace UI-31 tylko na develop.
 
-- app/gtv, gtv-library.js, gtv-cad.js i scripts/gtv-lite.py obsługują modele Lite. app/fitting-access.js, drawers.js, fronts.js, index.html i style.css ograniczają wybór marki, zachowując obliczenia starych projektów. Zasady w [PRODUCT.md](PRODUCT.md), obsługa w [README.md](README.md).
-- node scripts/check.cjs lokalnie 259/259. W tests/prototype.test.cjs testy aktywnej konfiguracji GTV i osobno dotychczasowych funkcji obu marek. W tests/gtv-assets.test.cjs kontrola geometrii po dekodowaniu. Powtórne generowanie identyczne bajtowo. Poza repo porównano pozycje trójkątów i granice każdej części ze wzorcem oraz dobór dla 217 wariantów. Bez odbioru WebGL i warsztatowego.
-- Następne kroki w [TASKS.md](TASKS.md) pod UI-28, UI-29 i DATA-02. Nie włączać Blum przy uzupełnianiu GTV.
+- W app zmieniono drawer-build.js, gtv-cad.js, gtv-library.js, gtv/, fronts.js, fitting-plan.js, panels.js, viewport.js, app.js oraz index.html. Generator offline w scripts/gtv-lite.py. Do Git trafiają tylko modele Lite.
+- node scripts/check.cjs — 264/264 lokalnie. tests/gtv-assets.test.cjs sprawdza 222 pliki Lite i próbki płyt ze 114 złożeń, tests/prototype.test.cjs sprawdza rozkrój, styki, osie i ruch. Bez odbioru w przeglądarce ani montażu próbnego.
+- [PRODUCT.md](PRODUCT.md) opisuje zasady i karty. Następne kontrole w [TASKS.md](TASKS.md) pod UI-31, DATA-04 i DATA-05. Zachować blokadę nowych rozwiązań Blum.
