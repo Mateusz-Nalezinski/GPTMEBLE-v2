@@ -66,7 +66,7 @@ const FrontUI=(()=>{
     if(slide){
       const sd=(c.w+28*(rows.length-1))/rows.length;
       for(const d of rows)Object.assign(d,{w:sd-7,h:c.h-40,x:c.x+3.5+d.index*(sd-28),y:c.y+20,
-        track:d.index%2,step:sd-28,depth:10+45*(d.index%2)});
+        track:d.index%2,step:(d.index%2||d.index===rows.length-1?-1:1)*(sd-28),depth:10+45*(d.index%2)});
     }
     const ok=rows.every(d=>d.w>=45&&d.h>=45&&(cfg.type!=='fold'||d.h>=93));
     // GTV SKR specifies a 2 mm joint. The cabinet reveal is unchanged.
@@ -185,8 +185,9 @@ const FrontUI=(()=>{
       if(l.problems.length||width<120||l.panels[0].h<32)return {reason:'Za mało miejsca na zawiasy SKR.'};
       // Symmetric preview locations, not a certified load rating or lifting kit.
       const inset=Math.min(100,width/4);
-      return {preview:'ZP-SKR-00-80',centres:[inset,width-inset],
-        reason:'GTV ZP-SKR-00-80 · połączenie skrzydeł, szczelina 2 mm. Szkic. Dobierz osobno podnoszenie, zawiasy górne i liczbę mocowań.'};
+      const hinge=hingeKits.GTV.hinge.codes.overlay;
+      return {preview:'ZP-SKR-00-80',centres:[inset,width-inset],foldLift:{hinge,inset},visuals:['ZP-SKR-00-80',hinge],
+        reason:'GTV ZP-SKR-00-80 · szczelina 2 mm. Szkic z dwoma ramionami i zawiasami górnymi. Dobierz zestaw podnoszenia i mocowania przed montażem.'};
     }
     if(r.system==='vim'){
       const width=l.rows[0].w;
@@ -242,10 +243,26 @@ const FrontUI=(()=>{
       const stay=gtvStay(r,l,c,mass,handle);
       if(l.problems.length||d.w<180||d.h<250||c.depth<100)return {...base,...stay};
       // A visual example does not select a hinge SKU, create a drilling plan or certify a force.
-      const gas={hinge:hingeKits.GTV.hinge.codes.overlay,inset:Math.min(100,d.w/4)};
+      const mount={H:237,L:60,C:12,pitch:24,side:25};
+      // Limit only the visual pose to the pivot span of the fully extended
+      // PD-G0 Lite. This does not change the 90° force table or mounting axes.
+      const rise=c.y-d.y,arm=rise+mount.L+mount.pitch/2,back=c.board+16.1;
+      const span=a=>Math.hypot(mount.side+c.board+arm*Math.sin(a)-back*Math.cos(a),
+        mount.H+rise-arm*Math.cos(a)-back*Math.sin(a));
+      const limit=Math.hypot(248.8,9.9);
+      let angle=Math.PI/2;
+      if(span(angle)>limit){
+        let lo=0,hi=angle;
+        for(let i=0;i<24;i++){
+          const mid=(lo+hi)/2;
+          if(span(mid)>limit)hi=mid;else lo=mid;
+        }
+        angle=lo;
+      }
+      const gas={mount,angle,hinge:hingeKits.GTV.hinge.codes.overlay,inset:Math.min(100,d.w/4)};
       if(!stay.code)return {...base,gas,visuals:['PD-G0_-N02_full_extension',gas.hinge],reason:'Szkic klapy gazowej. Nie dobrano siły. Sprawdź masę, wysokość i mocowania według tabeli GTV.'};
       return {...base,...stay,gas,visuals:[stay.code,gas.hinge],
-        parts:['90°','2 zawiasy górne w podglądzie, dobierz osobno']};
+        parts:['tabela 90°','podgląd do '+Math.round(gas.angle*180/Math.PI)+'°','2 zawiasy górne w podglądzie, dobierz osobno']};
     }
     if(cfg.type!=='swing')return {...base,...(r.brand==='Blum'?liftPlan(r,l,c,mass,handle):gtvStay(r,l,c,mass,handle))};
     const side=r.side==='left'?'l':'r',shared=c.ext[side]===c.board/2;

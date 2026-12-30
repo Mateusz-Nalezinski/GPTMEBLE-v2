@@ -3383,7 +3383,8 @@ test('UI-31 · SKR ma szczelinę 2, osie 14/32 i wspólny sworzeń przy otwieran
  b.run("C().tree.frontConfig=FrontUI.normalize({type:'fold'});showFronts=true");
  const requests=online29(b);sceneHarness(b);
  await wait29(b,"parts3.filter(m=>m.userData.part.cad==='ZP-SKR-00-80').length===4");
- assert.equal(requests.length,1);
+ await wait29(b,"parts3.filter(m=>m.userData.part.cadSource==='ZM-INHC09BEO').length===4");
+ assert.equal(requests.length,2);
  const sheets=b.run("parts().map(i=>i.sheet).filter(p=>p.role==='front').sort((a,b)=>b.z-a.z)");
  assert.equal(sheets.length,2);
  assert.equal(sheets[0].z-sheets[1].z-sheets[1].h,2);
@@ -3392,6 +3393,21 @@ test('UI-31 · SKR ma szczelinę 2, osie 14/32 i wspólny sworzeń przy otwieran
  assert.equal(sheets[0].axes[0].v,14);
  assert.equal(Math.abs(sheets[0].axes[0].u-sheets[0].axes[1].u),32);
  assert.equal(sheets[1].axes[0].v,sheets[1].h-14);
+ // Test actual openings through the two Lite wings, with solid metal as a control.
+ const windows=b.run(`(()=>{
+   const sheets=parts().map(i=>i.sheet).filter(p=>p?.role==='front');
+   return sheets.flatMap(p=>p.axes.filter(a=>a.source==='ZP-SKR-00-80').map(a=>{
+     const x=p.x+p.w-a.u,z=p.z+a.v;
+     const wings=parts3.filter(m=>m.userData.part.cad==='ZP-SKR-00-80').map(q=>{
+       const m=q.clone(false);m.updateMatrixWorld(true);return m;
+     });
+     const ray=dx=>new T3.Raycaster(new T3.Vector3(x+dx,z,1-p.y-p.d),
+       new T3.Vector3(0,0,-1),0,6).intersectObjects(wings,false).length>0;
+     return [ray(0),ray(-5)||ray(5)];
+   }));
+ })()`);
+ assert.equal(windows.length,8);
+ assert.ok(windows.every(([hole,plate])=>!hole&&plate),JSON.stringify(windows));
  for(const t of [0,.25,.5,.75,1]){
    const gap=b.run(`(()=>{const {cfg,l}=frontGroups(C())[0];
      const pins=l.panels.map(d=>{
@@ -3402,7 +3418,7 @@ test('UI-31 · SKR ma szczelinę 2, osie 14/32 i wspólny sworzeń przy otwieran
    assert.ok(gap<1e-5);
  }
  b.run("PreviewMotion.toggle('front',C().tree.id,0);render()");
- assert.ok(b.run("(()=>{const a=parts3.filter(m=>m.userData.part.hingePart).map(m=>m.getWorldPosition(new T3.Vector3()));return a[0].distanceTo(a[2])<.001&&a[1].distanceTo(a[3])<.001})()"));
+ assert.ok(b.run("(()=>{const a=parts3.filter(m=>m.userData.part.cad==='ZP-SKR-00-80').map(m=>m.getWorldPosition(new T3.Vector3()));return a[0].distanceTo(a[2])<.001&&a[1].distanceTo(a[3])<.001})()"));
 });
 test('UI-31 · HORIZON ma dwie strony i osiem osi, podpora do klapy w dół działa oddzielnie',async()=>{
  for(const [type,system,src] of [['lift','horizon','PD-H'],['drop','drop','PD-PD000-001']]){
@@ -3451,7 +3467,9 @@ test('UI-31 · GTV PRO ERGO 18 mm, dwa tory, wypełnienia z karty i osie bez eks
  assert.equal(q[1].y-q[0].y,45);
  assert.equal(b.run("frontGroups(C())[0].l.slide"),true);
  b.run('showFronts=true');sceneHarness(b);
- assert.equal(b.run("parts3.filter(m=>m.userData.part.fitting==='GTV PRO · szkic').length"),20);
+ const count=role=>b.run("parts3.filter(m=>m.userData.part.fitting==='GTV PRO · szkic'&&m.userData.part.slidePart==='"+role+"').length");
+ for(const role of ['A-WD-PRO','A-PG-18','wheel','hub','pin','adjuster','handle'])assert.equal(count(role),4);
+ assert.equal(count('guide'),8);assert.equal(count('track'),7);
  const position=()=>b.run("parts3.find(m=>m.userData.part.motion==='front'&&m.userData.part.index===0&&m.userData.part.panelId).position.x");
  const start=position();b.click({act:'opening'});assert.equal(position()-start,268);
  assert.equal(b.run("FrontUI.normalize({type:'slide',rows:[{brand:null,system:null}]}).rows[0].system"),null);
@@ -3486,6 +3504,8 @@ test('UI-32 · gazowy GTV i dwa zawiasy Lite przy zamknięciu, w trakcie ruchu i
  }
  assert.notEqual(open.cup,closed.cup);assert.notEqual(middle.lid,closed.lid);
  assert.ok(closed.length<middle.length&&middle.length<open.length);
+ assert.ok(Math.abs(open.length-Math.hypot(248.8,9.9))<.001);
+ assert.ok(b.run('frontGroups(C())[0].l.plans[0].gas.angle')<Math.PI/2);
 });
 test('UI-32 · wysoka klapa poza tabelą pokazuje szkic bez doboru i wierceń',async()=>{
  const b=auditCabinet();
@@ -3567,4 +3587,101 @@ test('UI-33 · GTV 90° wszystkie 24 progi siły z tabeli, uchwyt i wysokości p
    const p=plan(h,1);
    assert.ok(p.reason&&!p.code&&!p.qty);
  }
+});
+test('UI-34 · osie z rysunku przechodzą przez otwory w siatkach obu uchwytów gazowych',async()=>{
+ const b=auditCabinet();
+ b.run("C().h=406;C().tree.frontConfig=FrontUI.normalize({type:'lift',rows:[{brand:'GTV',system:'gas',massKg:1.8}]});showFronts=true");
+ online29(b);sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.userData.part.cadSource==='PD-G0_-N02_full_extension').length===4");
+ const q=b.run(`(()=>{
+   const sheets=parts().map(i=>i.sheet).filter(p=>p?.axes?.length);
+   return sheets.flatMap(p=>p.axes.map(a=>{
+     const side=a.face==='X+',m=parts3.find(m=>m.userData.part.gasPart===(side?'sidePlate':'lidPlate')).clone(false);
+     m.updateMatrixWorld(true);
+     const z=p.z+a.v,u=side?p.y+a.u:p.x+p.w-a.u;
+     const hit=dx=>new T3.Raycaster(side?new T3.Vector3(p.x+p.w-1,z,-u-dx):new T3.Vector3(u+dx,z,1-p.y-p.d),
+       side?new T3.Vector3(1,0,0):new T3.Vector3(0,0,-1),0,3.1).intersectObject(m,false).length>0;
+     return [a.face,u,z,hit(-3),hit(0),hit(3),p.autoHoles.length];
+   }));
+ })()`);
+ assert.deepEqual(JSON.parse(JSON.stringify(q)),[['X+',25,161,true,false,true,0],['Y+',30,328,true,false,true,0],['Y+',30,304,true,false,true,0]]);
+});
+test('UI-34 · dwa ramiona klapy mają stałe długości i wspólne przeguby podczas składania',()=>{
+ const b=auditCabinet();
+ b.run("C().tree.frontConfig=FrontUI.normalize({type:'fold'});showFronts=true");sceneHarness(b);
+ b.run("globalThis.requestAnimationFrame=fn=>{globalThis.step34=fn;return 1};PreviewMotion.toggle('front',C().tree.id,0)");
+ for(let t=0;t<=520;t+=40){
+   b.run('step34('+t+')');
+   const gap=b.run(`(()=>{
+     const find=k=>parts3.filter(m=>m.userData.part.foldPart===k);
+     const tip=(m,sign)=>new T3.Vector3(0,sign*m.scale.y/2,0).applyQuaternion(m.quaternion).add(m.position);
+     return find('elbow').map((j,i)=>Math.max(tip(find('upper')[i],1).distanceTo(j.position),
+       tip(find('fore')[i],-1).distanceTo(j.position),tip(find('fore')[i],1).distanceTo(find('shoe')[i].position)));
+   })()`);
+   assert.equal(gap.length,2);assert.ok(Math.max(...gap)<.001,JSON.stringify(gap));
+ }
+});
+test('UI-34 · narożnik lewy i prawy, prowadniki stałe, ruchome puszki i połączenie KT135',async()=>{
+ for(const hand of ['left','right']){
+   const b=kitchenKit('cornerFold','counter');b.click({level:'cabinet'});
+   b.run("C().cabinetConfig.hand='"+hand+"';showFronts=true");
+   online29(b);sceneHarness(b);
+   await wait29(b,"parts3.filter(m=>m.userData.part.cadSource==='ZM-HCKT165BE-S').length===4");
+   const pos=k=>b.run("parts3.filter(m=>m.userData.part.cornerPart==='"+k+"').map(m=>m.getWorldPosition(new T3.Vector3()).toArray().join())");
+   const arm=pos('arm').join(),cup=pos('cup').join(),joint=pos('KT135-cup').join();
+   assert.equal(pos('KT135-link').length,2);assert.equal(pos('KT135-plate').length,2);
+   b.run("PreviewMotion.toggle('kit',C().tree.id,0);render()");
+   assert.equal(pos('arm').join(),arm);assert.notEqual(pos('cup').join(),cup);
+   assert.notEqual(pos('KT135-cup').join(),joint);
+ }
+});
+test('UI-34 · kolizja tylko w środku łuku, obrót mebla i rozdzielenie wysokości',()=>{
+ const b=auditCabinet();
+ b.run(`Object.assign(F(),{x:1000,y:1000});C().tree.frontConfig=FrontUI.normalize({type:'swing'});showFronts=true;view='iso';
+ globalThis.requestAnimationFrame=()=>1;
+ globalThis.check34=()=>{PreviewMotion.sync();PreviewMotion.toggle('front',C().tree.id,0);
+ const hit=PreviewMotion.conflict();PreviewMotion.toggle('front',C().tree.id,0);return hit}`);
+ assert.equal(b.run('check34()'),'');
+ b.run('project.room.walls=[{x1:1280,y1:700,x2:1300,y2:700}]');
+ assert.match(b.run('check34()'),/ściana wewnętrzna/);
+ assert.match(b.node('#status').textContent,/kolizja/);
+ b.run('F().rotation=90');assert.equal(b.run('check34()'),'');
+ b.run('project.room.walls=[{x1:1810,y1:1280,x2:1810,y2:1300}]');
+ assert.match(b.run('check34()'),/ściana wewnętrzna/);
+ b.run(`F().rotation=0;project.room.walls=[];const other34=clone(F());Object.assign(other34,{id:uid(),x:1200,y:350});
+ Object.assign(other34.cabinets[0],{id:uid(),w:180,d:390,name:'Przeszkoda',tree:leaf()});project.furniture.push(other34)`);
+ assert.match(b.run('check34()'),/Przeszkoda/);
+ b.run("Object.assign(other34.cabinets[0].cabinetConfig,{location:'wall'});setLayout(other34,{upperHeight:1500})");
+ assert.equal(b.run('check34()'),'');
+ b.run('F().y=200');assert.match(b.run('check34()'),/ściana pomieszczenia/);
+});
+test('UI-34 · wszystkie skrzydła PRO reagują i poruszają wózek na własnym torze',()=>{
+ for(const n of [2,3,4]){
+   const b=auditCabinet();
+   b.run("C().w=1600;C().tree.frontConfig=FrontUI.normalize({type:'slide',rows:Array("+n+").fill({system:'pro18'})});showFronts=true");
+   sceneHarness(b);
+   for(let i=0;i<n;i++){
+     const x=()=>b.run("parts3.find(m=>m.userData.part.slidePart==='wheel'&&m.userData.part.index==="+i+").position.x");
+     const toggle=()=>b.run("PreviewMotion.toggle('front',C().tree.id,"+i+");render()");
+     const start=x();toggle();assert.ok(Math.abs(x()-start-b.run("frontGroups(C())[0].l.rows["+i+"].step"))<1e-6);
+     toggle();assert.equal(x(),start);
+   }
+ }
+});
+test('UI-34 · dwa skrzydła nie mogą zająć tego samego miejsca na jednym torze',()=>{
+ const b=auditCabinet();
+ b.run("C().w=1600;C().tree.frontConfig=FrontUI.normalize({type:'slide',rows:Array(3).fill({system:'pro18'})});showFronts=true;view='iso';render()");
+ const snapshot=b.run('JSON.stringify(project)');
+ b.run("PreviewMotion.toggle('front',C().tree.id,0);PreviewMotion.toggle('front',C().tree.id,2)");
+ assert.match(b.node('#status').textContent,/Tor zajęty/);
+ assert.equal(b.run("PreviewMotion.at('front',C().tree.id,2)"),0);
+ b.run("PreviewMotion.toggle('front',C().tree.id,0);PreviewMotion.toggle('front',C().tree.id,2)");
+ assert.equal(b.run("PreviewMotion.at('front',C().tree.id,2)"),1);
+ assert.equal(b.run('JSON.stringify(project)'),snapshot);
+});
+test('UI-34 · szuflada za przesuwnym frontem zgłasza kolizję i pozwala się zamknąć',()=>{
+ const b=motionBench();
+ b.run("C().tree.frontConfig=FrontUI.normalize({type:'slide',rows:Array(2).fill({system:'pro18'})});render();preview('drawer',0)");
+ assert.match(b.node('#status').textContent,/szuflada – drzwi przesuwne/);
+ b.run("preview('drawer',0)");assert.equal(b.run("PreviewMotion.at('drawer',C().tree.id,0)"),0);
 });

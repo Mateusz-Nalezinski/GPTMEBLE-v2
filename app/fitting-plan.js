@@ -134,6 +134,11 @@ const FittingPlan=(()=>{
        for(const dx of [-16,16])add(p,{face:'Y+',u:p.w-centre+dx,v:d.panel?p.h-14:14,source:plan.preview});
        if(!d.panel)add(p,{face:'Y+',u:p.w-centre,v:21,source:plan.preview+' · regulacja'});
      }
+   }else if(plan?.gas?.mount&&plan.code){
+     // GTV 2025 p. 117. The two lower side screws have no dimensioned pitch here.
+     const {H,L,C,pitch,side}=plan.gas.mount,top=p.h-(cell.y-d.y);
+     sideAxis(boards,cell,false,side,p.z+top-H+10,plan.code+' · górna oś');
+     for(const delta of [0,pitch])add(p,{face:'Y+',u:p.x+p.w-cell.x-C,v:top-L-delta,source:plan.code});
    }else if(plan?.vim){
      const {H,L}=plan.vim;
      for(const right of plan.qty===1?[false]:[false,true]){

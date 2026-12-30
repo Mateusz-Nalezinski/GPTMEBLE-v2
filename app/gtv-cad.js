@@ -31,6 +31,7 @@ const GtvCad=(()=>{
  function list(){
    const keys=new Set();
    for(const c of activeCabs()){
+     if(['cornerFold','cornerL'].includes(c.cabinetConfig?.purpose))keys.add('ZM-HCKT165-3DBEO-S');
      for(const {cfg,l} of frontGroups(c))for(const d of l.panels){
        const plan=l.plans[d.index];
        for(const key of plan?.visuals||[frontKey(cfg,d,plan)])keys.add(key);

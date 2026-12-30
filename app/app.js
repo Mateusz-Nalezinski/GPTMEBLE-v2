@@ -1599,8 +1599,7 @@ const PreviewMotion=(()=>{
     s.target=target;
     if(!target)for(const d of states.values())if(d.doors.includes(s))d.target=0;
   }
-  function advance(ms){
-    const rows=[...states.values()];
+  function advance(ms,rows=[...states.values()]){
     for(const s of rows){
       if(s.target===s.value)continue;
       if(s.target&&s.doors.some(f=>f.value<1))continue;
@@ -1615,16 +1614,80 @@ const PreviewMotion=(()=>{
     last=more?time:null;frame=more?requestAnimationFrame(tick):null;
     if(Studio3D.active())Studio3D.animate();else draw();
   }
+  // Check before animation, including intermediate poses in reduced-motion mode.
+  function conflict(){
+    if(![...states.values()].some(s=>s.target>s.value))return '';
+    const c=C(),room=RoomFit.motion(F(),c);
+    if(!room)return '';
+    const paths=[],copies=new Map([...states.values()].map(s=>[s,{...s}]));
+    const rows=[...copies.values()];
+    for(const s of rows)s.doors=s.doors.map(d=>copies.get(d));
+    function add(kind,id,index,pose,label){
+      const s=copies.get(states.get(key(kind,id,index)));
+      paths.push({pose,s,label,moves:s?.target>s?.value});
+    }
+    if(showFronts){
+      for(const {n,cfg,l} of frontGroups(c))for(const d of l.panels)
+        add('front',n.id,d.index,u=>movingFace(d,cfg,l,c,u),cfg.type==='slide'?'drzwi przesuwne':'front');
+      const corner=CornerUI.has(c)&&cornerModel(c);
+      (corner?corner.faces:kitFaces(c)).forEach((q,i)=>{
+        const d={x:q.x,y:c.h-q.z-q.h,h:q.h,w:q.w,row:{side:q.hand}};
+        add('kit',c.tree.id,q.index??i,u=>{
+          if(corner){
+            const p=CornerUI.pose(corner,q,u),cs=Math.cos(p.angle),sn=Math.sin(p.angle);
+            return [-q.d/2,q.d/2].flatMap(y=>[[-1,1],[1,1],[1,0],[-1,0]].map(([k,h])=>
+              [p.x+k*q.w/2*cs-y*sn,p.y+k*q.w/2*sn+y*cs,q.z+h*q.h]));
+          }
+          if(q.action==='pull')return movingFace({...d,depth:q.y-.83*(c.d-60)*u*u*(3-2*u)},{type:'fixed'},null,c,0);
+          return movingFace(d,{type:'swing'},null,c,q.action==='fixed'?0:u);
+        },'front narożny lub zabudowy');
+      });
+    }
+    const stacks=new Map();
+    for(const s of states.values())if(s.kind==='drawer'&&(s.target||s.value)){
+      if(!stacks.has(s.id))stacks.set(s.id,drawerGeometry(c,getNode(s.id)));
+      const d=stacks.get(s.id)?.rows[s.index],p=d?.build?.profile||d?.build?.front;
+      if(p)add('drawer',s.id,s.index,u=>{
+        const y=p.y-d.build.travel*u*u*(3-2*u);
+        return [y,y+p.d].flatMap(v=>[[0,1],[1,1],[1,0],[0,0]].map(([i,j])=>[p.x+i*p.w,v,p.z+j*p.h]));
+      },'szuflada');
+    }
+    // Replay the actual dependency order on a copy. A drawer waits for
+    // both doors, even if reduced motion skips all intermediate frames.
+    const dt=520/48;
+    for(let k=0;k<88;k++){
+      const more=advance(dt,rows);
+      const poses=paths.map(p=>room.body(p.pose(p.s?.value||0)));
+      for(let i=0;i<paths.length;i++)if(paths[i].moves){
+        const obstacle=room.hit(poses[i]);
+        if(obstacle)return paths[i].label+' – '+obstacle;
+        for(let j=0;j<paths.length;j++)if(j!==i&&room.intersects(poses[i],poses[j]))
+          return paths[i].label+' – '+paths[j].label;
+      }
+      if(!more)break;
+    }
+    return '';
+  }
   function play(){
+    const warning=conflict();
     if(typeof requestAnimationFrame!=='function'||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
       advance(600);advance(600);
     }else if(frame===null)frame=requestAnimationFrame(tick);
     render();
+    if(warning)notify('Możliwa kolizja przy otwieraniu. '+warning+'. Sprawdź wolne miejsce.');
   }
   function toggle(kind,id,index){
     sync();
     picked={kind,id,index};
     const s=entry(kind,id,index);
+    if(kind==='front'&&!s.target&&FrontUI.config(getNode(id))?.type==='slide'){
+      const l=frontGroups(C()).find(g=>g.n.id===id)?.l,d=l?.rows[index];
+      if(l?.slide&&d&&l.rows.some(other=>{
+        if(other===d||other.track!==d.track)return false;
+        const neighbor=states.get(key(kind,id,other.index));
+        return neighbor?.target&&Math.abs(d.x+d.step-other.x-other.step)<d.w+7;
+      }))return notify('Tor zajęty. Najpierw przesuń drugie skrzydło na miejsce.');
+    }
     if(kind==='front'||kind==='kit')door(s,1-s.target);
     else slide(s,1-s.target);
     play();
@@ -1653,17 +1716,17 @@ const PreviewMotion=(()=>{
       showFronts=true;showMounts=false;sync();
       kitFaces(C()).forEach((f,i)=>{if(f.action!=='fixed')door(entry('kit',C().tree.id,f.index??i),1)});
       for(const {n,cfg,l} of frontGroups(C()))if(cfg.type!=='slide'||l.slide)
-        cfg.rows.forEach((_,i)=>door(entry('front',n.id,i),1));
+        cfg.rows.forEach((_,i)=>{if(!l.slide||i%2===0&&i+1<l.rows.length)door(entry('front',n.id,i),1)});
     }
     play();
   }
   const matches=d=>!picked||!d.motion||d.id!==picked.id||d.motion!==picked.kind||d.index===picked.index;
-  return {sync,at,opening,toggle,all,matches,drawers,extended};
+  return {sync,at,opening,toggle,all,matches,drawers,extended,conflict};
 })();
 
 function movingFace(d,cfg,l,c,t){
  const open=t*t*(3-2*t),p=cabBoard(c),y=d.depth??(cfg.fit==='inset'?0:-p);
- const a=open*Math.PI/2,sw=cfg.type==='swing',flip=d.row.side==='right';
+ const a=open*(l?.plans?.[d.index]?.gas?.angle??Math.PI/2),sw=cfg.type==='swing',flip=d.row.side==='right';
  const pose=(u,v,b)=>{
    let X=d.x+u,Y=y+b,Z=c.h-d.y-v;
    if(sw){
@@ -1673,7 +1736,7 @@ function movingFace(d,cfg,l,c,t){
      X=d.x+(flip?d.w:0)+sign*(dist*Math.cos(angle)+b*Math.sin(angle));
      Y=y-dist*Math.sin(angle)+b*Math.cos(angle);
    }else if(cfg.type==='slide'&&d.step){
-     if(!d.track&&d.index+1<l.rows.length)X+=open*d.step;
+     X+=open*d.step;
    }else if(cfg.type==='parallel'){
      Z+=open*(d.h+25);Y-=Math.sin(a)*110;
    }else if(cfg.type==='fold'){
@@ -2152,7 +2215,8 @@ function hardware(){let arr=[];if(level!=='cabinet')for(const f of level==='room
  if(hasBaskets(c))arr.push([cabCode(c),c.cabinetConfig.baskets==='swing'?'Nerka':'Kosze wysuwane','1 zestaw do doboru']);
  if(CornerUI.has(c)){
    const m=cornerModel(c);if(m.error)continue;
-   arr.push([cabCode(c),m.diag?'Zawiasy do frontu skośnego':m.fold?'Zawiasy główne i łączące fronty':'Zawiasy do dwóch frontów narożnych','Do doboru']);
+   arr.push([cabCode(c),m.diag?'Zawiasy do frontu skośnego':'Zawiasy główne · szkic GTV HCKT 165°','Do doboru']);
+   if(m.fold)arr.push([cabCode(c),'Połączenie narożne · GTV ZP-KT135H2BE','Szkic · sprawdź układ i mocowania']);
    if(m.k.carousel)arr.push([cabCode(c),'Karuzela ¾','1 zestaw do doboru']);
    arr.push([cabCode(c),c.cabinetConfig.location==='wall'?'Zawieszki':'Nóżki','Do doboru']);continue;
  }
