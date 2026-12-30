@@ -1,7 +1,7 @@
-# Przekazanie · UI-31 · 30.12.2026
+# Przekazanie · UI-32 · 30.12.2026
 
-Kod [2a42c59](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/2a42c59ab8c327bf596d0234bf0ad6652d21f76f), podstawa develop 835fff5. Rezerwacja zwolniona. Zgodnie z dyspozycją właściciela prace UI-31 tylko na develop.
+Kod [e80f074](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/e80f074239b447e7c5a21c3dc0528561e07adcb9), podstawa develop 1e654fb. Rezerwacja zwolniona. Bez scalenia do main.
 
-- W app zmieniono drawer-build.js, gtv-cad.js, gtv-library.js, gtv/, fronts.js, fitting-plan.js, panels.js, viewport.js, app.js oraz index.html. Generator offline w scripts/gtv-lite.py. Do Git trafiają tylko modele Lite.
-- node scripts/check.cjs — 264/264 lokalnie. tests/gtv-assets.test.cjs sprawdza 222 pliki Lite i próbki płyt ze 114 złożeń, tests/prototype.test.cjs sprawdza rozkrój, styki, osie i ruch. Bez odbioru w przeglądarce ani montażu próbnego.
-- [PRODUCT.md](PRODUCT.md) opisuje zasady i karty. Następne kontrole w [TASKS.md](TASKS.md) pod UI-31, DATA-04 i DATA-05. Zachować blokadę nowych rozwiązań Blum.
+- app/fronts.js, app/gtv-cad.js, app/viewport.js, app/index.html i tests/prototype.test.cjs. Wykorzystano istniejące modele Lite. Nie dodano oryginałów ani nowych parametrów wiercenia.
+- node scripts/check.cjs — 267/267 lokalnie. Sprawdzono zamknięcie, ruch, otwarcie, szkic poza tabelą siły i „Pokaż wnętrze” na obiektach Three.js. Bez oceny obrazu WebGL.
+- [PRODUCT.md](PRODUCT.md) zawiera zasady podglądu. Dalsza weryfikacja w [TASKS.md](TASKS.md) pod UI-32. Sprawdzić ruch w szafce 600 × 406 z klapą 1,8 kg i szkic w szafce 600 × 720.

@@ -537,7 +537,7 @@ Wyniki poniżej dotyczą zawartości pobranej [paczki GTV](https://gtv.com.pl/ba
 | PD-PD000-001B | PD-PD000-001 |
 | PD-G0050/0060/0080/0100/0120/0150-02-N02 | PD-G0_-N02_full_extension |
 
-W szufladach podgląd ustawia osobno lewą i prawą stronę, pomija elementy przecinające środek zestawu demonstracyjnego i pokazuje formatki projektu. Podział na szynę stałą, pośrednią i ruchomą jest przybliżony. Nierozdzielny zawias i podnośnik mechaniczny są widoczne w pozycji zamkniętej, gazowy w pełnym otwarciu. W pozostałych pozycjach działa schemat. Weryfikacja obejmuje odczyt prywatnego ZIP, skończone normalne i obrysy siatek oraz wybrane sceny Three.js w Node. Nie potwierdza kolizji, położenia wszystkich mocowań ani fizycznej kinematyki.
+W szufladach podgląd ustawia osobno lewą i prawą stronę, pomija elementy przecinające środek zestawu demonstracyjnego i pokazuje formatki projektu. Podział na szynę stałą, pośrednią i ruchomą jest przybliżony. Nierozdzielny zawias i podnośnik mechaniczny są widoczne w pozycji zamkniętej. W pozostałych pozycjach działa schemat. Dla gazowego obowiązuje UI-32. Weryfikacja obejmuje odczyt prywatnego ZIP, skończone normalne i obrysy siatek oraz wybrane sceny Three.js w Node. Nie potwierdza kolizji, położenia wszystkich mocowań ani fizycznej kinematyki.
 
 #### UI-29 · domyślne modele GTV w aplikacji · 29.12.2026
 
@@ -589,3 +589,13 @@ W schemacie pozycję boku i szerokość uchwytu wyznacza krawędź odpowiedniej 
 - COCA półnakładany i COCA 165° korzystają wizualnie z INHC08 i HCKT 165°. Numer zamówienia i parametry montażowe pozostają przypisane do właściwego okucia.
 
 **Modele.** Osiem nowych plików GML1 z [bazy 3D GTV](https://gtv.com.pl/baza-wiedzy/bryly-3d/) zwiększa liczbę plików Lite do 222. Trzeci opcjonalny argument generatora UI-30 to lokalny katalog ośmiu plików GTV1 o nazwach według kluczy w skrypcie z rozszerzeniem .gtv. Bez niego zachowujemy gotowe modele frontów. Po sprawdzeniu skrótu źródła łączymy powtarzające się punkty, w PD-H pomijamy 14 części wewnętrznych i sprawdzamy obrys. Test wymaga formatu GML1 oraz zgodności współrzędnych z wzorcem Lite. Oryginały, pliki pośrednie i archiwa pozostają poza repozytorium zgodnie z UI-30.
+
+## UI-32 — widoczność klapy gazowej
+
+W widoku 3D klapa gazowa GTV ma siłownik oraz dwa poglądowe zawiasy na górnym wieńcu. „Otwórz fronty” pokazuje ruch, „Pokaż wnętrze” ukrywa płytę i pozostawia okucia w pozycji zamkniętej. Otwieranie klapy przesuwa puszki razem z frontem, prowadniki pozostają przy wieńcu. Brak plików Lite uruchamia schemat.
+
+Źródła to katalog GTV 2025, s. 117 (strona 119 PDF), tabela i rysunek dla 90°, oraz [GTV INDUSTRY PD-G0080-02-N02](https://gtv.com.pl/produkt/PD-G0080-02-N02/). Podnośnik wymaga osobnego zawiasu. Dla frontu nakładanego H wynosi 237 mm, L 60 mm, C 12 mm. Środek mocowania na boku leży 25 mm od przedniej krawędzi. Wymiary montażowe i środki przegubów w bryle są różnymi punktami.
+
+Wbudowany PD-G0_-N02_full_extension dzielimy w pamięci na dwa mocowania, tłoczysko i cylinder. Zachowujemy wszystkie osiem oryginalnych części modelu Lite bez skalowania. Rozstaw dwóch zawiasów i użycie bryły INHC09 są poglądowe. Animacja nie sprawdza skoku tłoka, wytrzymałości ani kinematyki zawiasu. Wymiary formatek pozostają bez zmian. Nie dodajemy otworów z podglądu ani zawiasów do zamówienia.
+
+Poza tabelą jednej sztuki wyświetlamy szkic bez przypisanej siły i kodu zamówienia. Warunkiem widoczności szkicu jest poprawny podział, szerokość min. 180 mm, wysokość min. 250 mm i głębokość min. 100 mm. To ograniczenia rysowania w aplikacji. Zakres techniczny podnośnika wynika wyłącznie z dokumentacji.
