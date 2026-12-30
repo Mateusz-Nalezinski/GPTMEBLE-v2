@@ -3153,7 +3153,9 @@ test('UI-28 · GTV gazowy, liczba mechanizmów zgodna z planem, brak montażu pr
  b.run("C().h=400;C().tree.frontConfig={type:'lift',rows:[{brand:'GTV',system:'gas',massKg:1}]};showFronts=true");
  sceneHarness(b);
  assert.equal(b.run('frontGroups(C())[0].l.plans[0].qty'),1);
- assert.equal(b.run("parts3.filter(m=>m.userData.part.component==='frontHardware').length"),3);
+ // Previously a box, a cover and a single link. Now one telescopic pair and its two plates.
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.component==='frontHardware'&&m.userData.part.gasPart).length"),4);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.hingePart==='arm').length"),2);
  b.run("C().tree.frontConfig.rows[0].massKg=10;render()");
  assert.equal(b.run("parts3.filter(m=>m.userData.part.component==='frontHardware').length"),0);
 });
@@ -3453,4 +3455,58 @@ test('UI-31 · GTV PRO ERGO 18 mm, dwa tory, wypełnienia z karty i osie bez eks
  const position=()=>b.run("parts3.find(m=>m.userData.part.motion==='front'&&m.userData.part.index===0&&m.userData.part.panelId).position.x");
  const start=position();b.click({act:'opening'});assert.equal(position()-start,268);
  assert.equal(b.run("FrontUI.normalize({type:'slide',rows:[{brand:null,system:null}]}).rows[0].system"),null);
+});
+test('UI-32 · gazowy GTV i dwa zawiasy Lite przy zamknięciu, w trakcie ruchu i po otwarciu',async()=>{
+ const b=auditCabinet();
+ b.run("C().h=406;C().tree.frontConfig=FrontUI.normalize({type:'lift',rows:[{brand:'GTV',system:'gas',massKg:1.8}]});showFronts=true");
+ const requests=online29(b);sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.visible&&m.userData.part.cadSource==='PD-G0_-N02_full_extension').length===4&&parts3.filter(m=>m.visible&&m.userData.part.cadSource==='ZM-INHC09BEO').length===4");
+ assert.equal(requests.length,2);
+ assert.equal(b.run("frontGroups(C())[0].l.plans[0].code"),'PD-G0080-02-N02');
+ const read=()=>b.run(`(()=>{
+   const items=parts3.filter(m=>m.visible&&m.userData.part.cad);
+   const one=name=>items.find(m=>m.userData.part.gasPart===name);
+   const hinge=part=>items.filter(m=>m.userData.part.hingePart===part);
+   const pos=m=>m.position.toArray().map(x=>Math.round(x*100)/100).join();
+   return {side:pos(one('sidePlate')),lid:pos(one('lidPlate')),
+     arm:hinge('arm').map(pos).join('|'),cup:hinge('cup').map(pos).join('|'),
+     length:one('piston').position.distanceTo(one('cylinder').position),
+     rigid:items.every(m=>m.scale.equals(new T3.Vector3(1,1,1))),
+     contacts:pos(one('piston'))===pos(one('sidePlate'))&&pos(one('cylinder'))===pos(one('lidPlate')),
+     count:items.length};
+ })()`);
+ const closed=read();assert.ok(closed.length>160&&closed.length<170);
+ b.run("globalThis.requestAnimationFrame=fn=>{globalThis.stepGas=fn;return 1};PreviewMotion.toggle('front',C().tree.id,0);stepGas(0);stepGas(70);stepGas(140);stepGas(210);stepGas(260)");
+ const middle=read();
+ b.run("stepGas(330);stepGas(400);stepGas(470);stepGas(520)");
+ const open=read();
+ for(const a of [closed,middle,open]){
+   assert.equal(a.count,8);assert.ok(a.contacts&&a.rigid);
+   assert.equal(a.side,closed.side);assert.equal(a.arm,closed.arm);
+ }
+ assert.notEqual(open.cup,closed.cup);assert.notEqual(middle.lid,closed.lid);
+ assert.ok(closed.length<middle.length&&middle.length<open.length);
+});
+test('UI-32 · wysoka klapa poza tabelą pokazuje szkic bez doboru i wierceń',async()=>{
+ const b=auditCabinet();
+ b.run("C().tree.frontConfig=FrontUI.normalize({type:'lift',rows:[{brand:'GTV',system:'gas'}]});showFronts=true");
+ const req=online29(b);sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.visible&&m.userData.part.preview&&m.userData.part.cad).length===8");
+ assert.equal(req.length,2);
+ const plan=b.run('frontGroups(C())[0].l.plans[0]');
+ assert.ok(plan.reason&&!plan.qty&&!plan.code);
+ assert.equal(b.run("parts().find(p=>p.sheet.role==='front').sheet.autoHoles.length"),0);
+ assert.doesNotMatch(b.run("JSON.stringify(hardware())"),/PD-G0|ZM-INHC/);
+});
+test('UI-32 · Pokaż wnętrze pozostawia gazowy i zawiasy bez płyty oraz bez klikalnego frontu',async()=>{
+ const b=auditCabinet();
+ b.run("C().h=406;C().tree.frontConfig=FrontUI.normalize({type:'lift',rows:[{brand:'GTV',system:'gas',massKg:1.8}]});showFronts=false");
+ online29(b);sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.visible&&m.userData.part.cad).length===8");
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.type==='front').length"),0);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.gasPart).length"),4);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.hingePart).length"),4);
+ b.run("showFronts=true;render()");
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.gasPart).length"),4);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.type==='front'&&m.userData.part.panelId).length"),1);
 });

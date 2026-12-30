@@ -233,6 +233,15 @@ const FrontUI=(()=>{
     const mass=r.massKg??area*c.board*r.density/1e9;
     const base={mass,estimated:r.massKg==null,handle};
     if(!l.ok)return {...base,reason:'Popraw wymiary.'};
+    if(cfg.type==='lift'&&r.brand==='GTV'&&r.system==='gas'){
+      const stay=gtvStay(r,l,c,mass,handle);
+      if(l.problems.length||d.w<180||d.h<250||c.depth<100)return {...base,...stay};
+      // A visual example does not select a hinge SKU, create a drilling plan or certify a force.
+      const gas={hinge:hingeKits.GTV.hinge.codes.overlay,inset:Math.min(100,d.w/4)};
+      if(!stay.code)return {...base,gas,visuals:['PD-G0_-N02_full_extension',gas.hinge],reason:'Szkic klapy gazowej. Nie dobrano siły. Sprawdź masę, wysokość i mocowania według tabeli GTV.'};
+      return {...base,...stay,gas,visuals:[stay.code,gas.hinge],
+        parts:['90°','2 zawiasy górne w podglądzie, dobierz osobno']};
+    }
     if(cfg.type!=='swing')return {...base,...(r.brand==='Blum'?liftPlan(r,l,c,mass,handle):gtvStay(r,l,c,mass,handle))};
     const side=r.side==='left'?'l':'r',shared=c.ext[side]===c.board/2;
     const fit=cfg.fit==='overlay'&&shared?'half':cfg.fit;
@@ -256,7 +265,7 @@ const FrontUI=(()=>{
   function summary(p){
     if(p.reason)return p.reason;
     const mass=(p.estimated?'~':'')+mm(p.mass+p.handle)+' kg';
-    return mass+' · '+(p.count?p.count+' zaw. · '+fits[p.fit]:p.qty+' × '+p.code);
+    return mass+' · '+(p.count?p.count+' zaw. · '+fits[p.fit]:p.qty+' × '+p.code)+(p.gas?' · 2 zawiasy w podglądzie, dobierz osobno':'');
   }
   function hardwareRows(cfg,l){
     const rows=cfg.rows.map((r,i)=>{

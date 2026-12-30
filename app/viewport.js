@@ -29,7 +29,9 @@ function resolveViewport(motion){
       const geometry=geometryByCabinet?.get(c)||CabinetUI.resolveConstruction(c,project.board);
       geometryByCabinet?.set(c,geometry);
       const model=PanelModel.item(f,full,a,geometry,!single&&PanelModel.skipToe(a,layout));
-      return {a,c,part,pose,bounds,...model,faces:showFronts?model.faces:[]};
+      // Interior view hides the flap but retains its gas spring and top hinges.
+      const gasInside=!locked&&!showFronts?model.faces.filter(g=>g.l.plans.some(p=>p.gas)):[];
+      return {a,c,part,pose,bounds,...model,gasInside,faces:showFronts?model.faces:[]};
     });
     const shared=single?[]:[...layout.worktops,...layout.plinths].filter(visible).map(p=>{
       const top=layout.worktops.includes(p),sheet=PanelModel.shared(f,p,top,full);
@@ -482,9 +484,9 @@ const Studio3D=(()=>{
       const {l,cfg,cell}=group,plan=l.plans[d.index],p=d.sheet;
       const links=[];
       const key=GtvCad.frontKey(cfg,d,plan),asset=GtvCad.mesh(T,key);
-      const cad=[],first=meshes.length,child=mesh.children.length;
-      const link=(x,y,z,point,color)=>{
-        const start=vec(x,y,z),arm=place(parent,[0,0,0],[12,10,1],color,data);
+      const cad=[],first=meshes.length,child=mesh?.children.length??0;
+      const link=(x,y,z,point,color,meta=data)=>{
+        const start=vec(x,y,z),arm=place(parent,[0,0,0],[12,10,1],color,meta);
         links.push(pts=>{
           const end=point(pts);
           arm.position.copy(start).lerp(end,.5);
@@ -498,7 +500,86 @@ const Studio3D=(()=>{
         place(parent,[right?x-13:x+4,offset-7,z-7],[9,16,14],'#778991',data);
         return x+sign*11;
       };
-      if(plan?.vim){
+      if(plan?.gas){
+        const {hinge,inset}=plan.gas;
+        const top=p.z+p.h-(cell.y-d.y),back=p.y+p.d;
+        const preview=!plan.code;
+        const info={...data,preview,component:preview?'frontPreview':'frontHardware'};
+        const fitting=GtvCad.mesh(T,hinge);
+        const origin=vec(p.x,back,p.z+p.h);
+        const turn=new T.Quaternion(),across=new T.Vector3(1,0,0);
+        const normal=new T.Vector3(0,0,1);
+        // Rotate a left-hand mounting plate onto the underside of the top board.
+        // The cups move with the rear surface, independently of the gas spring.
+        for(const x of [p.x+inset,p.x+p.w-inset]){
+          const arm={...info,hingePart:'arm'},cup={...info,hingePart:'cup'};
+          const level=top-(fitting?.wallOffset??5);
+          let cap;
+          if(fitting?.cup){
+            const centre=[x,back+fitting.size[1]/2-12,level];
+            modelAt(parent,fitting,hinge,centre,arm,-Math.PI/2,normal);
+            cap=modelAt(parent,fitting.cup,hinge,centre,cup,-Math.PI/2,normal);
+          }else{
+            place(parent,[x-12,back+4,top-12],[24,56,12],'#8b989e',arm);
+            cap=place(parent,[x-25,back,p.z+p.h-36],[50,4,30],'#b0bdc4',cup);
+            if(mesh)onFace(mesh,p,'Y+',p.x+p.w-x,p.h-22,35,6,'#768690',true);
+          }
+          const initial=cap.quaternion.clone(),rel=cap.position.clone().sub(origin);
+          links.push(pts=>{
+            const down=pts[7].clone().sub(pts[4]).normalize();
+            turn.setFromAxisAngle(across,Math.atan2(-down.z,-down.y));
+            cap.position.copy(rel).applyQuaternion(turn).add(pts[4]);
+            cap.quaternion.copy(initial).premultiply(turn);
+          });
+          link(x,back+6,level,pts=>pts[4].clone().lerp(pts[5],(x-p.x)/p.w)
+            .addScaledVector(pts[7].clone().sub(pts[4]).normalize(),21),'#9aa9ae',info);
+        }
+        // GTV 2025, p. 117, 90°: H=237, L=60, C=12. Ball seats are
+        // offsets in the supplied model, not pilot holes in the boards.
+        const x=cell.x+18.05;
+        const fixed=vec(x,25,top-237);
+        const lid=vec(x,back+16.1,top-72).sub(origin);
+        const parts=['sidePlate','piston','cylinder','lidPlate'];
+        const tag=i=>({...info,gasPart:parts[i]});
+        const spring=asset?.gas;
+        if(spring){
+          const bodies=spring.map((piece,i)=>modelAt(parent,piece,key,[0,0,0],tag(i)));
+          const initial=bodies.map(m=>m.quaternion.clone());
+          const reference=new T.Vector3(0,-9.9,248.8).normalize();
+          const offset=vec(...asset.shift);
+          bodies[0].position.copy(fixed).add(offset);
+          bodies[1].position.copy(bodies[0].position);
+          const bracket=new T.Quaternion().setFromAxisAngle(across,-Math.PI/2);
+          links.push(pts=>{
+            const end=lid.clone().applyQuaternion(turn).add(pts[4]);
+            const align=new T.Quaternion().setFromUnitVectors(reference,end.clone().sub(fixed).normalize());
+            for(const i of [1,2])bodies[i].quaternion.copy(initial[i]).premultiply(align);
+            bodies[2].position.copy(end).add(offset);
+            bodies[3].position.copy(bodies[2].position);
+            bodies[3].quaternion.copy(initial[3]).premultiply(bracket).premultiply(turn);
+          });
+        }else{
+          // Offline and draft previews use the same two anchor points.
+          place(parent,[cell.x,13,top-249],[18.05,24,24],'#85949c',tag(0));
+          const piston=place(parent,[0,0,0],[6,6,1],'#adbbc5',tag(1),null,rod);
+          const tube=place(parent,[0,0,0],[15,15,1],'#697d88',tag(2),null,rod);
+          const plate=place(parent,[0,0,0],[16,16,46],'#87969e',tag(3));
+          const up=new T.Vector3(0,1,0);
+          links.push(pts=>{
+            const end=lid.clone().applyQuaternion(turn).add(pts[4]);
+            const direction=end.clone().sub(fixed),length=direction.length();
+            direction.normalize();
+            const tubeLength=Math.min(138,length*.94),shaft=length-tubeLength;
+            piston.position.copy(fixed).addScaledVector(direction,shaft/2);
+            tube.position.copy(end).addScaledVector(direction,-tubeLength/2);
+            piston.scale.y=shaft;tube.scale.y=tubeLength;
+            piston.quaternion.setFromUnitVectors(up,direction);tube.quaternion.copy(piston.quaternion);
+            plate.position.copy(end).add(new T.Vector3(-6,0,8).applyQuaternion(turn));
+            plate.quaternion.copy(turn);
+          });
+        }
+        return pts=>{for(const move of links)move(pts)};
+      }else if(plan?.vim){
         // Keep both supplied poses rigid. Only the connecting links interpolate.
         const endPoses=[[],[]],level=p.z+2;
         for(const right of plan.qty===1?[false]:[false,true]){
@@ -725,6 +806,11 @@ const Studio3D=(()=>{
         m.matrixAutoUpdate=false;
         m.matrix.makeBasis(axis(1),axis(3).negate(),axis(4).negate());
         m.matrix.setPosition(pts[0].clone().lerp(pts[6],.5));m.matrixWorldNeedsUpdate=true;
+      }
+      for(const group of item.gasInside||[])for(const d of group.l.panels){
+        if(!group.l.plans[d.index]?.gas)continue;
+        const update=faceHardware(parent,null,group,d,{...part('cell',group.n.id),component:'frontHardware'});
+        update(movingFace(d,group.cfg,group.l,c,0).map(p=>vec(...p)));
       }
       for(const group of item.faces)for(const d of group.l.panels){
         const {n,cfg,l}=group;
