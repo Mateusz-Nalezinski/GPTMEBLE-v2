@@ -1,7 +1,7 @@
-# Przekazanie · UI-32 · 30.12.2026
+# Przekazanie · UI-33 · 30.12.2026
 
-Kod [e80f074](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/e80f074239b447e7c5a21c3dc0528561e07adcb9), podstawa develop 1e654fb. Rezerwacja zwolniona. Bez scalenia do main.
+Kod [6dcf639](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/6dcf6395eda1ed24c3ff76fa83272ced7f97fb68), podstawa b6fe011. Wydanie na main obejmuje UI-31–33. Rezerwacja zwolniona. Dalsza praca na aktualnym main.
 
-- app/fronts.js, app/gtv-cad.js, app/viewport.js, app/index.html i tests/prototype.test.cjs. Wykorzystano istniejące modele Lite. Nie dodano oryginałów ani nowych parametrów wiercenia.
-- node scripts/check.cjs — 267/267 lokalnie. Sprawdzono zamknięcie, ruch, otwarcie, szkic poza tabelą siły i „Pokaż wnętrze” na obiektach Three.js. Bez oceny obrazu WebGL.
-- [PRODUCT.md](PRODUCT.md) zawiera zasady podglądu. Dalsza weryfikacja w [TASKS.md](TASKS.md) pod UI-32. Sprawdzić ruch w szafce 600 × 406 z klapą 1,8 kg i szkic w szafce 600 × 720.
+- app/app.js, app/fronts.js, app/index.html i tests/prototype.test.cjs. Osobny przykład klapy gazowej, poprawione porównania masy z tabelą, głębokość VIM i obsługa niedostępnego PUSH.
+- node scripts/check.cjs — 271/271 lokalnie. Sprawdzono także działanie dwóch przykładowych projektów i zgodność geometrii modeli Lite w Node. Odbiór wizualny WebGL oraz montaż próbny pozostają otwarte.
+- [PRODUCT.md](PRODUCT.md) zawiera zasady. Kolejność kontroli i konkretne braki w [TASKS.md](TASKS.md) pod UI-33. Przed kolejną zmianą sprawdzić [wydaną wersję](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/revision.txt) i [Actions](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/actions/workflows/pages.yml).

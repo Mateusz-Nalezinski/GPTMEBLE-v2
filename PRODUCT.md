@@ -599,3 +599,12 @@ W widoku 3D klapa gazowa GTV ma siłownik oraz dwa poglądowe zawiasy na górnym
 Wbudowany PD-G0_-N02_full_extension dzielimy w pamięci na dwa mocowania, tłoczysko i cylinder. Zachowujemy wszystkie osiem oryginalnych części modelu Lite bez skalowania. Rozstaw dwóch zawiasów i użycie bryły INHC09 są poglądowe. Animacja nie sprawdza skoku tłoka, wytrzymałości ani kinematyki zawiasu. Wymiary formatek pozostają bez zmian. Nie dodajemy otworów z podglądu ani zawiasów do zamówienia.
 
 Poza tabelą jednej sztuki wyświetlamy szkic bez przypisanej siły i kodu zamówienia. Warunkiem widoczności szkicu jest poprawny podział, szerokość min. 180 mm, wysokość min. 250 mm i głębokość min. 100 mm. To ograniczenia rysowania w aplikacji. Zakres techniczny podnośnika wynika wyłącznie z dokumentacji.
+
+## UI-33 — kontrola doboru i publikacja
+
+Potwierdzenie właściciela z 30.12.2026. Każde wydanie trafia na main zgodnie z zasadami pracy w AGENTS.md. Po wdrożeniu sprawdzamy wynik GitHub Actions i zgodność [revision.txt](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/revision.txt) z wydanym commitem. Sam zapis na develop nie kończy wdrożenia.
+
+- GTV 2025 s. 117 (PDF 119). Siła dla jednej sztuki przy 90° uwzględnia masę uchwytu. Porównanie pomija wyłącznie błąd arytmetyki zmiennoprzecinkowej. Przykładowo 1,3 kg i 100 g przy 500 mm odpowiadają 80 N. Przy 101 g przechodzimy na 100 N. Wysokość światła min. 280 mm sprawdzamy niezależnie od wysokości frontu.
+- GTV 2025 s. 122–123 (PDF 124–125). Dla VIM P1 i P2 wymagana głębokość wewnętrzna wynosi co najmniej 80 mm. Poniżej tej wartości pozostaje szkic bez doboru i osi VIM.
+- Przy wyłączonym Blum podczas odczytu niedostępnego sposobu otwierania GTV stosujemy uchwyt, jeśli rodzina go obsługuje. Istniejące projekty z jawnie wpisaną marką Blum zachowują ustawienia.
+- Przykład ?demo=gas otwiera w 3D korpus 450 × 406 × 320 mm przy pierwszym wejściu. Autozapis przykładu jest niezależny od projektu użytkownika i przykładu AXIS PRO.

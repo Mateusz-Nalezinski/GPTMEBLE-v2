@@ -8,6 +8,7 @@ Prywatny projekt UI First: prosty edytor pomieszczeń, mebli i korpusów. To pro
 
 Otwórz `app/index.html` w aktualnej przeglądarce. Nie potrzeba instalacji, serwera ani konta. Lokalna biblioteka Three.js obsługuje wspólny model 2D i 3D. Przykładowy projekt szafy uruchamia się od razu.
 
+- [Otwórz klapę gazową GTV w 3D](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/?demo=gas). Pierwsze otwarcie pokazuje szafkę wiszącą z otwartą klapą. Wybierz „Pokaż wnętrze”, aby zobaczyć mechanizm w pozycji zamkniętej. Przykład ma własny zapis w przeglądarce. Pokazane zawiasy są poglądowe.
 - **GPTMEBLE Lite · GTV**. [Otwórz szafkę AXIS PRO w 3D](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/?demo=gtv). Na stronie modele pobierają się automatycznie po wyborze okucia GTV. Przykład ma własny zapis. Potrzebujesz WebGL 2 i obsługi DecompressionStream gzip. Przy uruchomieniu z dysku użyj lokalnego serwera HTTP w katalogu app albo zaimportuj plik w **Zestawienia → Okucia → Modele 3D GTV**. ZIP i własne pliki są opcjonalne. Przy braku modelu pozostaje schemat. Szczegóły w [PRODUCT.md](PRODUCT.md).
 - Kliknij nazwę projektu, aby otworzyć plik JSON lub utworzyć projekt. Wypróbuj **Nowy projekt → Przykłady i wzorce → Kuchnia L**.
 - Wybierz **Pomieszczenie** i kliknij nazwę ściany. Dwuklik szafki otwiera jej wnętrze. W 2D kółko myszy lub dwa palce zmieniają skalę. Przeciągnij tło po powiększeniu. Naciśnij wartość procentową, aby przywrócić cały widok.
