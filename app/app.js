@@ -491,7 +491,7 @@ function render(){
  const editBoards=C()&&!C().reference&&!BoardUI.has(C())&&!extraSelected?
    '<button class="edit-boards" data-act="editBoards">Edytuj płyty</button>':'';
  const openingButton=$('#openingButton');
- openingButton.hidden=!(view==='iso'&&level==='cabinet'&&C()&&(frontGroups(C()).some(g=>g.cfg.type!=='slide')||kitFaces(C()).some(f=>f.action!=='fixed')));
+ openingButton.hidden=!(view==='iso'&&level==='cabinet'&&C()&&(frontGroups(C()).some(g=>g.cfg.type!=='slide'||g.l.slide)||kitFaces(C()).some(f=>f.action!=='fixed')));
  openingButton.textContent=PreviewMotion.opening()?'Zamknij':'Otwórz fronty';
  const frontToggle=$('#frontVisibility');
  const visibleCabs=wallEditing()?wallEntries(roomSide).filter(e=>!e.a.extra).map(e=>e.a.c):activeCabs();
@@ -1643,7 +1643,7 @@ const PreviewMotion=(()=>{
     else{
       showFronts=true;showMounts=false;sync();
       kitFaces(C()).forEach((f,i)=>{if(f.action!=='fixed')door(entry('kit',C().tree.id,f.index??i),1)});
-      for(const {n,cfg} of frontGroups(C()))if(cfg.type!=='slide')
+      for(const {n,cfg,l} of frontGroups(C()))if(cfg.type!=='slide'||l.slide)
         cfg.rows.forEach((_,i)=>door(entry('front',n.id,i),1));
     }
     play();
@@ -1653,7 +1653,7 @@ const PreviewMotion=(()=>{
 })();
 
 function movingFace(d,cfg,l,c,t){
- const open=t*t*(3-2*t),p=cabBoard(c),y=cfg.fit==='inset'?0:-p;
+ const open=t*t*(3-2*t),p=cabBoard(c),y=d.depth??(cfg.fit==='inset'?0:-p);
  const a=open*Math.PI/2,sw=cfg.type==='swing',flip=d.row.side==='right';
  const pose=(u,v,b)=>{
    let X=d.x+u,Y=y+b,Z=c.h-d.y-v;
@@ -1663,11 +1663,20 @@ function movingFace(d,cfg,l,c,t){
      const sign=flip?-1:1,dist=flip?d.w-u:u;
      X=d.x+(flip?d.w:0)+sign*(dist*Math.cos(angle)+b*Math.sin(angle));
      Y=y-dist*Math.sin(angle)+b*Math.cos(angle);
+   }else if(cfg.type==='slide'&&d.step){
+     if(!d.track&&d.index+1<l.rows.length)X+=open*d.step;
    }else if(cfg.type==='parallel'){
      Z+=open*(d.h+25);Y-=Math.sin(a)*110;
    }else if(cfg.type==='fold'){
      const half=l.panels[0].h,gap=d.y-l.rows[0].y-half;
      const bend=a*.9,lower=d.panel===1;
+     if(d.row.system==='skr'&&lower){
+       const pin=half+gap/2,back=p+8.5;
+       // Both leaves rotate about the same physical pin, not the edge of a blank.
+       Y=y-(pin-v-gap/2)*Math.sin(bend)+b*Math.cos(bend);
+       Z=c.h-l.rows[0].y-(pin+v+gap/2)*Math.cos(bend)+(b-2*back)*Math.sin(bend);
+       return [X,Y,Z];
+     }
      const dist=lower?half+gap+v:v;
      Z=c.h-l.rows[0].y-dist*Math.cos(bend)-b*Math.sin(lower?-bend:bend);
      Y=y-(lower?half+gap-v:v)*Math.sin(bend)+b*Math.cos(bend);

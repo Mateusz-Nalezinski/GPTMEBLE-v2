@@ -292,15 +292,17 @@ const PanelModel=(()=>{
    const faces=frontGroups(c,source);
    for(const {n,cfg,l} of faces)for(const d of l.panels){
      const t=cabBoard(c),plan=l.plans[d.index];
-     const part={name:'Front drzwiczek',x:d.x,y:cfg.fit==='inset'?0:-t,z:c.h-d.y-d.h,w:d.w,d:t,h:d.h};
+     const part={name:'Front drzwiczek',x:d.x,y:d.depth??(cfg.fit==='inset'?0:-t),z:c.h-d.y-d.h,w:d.w,d:t,h:d.h};
      const key='front/'+n.id+'/'+d.index+'/'+(d.panel??0);
      const mounts=(plan?.axes||[]).map(offset=>({role:'hinge',fromTop:offset,side:d.row.side,
        fromEdge:plan.bore?.cup??null,drilling:null}));
      d.sheet=add(key,'front',part,'y',{...fronts,cutReady:l.ok,mounts,
-       hardware:[{type:cfg.type,brand:d.row.brand,system:d.row.system,code:plan?.kit?.code}]});
+       hardware:[{type:cfg.type,brand:d.row.brand,system:d.row.system,code:plan?.kit?.code??plan?.code??plan?.preview}]});
    }
    for(const {cfg,l,cell} of faces)if(cfg.type==='swing'&&l.ok)
      for(const d of l.panels)FittingPlan.hinge(d,l.plans[d.index],cell,boards);
+   for(const {cfg,l,cell} of faces)if(['lift','drop','fold','slide'].includes(cfg.type)&&l.ok)
+     for(const d of l.panels)if(d.row.brand==='GTV')FittingPlan.flap(d,l.plans[d.index],cell,boards);
    return {panels,geometry:g,boards,corner,kit,faces,nodes,drawers};
  }
  function extra(f,a,full=furnitureLayout(f)){

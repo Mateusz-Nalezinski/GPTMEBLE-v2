@@ -38,8 +38,8 @@ const DrawerBuild=(()=>{
        if(!spec)return null;
        return [...spec,75,87,24,10,22,false];
      }
-     case 'square':case 'modern':return [...({83:[96.5,84],146:[160,135],210:[224,199]}[h]),86,97,24,5,10,false];
-     case 'modernPro':return [{84:105,135:160,199:224}[h],h,75,87,24,inner?10:3,13,false];
+     case 'square':case 'modern':return [...({83:[96.5,84],146:[160,135],210:[224,199]}[h]),86,97,24,5,8.8,false];
+     case 'modernPro':return [{84:105,135:160,199:224}[h],h,75,87,24,inner?10:3,13.1,false];
      case 'metal':return [h+24,h-15,31,31,2,5,8,true];
      case 'tandem':return [v.min,{N:69,M:84,K:116,C:167,D:199}[k],75,87,24,3,9,false];
      case 'legra':return [v.min,{N:39,M:63,K:101,C:148,F:212}[k],35,38,10,3,['C','F'].includes(k)?24.4:23.4,true];
@@ -55,7 +55,7 @@ const DrawerBuild=(()=>{
      // Our construction: four walls. The inset base sits between both sides and both transverse walls.
      const ball=r.system==='ball',gtv=r.brand==='GTV',mov=r.system==='movento';
      const side=v.board||18,loss=ball?2*(side+(v.id==='heavy53'?19.5:12.7)):side===18?49:42;
-     const recess=ball?0:12;
+     const recess=ball?0:12; // GTV P2O specifies a maximum of 13 mm.
      const under=ball?0:gtv&&r.method==='push'?40-recess:(mov?28.5:27.5)-recess;
      const upper=ball?0:gtv?(r.method==='push'?6:10):7;
      return {...p,wood:true,ball,side,loss,recess,under,required:under+r.boxHeight+upper,
@@ -91,7 +91,9 @@ const DrawerBuild=(()=>{
    const bottomZ=z+p.under+(p.recess||0),baseX=x+(w-bottomWidth)/2;
    const backWidth=wood?bottomWidth:w-p.backLoss;
    const backHeight=wood?r.boxHeight-p.recess:p.back;
-   const backZ=bottomZ+(p.onTop?16:0);
+   // Vertical seating in the GTV assembly is independent of panel cutting dimensions.
+   const rise=p.system==='axis'?1:p.system==='modernPro'?({84:1.3,135:.7,199:.52}[v.h]):0;
+   const backZ=bottomZ+(p.onTop?16:rise);
    const backY=wood?y+boxDepth-wall:y+bottomDepth-(p.onTop?wall:0);
    if(Math.min(bottomWidth,backWidth,bottomDepth,backHeight)<=0||
       (!wood&&p.kind!=='single'&&backWidth<=2*(p.system==='axis'?9.5:9))||
@@ -104,8 +106,10 @@ const DrawerBuild=(()=>{
      const at=(offset,t)=>right?x+w-offset-t:x+offset;
      const railH=p.ball?v.h:Math.min(bottomZ-z,17);
      const railZ=p.ball?z+(r.boxHeight-railH)/2:z;
+     // The preview meets each cut edge, including the narrower back.
+     const gtv=p.brand==='GTV'&&!wood;
      const metalSide=p.kind==='single'?3:p.kind==='slim'?14:Math.min(28,p.bottomLoss/2-4);
-     const offset=p.kind==='slim'?Math.max(0,p.bottomLoss/2-metalSide):p.kind==='single'?12:4;
+     const offset=gtv?p.bottomLoss/2-metalSide:p.kind==='slim'?Math.max(0,p.bottomLoss/2-metalSide):p.kind==='single'?12:4;
      fitting('Prowadnica korpusu',at(0,railWidth*.6),y,railZ,railWidth*.6,nl,railH,dark,true);
      fitting('Szyna wysuwna',at(railWidth*.6,railWidth*.4),y,railZ+1,railWidth*.4,nl,railH-2,silver);
      if(wood){
@@ -119,7 +123,8 @@ const DrawerBuild=(()=>{
      const high=raised?Math.min(top,low+Math.min(v.h,91)):top;
      fitting('Bok metalowy',at(offset,metalSide),y,low,metalSide,depth,high-low,metal);
      fitting('Profil górny',at(offset,metalSide),y,high-2,metalSide,depth,2,silver);
-     fitting('Uchwyt tyłu',at(offset,metalSide),backY,low,metalSide,wall,top-low,dark);
+     const holder=gtv?p.backLoss/2-offset:metalSide;
+     fitting('Uchwyt tyłu',at(offset,holder),backY,low,holder,wall,top-low,dark);
      fitting('Zaczep frontu',at(offset,metalSide),y,low,metalSide,10,high-low,dark);
      if(raised&&top>high){
        const h=v.shape==='rail'?Math.min(top-high,10):top-high;

@@ -275,7 +275,7 @@ test('Obie marki · Kreator drzwiczek: cały korpus, podział, kliknięcie front
   b.click({tool:'front'});b.drawerClick({frontCancel:''});assert.equal(b.run('C().tree.frontConfig.rows.length'),2);
 });
 test('Drzwiczki: geometria 18/3, łamany, rodziny zgodne i niezależne od półek',()=>{
-  const b=boot();assert.equal(b.run('FrontUI.choices("fold","overlay","GTV","handle").length'),0);
+  const b=boot();assert.equal(b.run('FrontUI.choices("fold","overlay","GTV","handle").map(x=>x[0]).join()'),"skr");
   assert.equal(b.run('FrontUI.choices("fold","overlay","Blum","push").length'),0);
   const c=b.run('newCab(600,800,550)'); 
   b.run('globalThis.demoCab=newCab(600,800,550);globalThis.cell=drawerContext(demoCab,demoCab.tree.id);globalThis.cfg=FrontUI.normalize({rows:[{},{}]})');
@@ -3302,11 +3302,12 @@ test('UI-30 · wybór Blum jest wyłączony, także przez zdarzenia i po zmianie
  assert.match(html,/fitting-access\.js\?v=\d+/);
  b.click({tool:'front'});
  assert.match(b.node('#frontBrands').innerHTML,/data-front-brand="Blum"[^>]*disabled/);
- assert.doesNotMatch(b.node('#frontTypes').innerHTML,/data-front-type="(over|parallel|fold)"/);
+ assert.doesNotMatch(b.node('#frontTypes').innerHTML,/data-front-type="(over|parallel)"/);
+ assert.match(b.node('#frontTypes').innerHTML,/data-front-type="fold"/);
  assert.doesNotMatch(b.node('#frontSpecial').innerHTML,/Blum/);
  assert.match(b.node('#frontHingeKits').innerHTML,/INHC 2BAG/);
  b.drawerClick({frontMethod:'push'});
- for(const frontType of ['lift','fold','over','parallel'])b.drawerClick({frontType});
+ for(const frontType of ['fold','lift','over','parallel'])b.drawerClick({frontType});
  b.drawerClick({frontBrand:'Blum'});b.drawerClick({frontMethod:'push'});
  assert.match(b.node('#frontMethods').innerHTML,/data-front-method="push"[^>]*disabled/);
  assert.doesNotMatch(b.node('#frontSystem').innerHTML,/AVENTOS/);
@@ -3340,7 +3341,7 @@ test('UI-30 · istniejący Blum pozostaje w szkicu, zmiana na GTV tylko po zatwi
 });
 test('UI-30 · tylko GTV, wszystkie osadzenia i rodzaje otwierania bez przejścia na Blum',()=>{
  const b=boot();b.click({tool:'front'});
- for(const type of ['slide','lift','drop','swing']){
+ for(const type of ['slide','lift','fold','drop','swing']){
    b.drawerClick({frontType:type});
    for(const fit of ['half','overlay','inset']){
      b.drawerClick({frontFit:fit});
@@ -3351,4 +3352,105 @@ test('UI-30 · tylko GTV, wszystkie osadzenia i rodzaje otwierania bez przejści
      }
    }
  }
+});
+
+test('UI-31 · dno i plecy są liczone z LW i NL, boki i uchwyty schematu przylegają do płyt',()=>{
+ for(const [system,variant,lw,back,up,backUp] of [
+   ['axis','H86',75,87,22,23],['modern','H83',86,97,8.8,8.8],
+   ['square','H210',86,97,8.8,8.8],['modernPro','H135',75,87,13.1,13.8],
+   ['metal','H118',31,31,8,24]
+ ]){
+   const b=drawerExample({system,variant,nl:500});
+   for(const width of [450,600,812]){
+     b.run('C().w='+width);
+     const {boards,hardware,z,ok}=b.run('plan25().rows[0].build');
+     assert.ok(ok,system);
+     const [floor,rear]=boards;
+     assert.equal(floor.w,width-36-lw);assert.equal(rear.w,width-36-back);
+     assert.equal(floor.d,system==='metal'?498:476);
+     assert.ok(Math.abs(floor.z-z-up)<1e-5);assert.ok(Math.abs(rear.z-z-backUp)<1e-5);
+     for(const [name,q] of [['Bok metalowy',floor],['Uchwyt tyłu',rear]]){
+       const [a,b]=hardware.filter(h=>h.name===name);
+       assert.equal(a.x+a.w,q.x);assert.equal(b.x,q.x+q.w);
+     }
+   }
+ }
+});
+test('UI-31 · SKR ma szczelinę 2, osie 14/32 i wspólny sworzeń przy otwieraniu',async()=>{
+ const b=auditCabinet();
+ b.run("C().tree.frontConfig=FrontUI.normalize({type:'fold'});showFronts=true");
+ const requests=online29(b);sceneHarness(b);
+ await wait29(b,"parts3.filter(m=>m.userData.part.cad==='ZP-SKR-00-80').length===4");
+ assert.equal(requests.length,1);
+ const sheets=b.run("parts().map(i=>i.sheet).filter(p=>p.role==='front').sort((a,b)=>b.z-a.z)");
+ assert.equal(sheets.length,2);
+ assert.equal(sheets[0].z-sheets[1].z-sheets[1].h,2);
+ assert.equal(sheets[0].axes.length,6);assert.equal(sheets[1].axes.length,4);
+ assert.ok(sheets.every(s=>!s.autoHoles.length));
+ assert.equal(sheets[0].axes[0].v,14);
+ assert.equal(Math.abs(sheets[0].axes[0].u-sheets[0].axes[1].u),32);
+ assert.equal(sheets[1].axes[0].v,sheets[1].h-14);
+ for(const t of [0,.25,.5,.75,1]){
+   const gap=b.run(`(()=>{const {cfg,l}=frontGroups(C())[0];
+     const pins=l.panels.map(d=>{
+       const a=movingFace(d,cfg,l,C(),${t}).map(p=>new T3.Vector3(...p));
+       return a[d.panel?4:7].clone().addScaledVector(a[7].clone().sub(a[4]).normalize(),d.panel?-1:1)
+         .addScaledVector(a[4].clone().sub(a[0]).normalize(),8.5);
+     });return pins[0].distanceTo(pins[1])})()`);
+   assert.ok(gap<1e-5);
+ }
+ b.run("PreviewMotion.toggle('front',C().tree.id,0);render()");
+ assert.ok(b.run("(()=>{const a=parts3.filter(m=>m.userData.part.hingePart).map(m=>m.getWorldPosition(new T3.Vector3()));return a[0].distanceTo(a[2])<.001&&a[1].distanceTo(a[3])<.001})()"));
+});
+test('UI-31 · HORIZON ma dwie strony i osiem osi, podpora do klapy w dół działa oddzielnie',async()=>{
+ for(const [type,system,src] of [['lift','horizon','PD-H'],['drop','drop','PD-PD000-001']]){
+   const b=auditCabinet();
+   b.run("C().h=406;C().tree.frontConfig=FrontUI.normalize({type:'"+type+"',rows:[{system:'"+system+"',brand:'GTV',massKg:3}]});showFronts=true");
+   const req=online29(b);sceneHarness(b);
+   await wait29(b,"parts3.some(m=>m.userData.part.cadSource==='"+src+"')");
+   assert.equal(req.length,1);
+   const p=b.run("parts().find(i=>i.sheet.role==='front').sheet");
+   if(type==='lift'){
+     assert.equal(p.axes.length,8);
+     assert.equal(p.axes.map(o=>o.v).join(),'341,309,277,245,341,309,277,245');
+     assert.equal(b.run("parts3.filter(m=>m.userData.part.cadSource==='PD-H').length"),2);
+     assert.equal(b.run('frontGroups(C())[0].l.plans[0].code'),'PD-H-LIGHT-10');
+   }else assert.equal(b.run("parts().flatMap(i=>i.sheet.axes).filter(o=>o.source==='PD-PD000-001B').length"),2);
+   assert.equal(p.autoHoles.length,0);
+ }
+});
+test('UI-31 · VIM P1 i P2 zachowują nałożenie 2 mm, dobór i obie pozycje CAD',async()=>{
+ for(const [h,arm] of [[319,'P1'],[389,'P2']]){
+   const b=auditCabinet();
+   b.run("C().h="+h+";C().tree.frontConfig=FrontUI.normalize({type:'drop',rows:[{system:'vim'}]});showFronts=true");
+   assert.equal(b.run("frontGroups(C())[0].l.plans[0].code"),'PD-MDLIFT-'+arm+'-D');
+   const requests=online29(b);sceneHarness(b);
+   await wait29(b,"parts3.filter(m=>m.visible&&m.userData.part.cad?.endsWith('-PZ')).length===3");
+   const sheet=b.run("parts().find(p=>p.sheet.role==='front').sheet");
+   assert.equal(sheet.h,h-19);assert.equal(sheet.z,16);assert.equal(sheet.axes.length,4);
+   assert.equal(sheet.autoHoles.length,0);
+   assert.equal(requests.length,4);
+   b.run("PreviewMotion.toggle('front',C().tree.id,0);render()");
+   assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.cad?.endsWith('-PO')).length"),3);
+   assert.equal(b.run("parts3.filter(m=>m.visible&&m.userData.part.cad?.endsWith('-PZ')).length"),0);
+ }
+ const b=auditCabinet();
+ b.run("C().h=364;C().tree.frontConfig=FrontUI.normalize({type:'drop',rows:[{system:'vim'}]})");
+ assert.match(b.run("frontGroups(C())[0].l.plans[0].reason"),/VIM/);
+});
+test('UI-31 · GTV PRO ERGO 18 mm, dwa tory, wypełnienia z karty i osie bez eksportu frezu',()=>{
+ const b=auditCabinet();b.click({tool:'front'});b.drawerClick({frontType:'slide'});b.drawerClick({frontApply:''});
+ const q=b.run("parts().map(i=>i.sheet).filter(p=>p.role==='front').sort((a,b)=>a.y-b.y)");
+ assert.equal(q.length,2);
+ for(const p of q){
+   assert.equal(p.w,(564+28)/2-7);assert.equal(p.h,684-40);
+   assert.equal(p.axes.map(o=>o.u).join(),'50,239');assert.equal(p.autoHoles.length,0);
+ }
+ assert.equal(q[1].y-q[0].y,45);
+ assert.equal(b.run("frontGroups(C())[0].l.slide"),true);
+ b.run('showFronts=true');sceneHarness(b);
+ assert.equal(b.run("parts3.filter(m=>m.userData.part.fitting==='GTV PRO · szkic').length"),20);
+ const position=()=>b.run("parts3.find(m=>m.userData.part.motion==='front'&&m.userData.part.index===0&&m.userData.part.panelId).position.x");
+ const start=position();b.click({act:'opening'});assert.equal(position()-start,268);
+ assert.equal(b.run("FrontUI.normalize({type:'slide',rows:[{brand:null,system:null}]}).rows[0].system"),null);
 });

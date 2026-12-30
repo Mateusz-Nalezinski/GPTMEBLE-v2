@@ -28,19 +28,19 @@ const FrontUI=(()=>{
   function kitDescription(cfg,r,h){const k=hingeKit(cfg,r);if(!k)return '';const e=ejector(cfg,r,h);return k.order+' · komplet: '+k.contents+(e?' · osobny zestaw odbojnika: '+e:'');}
   const families={
     swing:{GTV:[['hinge','INHC 2BAG',['handle','grip']],['spring','BIDI 3D',['handle','grip']],['wide','HCKT 165°',['handle','grip']],['coca','COCA + odbojnik',['push']],['widePush','COCA 165° + odbojnik',['push']]],Blum:[['clip','CLIP top BLUMOTION 110°',['handle','grip']],['spring','CLIP top 110°',['handle','grip']],['tip','CLIP top 110° + TIP-ON',['push']],['widePush','CLIP top 155° + TIP-ON',['push']],['wide','CLIP top BLUMOTION 155°',['handle','grip']]]},
-    lift:{GTV:[['gas','Podnośnik gazowy',['handle','grip']],['mechanical','Podnośnik mechaniczny',['handle','grip']]],Blum:[['hk','AVENTOS HK top',['handle','grip','push']],['hki','AVENTOS HKi',['handle','grip','push']],['hks','AVENTOS HK-S',['handle','grip']],['hkxs','AVENTOS HK-XS',['handle','grip']]]},
-    drop:{GTV:[['drop','Mechanizm klapy opuszczanej',['handle','grip']]]},
-    fold:{Blum:[['hf','AVENTOS HF top',['handle','grip']]]},
+    lift:{GTV:[['gas','Podnośnik gazowy',['handle','grip']],['mechanical','Podnośnik mechaniczny',['handle','grip']],['horizon','HORIZON · cichy domyk',['handle','grip']]],Blum:[['hk','AVENTOS HK top',['handle','grip','push']],['hki','AVENTOS HKi',['handle','grip','push']],['hks','AVENTOS HK-S',['handle','grip']],['hkxs','AVENTOS HK-XS',['handle','grip']]]},
+    drop:{GTV:[['drop','Podpórka mechaniczna 90°',['handle','grip']],['vim','VIM · barek',['handle','grip']]]},
+    fold:{GTV:[['skr','SKR · zawias między frontami',['handle','grip']]],Blum:[['hf','AVENTOS HF top',['handle','grip']]]},
     over:{Blum:[['hs','AVENTOS HS top',['handle','grip']]]},
     parallel:{Blum:[['hl','AVENTOS HL top',['handle','grip']]]},
-    slide:{}
+    slide:{GTV:[['pro18','PRO · system bezramowy 18 mm',['handle','grip']]]}
   };
   function choices(type,fit,brand,method){return (families[type]?.[brand]||[]).filter(s=>s[2].includes(method)&&(type!=='swing'||!!hingeKits[brand]?.[s[0]]?.codes[fit]))}
   function normalize(cfg={}){
     const type=types[cfg.type]?cfg.type:'swing', fit=fits[cfg.fit]?cfg.fit:'overlay';
     const rows=(Array.isArray(cfg.rows)&&cfg.rows.length?cfg.rows:[{}]).slice(0,type==='swing'||type==='slide'?4:1).map((r,i)=>{
       let method=methods[r.method]?r.method:'handle',brand=r.brand==='Blum'?'Blum':'GTV';
-      if(type==='slide')return {weight:Math.max(.001,num(r.weight,1)),method:method==='push'?'handle':method,grip:clamp(num(r.grip,30),15,60),side:i%2?'right':'left',brand:null,system:null};
+      if(type==='slide')return {weight:Math.max(.001,num(r.weight,1)),method:method==='push'?'handle':method,grip:clamp(num(r.grip,30),15,60),side:i%2?'right':'left',brand:r.system==='pro18'?'GTV':null,system:r.system==='pro18'?'pro18':null};
       if(!choices(type,fit,brand,method).length){const other=brand==='GTV'?'Blum':'GTV';if(choices(type,fit,other,method).length)brand=other;else{method='handle';brand=choices(type,fit,brand,method).length?brand:other}}
       const systems=choices(type,fit,brand,method);
       return {density:r.density===760?760:680,massKg:Number.isFinite(r.massKg)&&r.massKg>0?r.massKg:null,
@@ -49,14 +49,27 @@ const FrontUI=(()=>{
     return {version:1,type,fit,rows};
   }
   function config(n){if(n.frontConfig)return normalize(n.frontConfig);const f=n.front;if(!f)return null;return normalize({type:f==='Klapa górna'?'lift':f==='Łamany'?'fold':f==='Przesuwny'?'slide':'swing',fit:f==='Wpuszczany'?'inset':f==='Półnakładany'?'half':'overlay'})}
+  const typeVim=cfg=>cfg.type==='drop'&&cfg.rows[0].system==='vim';
   function layout(cfg,c){
     const ext=cfg.fit==='inset'?{l:0,r:0,t:0,b:0}:c.ext;
     const edge=cfg.fit==='inset'?{l:c.gap,r:c.gap,t:c.gap,b:c.gap}:c.edge;
     const e={x:c.x-ext.l,y:c.y-ext.t,w:c.w+ext.l+ext.r,h:c.h+ext.t+ext.b};
     const space=e.w-edge.l-edge.r-c.gap*(cfg.rows.length-1),sum=cfg.rows.reduce((a,r)=>a+r.weight,0);let x=e.x+edge.l;
     const rows=cfg.rows.map((r,i)=>{const w=space*r.weight/sum,grip=r.method==='grip'?Math.max(0,r.grip-edge.t):0,h=e.h-edge.t-edge.b-grip,y=e.y+edge.t+grip;const d={x,y,w,h,row:r,index:i};x+=w+c.gap;return d});
+    // The GTV bar hinge requires 2 mm bottom overlay with 18 mm stock.
+    if(typeVim(cfg)&&c.board===18)rows[0].h=c.y+c.h+2-rows[0].y;
+    // GTV PRO with ERGO, 18 mm, no brush or upper/lower profiles.
+    // Preserve unprofiled panels in archived sketches.
+    const slide=cfg.type==='slide'&&rows.every(d=>d.row.system==='pro18')&&rows.length>=2&&c.board===18;
+    if(slide){
+      const sd=(c.w+28*(rows.length-1))/rows.length;
+      for(const d of rows)Object.assign(d,{w:sd-7,h:c.h-40,x:c.x+3.5+d.index*(sd-28),y:c.y+20,
+        track:d.index%2,step:sd-28,depth:10+45*(d.index%2)});
+    }
     const ok=rows.every(d=>d.w>=45&&d.h>=45&&(cfg.type!=='fold'||d.h>=93));
-    const panels=cfg.type==='fold'?rows.flatMap(d=>[{...d,h:(d.h-c.gap)/2,panel:0},{...d,y:d.y+(d.h+c.gap)/2,h:(d.h-c.gap)/2,panel:1}]):rows;
+    // GTV SKR specifies a 2 mm joint. The cabinet reveal is unchanged.
+    const joint=rows[0].row.system==='skr'?2:c.gap;
+    const panels=cfg.type==='fold'?rows.flatMap(d=>[{...d,h:(d.h-joint)/2,panel:0},{...d,y:d.y+(d.h+joint)/2,h:(d.h-joint)/2,panel:1}]):rows;
     const problems=[];
     if(!ok)problems.push('Brak miejsca na poprawny podział.');
     // cell.ext already halves only the edges shared with another opening.
@@ -80,11 +93,11 @@ const FrontUI=(()=>{
     }
     if(cfg.type==='swing'&&rows.length===2&&(rows[0].row.side!=='left'||rows[1].row.side!=='right'))
       problems.push('Ustaw zawiasy na zewnętrznych bokach pary drzwi.');
-    const l={envelope:e,rows,panels,space,ok,problems};
+    const l={envelope:e,rows,panels,space,ok,problems,slide};
     l.plans=rows.map(d=>frontPlan(cfg,c,l,d));
     return l;
   }
-  function resize(cfg,c,i,w){const l=layout(cfg,c),n=cfg.rows.length;if(n<2||!l.ok)return false;const j=i===n-1?i-1:i+1,total=l.rows[i].w+l.rows[j].w;const widths=l.rows.map(d=>d.w);widths[i]=clamp(num(w,widths[i]),45,total-45);widths[j]=total-widths[i];cfg.rows.forEach((r,k)=>{if(Math.abs(widths[k]-l.rows[k].w)>.001)r.massKg=null;r.weight=widths[k]});return true}
+  function resize(cfg,c,i,w){const l=layout(cfg,c),n=cfg.rows.length;if(n<2||!l.ok||l.slide)return false;const j=i===n-1?i-1:i+1,total=l.rows[i].w+l.rows[j].w;const widths=l.rows.map(d=>d.w);widths[i]=clamp(num(w,widths[i]),45,total-45);widths[j]=total-widths[i];cfg.rows.forEach((r,k)=>{if(Math.abs(widths[k]-l.rows[k].w)>.001)r.massKg=null;r.weight=widths[k]});return true}
   const family=(cfg,r)=>families[cfg.type]?.[r.brand]?.find(s=>s[0]===r.system)?.[1]||'Do doboru';
   // Blum 2027/28 PDF 10,18–21,30,36,42,46,52,58. Screw-on versions.
   const ranges={
@@ -163,6 +176,35 @@ const FrontUI=(()=>{
   function gtvStay(r,l,c,mass,handle){
     const kg=mass+handle,h=l.rows[0].h;
     const manual={reason:'Sprawdź wysokość, masę i mocowanie klapy w tabeli GTV.'};
+    if(r.system==='skr'){
+      const width=l.rows[0].w;
+      if(l.problems.length||width<120||l.panels[0].h<32)return {reason:'Za mało miejsca na zawiasy SKR.'};
+      // Symmetric preview locations, not a certified load rating or lifting kit.
+      const inset=Math.min(100,width/4);
+      return {preview:'ZP-SKR-00-80',centres:[inset,width-inset],
+        reason:'GTV ZP-SKR-00-80 · połączenie skrzydeł, szczelina 2 mm. Szkic. Dobierz osobno podnoszenie, zawiasy górne i liczbę mocowań.'};
+    }
+    if(r.system==='vim'){
+      const width=l.rows[0].w;
+      const arm=h>=250&&h<=340?'P1':h>=350&&h<=400?'P2':null;
+      if(!arm||width<120||width>900||c.board!==18||c.h<(arm==='P1'?140:210)||c.partial||l.problems.length)
+        return {reason:'VIM · płyta 18 mm, klapa 250–340 lub 350–400 mm, szerokość do 900 mm. Sprawdź kartę.'};
+      const count=width<=600||arm==='P1'&&width<=700&&h<=270?1:2;
+      const code='PD-MDLIFT-'+arm+'-D';
+      const inset=Math.min(100,width/4);
+      return {code,qty:count,kg,parts:['PD-MD-ZB-01-KPL','sprawdź liczbę zawiasów'],
+        vim:{H:arm==='P1'?63:115,L:arm==='P1'?58:89,centres:[inset,width-inset]},
+        visuals:[code+'-PZ',code+'-PO','PD-MD-ZB-01-PZ','PD-MD-ZB-01-PO']};
+    }
+    if(r.system==='horizon'){
+      const lf=h*(mass+2*handle);
+      const range=[['LIGHT',300,450,2,5,500,1350],['MEDIUM',300,650,2.8,7,1100,2250],
+        ['STRONG',350,650,4.5,10,2000,4050],['STRONG-PLUS',400,650,8,12,3500,5200]];
+      const choice=range.find(([,a,b,min,max,u,v])=>h>=a&&h<=b&&kg>=min&&kg<=max&&lf>=u&&lf<=v);
+      if(!choice||c.partial||l.problems.length||c.h<300||c.depth<200||l.envelope.w>1200||c.w<100||c.board<16||c.board>26)
+        return {reason:'HORIZON poza zakresem. Sprawdź wysokość, szerokość, głębokość i masę z uchwytem.'};
+      return {code:'PD-H-'+choice[0]+'-10',kg,lf,qty:1,parts:['komplet lewy + prawy','cichy domyk']};
+    }
     if(c.partial||l.problems.length||h<300||h>600)return manual;
     let code,qty=1;
     if(r.system==='gas'){
@@ -174,7 +216,7 @@ const FrontUI=(()=>{
       if(!force)return manual;
       code='PD-G'+String(force).padStart(4,'0')+'-02-N02';
     }else{
-      if(h>500)return manual;
+      if(h>500||c.depth<150||c.h<200)return manual;
       const i=Math.ceil((h-300)/50);
       if(kg<[1.5,1.5,1.25,1,.9][i]||kg>[12,9.4,7.8,6.7,6][i])return manual;
       qty=kg<=[6,4.6,3.7,3.2,3][i]?1:2;
@@ -183,7 +225,9 @@ const FrontUI=(()=>{
     return {kg,code,qty,parts:['90°','zawiasy do osobnego doboru']};
   }
   function frontPlan(cfg,c,l,d){
-    if(cfg.type==='slide')return {reason:'Dobierz system przesuwny.'};
+    if(cfg.type==='slide')return {reason:l.slide?
+      'GTV PRO · ERGO, zakładka 28 mm. A-WD-PRO + A-PG-18. Sprawdź tory, miejsce na prowadnice i frez pod wózek.':
+      'Szkic podziału. Dla GTV PRO wybierz 2–4 skrzydła i płytę 18 mm.'};
     const r=d.row,handle=r.method==='handle'?r.handleG/1000:0;
     const area=l.panels.filter(p=>p.index===d.index).reduce((a,p)=>a+p.w*p.h,0);
     const mass=r.massKg??area*c.board*r.density/1e9;
@@ -330,7 +374,7 @@ const FrontUI=(()=>{
     const availableType=type=>type==='slide'||!!families[type]?.GTV||FittingAccess.blum&&!!families[type]?.Blum;
     const supports=(type,fit,method)=>type==='slide'?method!=='push':
       Object.keys(families[type]||{}).some(b=>FittingAccess.accepts(b)&&choices(type,fit,b,method).length);
-    const fresh=(r,type,fit)=>({...r,brand:'GTV',system:null,method:supports(type,fit,r.method)?r.method:'handle'});
+    const fresh=(r,type,fit)=>({...r,brand:'GTV',system:type==='slide'?'pro18':null,method:supports(type,fit,r.method)?r.method:'handle'});
     if(FittingAccess.archived(root,initial,cancel,()=>{
       const type=availableType(initial.type)?initial.type:'lift';
       const rows=initial.rows.map(r=>r.brand==='Blum'?fresh(r,type,initial.fit):r);
@@ -420,8 +464,8 @@ const FrontUI=(()=>{
       $('#frontGripWrap').hidden=r.method!=='grip';$('#frontGrip').value=r.grip;$('#frontSideWrap').hidden=draft.type!=='swing'||(draft.rows.length===2&&active<0);$('#frontSides').innerHTML=btn('front-side','left','Lewa',r.side==='left')+btn('front-side','right','Prawa',r.side==='right');
       $('#frontBrands').innerHTML=['GTV','Blum'].map(b=>btn('front-brand',b,b,r.brand===b,!FittingAccess.accepts(b)||!choices(draft.type,draft.fit,b,r.method).length)).join('');
       const systems=choices(draft.type,draft.fit,r.brand,r.method);$('#frontSystemWrap').hidden=!systems.length||draft.type==='swing';$('#frontHingeWrap').hidden=draft.type!=='swing';$('#frontHingeKits').innerHTML=draft.type==='swing'?systems.map(([id])=>{const k=hingeKits[r.brand][id];return '<button type="button" class="drawer-variant" data-front-kit="'+id+'" aria-pressed="'+(r.system===id)+'">'+hingeArt(draft.fit,['wide','widePush'].includes(id),r.method==='push',k.pack,id)+'<b>'+k.name+'</b><small>'+k.label+'</small></button>'}).join(''):'';$('#frontSystem').innerHTML=systems.map(s=>'<option value="'+s[0]+'">'+s[1]+'</option>').join('');$('#frontSystem').value=r.system||'';
-      $('#frontTechNote').textContent=draft.type==='swing'?kitDescription({...draft,fit:l.plans[Math.max(0,active)].fit||draft.fit},r,l.rows[Math.max(0,active)]?.h):draft.type==='slide'?'System przesuwny do późniejszego doboru; pokazano tylko schemat podziału.':family(draft,r)+' · '+summary(l.plans[0])+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
-      $('#frontRemove').hidden=!scopes[scope].config;$('#frontAdvanced').hidden=!advanced;$('#frontWidthWrap').hidden=active<0||draft.rows.length<2;$('#frontWidth').value=active<0?'':mm(l.rows[active]?.w||0);
+      $('#frontTechNote').textContent=draft.type==='swing'?kitDescription({...draft,fit:l.plans[Math.max(0,active)].fit||draft.fit},r,l.rows[Math.max(0,active)]?.h):draft.type==='slide'?'GTV PRO · ERGO bez szczotki, bez profili C i kątowników. Wózki i tory pokazano poglądowo.':family(draft,r)+' · '+summary(l.plans[0])+(r.method==='push'?' Dostępne tylko potwierdzone rodziny.':'');
+      $('#frontRemove').hidden=!scopes[scope].config;$('#frontAdvanced').hidden=!advanced;$('#frontWidthWrap').hidden=l.slide||active<0||draft.rows.length<2;$('#frontWidth').value=active<0?'':mm(l.rows[active]?.w||0);
       $('#frontSummary').innerHTML='<strong>'+types[draft.type]+'</strong> · '+[...new Set(l.plans.map(p=>fits[p.fit||draft.fit]))].join(' / ')+' · '+l.panels.length+(l.panels.length===1?' front':' fronty')+'<br>'+l.plans.map((p,i)=>summary(p)+(!p.reason&&draft.rows[i].method==='handle'&&!draft.rows[i].handleG?' · bez masy uchwytu':'')).join('<br>');
       $('[data-front-apply]').disabled=!l.ok;$('[data-front-apply]').textContent=l.problems.length||l.plans.some(p=>p.reason)?'Zapisz szkic':'Zatwierdź';$('#frontWarning').textContent=[...l.problems,scopes[scope].warning].filter(Boolean).join(' ');$('#frontNotice').textContent=notice;draw();
     }
@@ -434,11 +478,20 @@ const FrontUI=(()=>{
           if(!FittingAccess.blum)return fresh(row,type,fit);
           return type==='lift'?{...row,brand:'Blum',system:'hk'}:row;
         });
+        if(type==='slide'&&!FittingAccess.blum&&rows.length===1)rows.push({...rows[0],side:'right'});
         draft=normalize({...draft,type,fit,rows});active=-1;
+        if(!FittingAccess.blum&&['lift','drop'].includes(type)&&L().plans[0].reason){
+          const original=draft;
+          for(const system of type==='lift'?['mechanical','horizon']:['vim']){
+            draft=normalize({...original,rows:[{...original.rows[0],system}]});
+            if(!L().plans[0].reason)break;
+            draft=original;
+          }
+        }
       }
       if(d.frontFit&&(draft.type==='swing'||d.frontFit==='overlay'))draft=normalize({...draft,rows:draft.rows.map(r=>({...r,massKg:null})),fit:d.frontFit});
       if(d.frontMethod&&supports(draft.type,draft.fit,d.frontMethod)){const old=current().brand;edit({method:d.frontMethod});if(current().brand!==old)notice='Zmieniono producenta na zgodny z wybranym sposobem otwierania.'}
-      if(d.frontBrand&&FittingAccess.accepts(d.frontBrand)&&choices(draft.type,draft.fit,d.frontBrand,current().method).length)edit({brand:d.frontBrand,system:null});
+      if(d.frontBrand&&draft.type!=='slide'&&FittingAccess.accepts(d.frontBrand)&&choices(draft.type,draft.fit,d.frontBrand,current().method).length)edit({brand:d.frontBrand,system:null});
       if(d.frontKit&&choices(draft.type,draft.fit,current().brand,current().method).some(s=>s[0]===d.frontKit))edit({system:d.frontKit});
       if(d.frontSide){if(draft.rows.length===2&&active<0)notice='Zaznacz pojedynczy front.';else edit({side:d.frontSide})}
       if(d.frontCount)count(draft.rows.length+Number(d.frontCount));

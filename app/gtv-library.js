@@ -2,6 +2,14 @@
 // GPTMEBLE Lite · source CAD by GTV Poland S.A. · visual geometry only. Static same-origin files, never a project URL.
 const GtvLibrary=(()=>{
  const assets=new Map([
+   ['PD-MD-ZB-01-PO',['0d55da859c',239800,142692]],
+   ['PD-MD-ZB-01-PZ',['e79f288583',236980,141102]],
+   ['PD-MDLIFT-P1-D-PO',['c4b94a8870',159396,95738]],
+   ['PD-MDLIFT-P1-D-PZ',['9d2f08ccfe',158784,95636]],
+   ['PD-MDLIFT-P2-D-PO',['b340387d4d',184632,110772]],
+   ['PD-MDLIFT-P2-D-PZ',['56e2b35163',184680,110780]],
+   ['ZP-SKR-00-80',['5b3a9e5bea',150056,93892]],
+   ['PD-H',['552327090b',3831620,2474002]],
    ['MP-054350-10',['c48ae1854f',624900,395258]],
    ['MP-054400-10',['61f31d6947',633648,400348]],
    ['MP-054450-10',['dcb975cbef',624816,395244]],

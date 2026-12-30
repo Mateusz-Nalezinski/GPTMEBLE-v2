@@ -123,11 +123,45 @@ const FittingPlan=(()=>{
    d.build.pattern={points,anchors};
    return points.every(q=>q.valid);
  }
+ // Catalogue dimensions only. No pilot depth is inferred from a metal hole.
+ function flap(d,plan,cell,boards){
+   const p=d.sheet;
+   if(d.step&&p.w>=140&&p.h>=70){
+     for(const u of [50,p.w-50])add(p,{face:'Y+',u,v:35,source:'A-WD-PRO · oś wózka, frez wg karty'});
+   }else if(plan?.preview==='ZP-SKR-00-80'){
+     // 2 mm joint, 14 mm from the edge and 32 mm between fixings.
+     for(const centre of plan.centres){
+       for(const dx of [-16,16])add(p,{face:'Y+',u:p.w-centre+dx,v:d.panel?p.h-14:14,source:plan.preview});
+       if(!d.panel)add(p,{face:'Y+',u:p.w-centre,v:21,source:plan.preview+' · regulacja'});
+     }
+   }else if(plan?.vim){
+     const {H,L}=plan.vim;
+     for(const right of plan.qty===1?[false]:[false,true]){
+       for(const y of [35,55])for(const offset of [0,20])
+         sideAxis(boards,cell,right,y,p.z+2+H+offset,plan.code);
+       const u=right?p.x+p.w-cell.x-cell.w+11: p.x+p.w-cell.x-11;
+       for(const v of [L-16,L+16])add(p,{face:'Y+',u,v,source:plan.code});
+     }
+     // The hinge cup is open at the edge. A full through-circle is not a valid milling operation.
+     for(const x of plan.vim.centres)add(p,{face:'Y+',u:p.w-x,v:8.5,source:'PD-MD-ZB-01-KPL · szablon'});
+   }else if(d.row.system==='horizon'&&plan?.code){
+     // NF is measured independently on each edge. Y+ is viewed from the rear.
+     const top=cell.y-d.y;
+     for(const x of [cell.x+12,cell.x+cell.w-12])
+       for(let i=0;i<4;i++)add(p,{face:'Y+',u:p.x+p.w-x,v:p.h-top-44-32*i,source:plan.code});
+   }else if(['mechanical','drop'].includes(d.row.system)&&plan?.code==='PD-PD000-001B'){
+     const down=d.row.system==='drop';
+     const level=down?p.z+(d.y+d.h-cell.y-cell.h)+159:p.z+p.h-(cell.y-d.y)-164;
+     for(const right of plan.qty===1?[false]:[false,true]){
+       for(const delta of [0,32])sideAxis(boards,cell,right,37,level+(down?delta:-delta),plan.code);
+     }
+   }
+ }
  function drawer(d,cell,boards){
    const {points,anchors}=d.build.pattern;
    for(const {role,op} of points)add(role==='drawerFront'?d.sheet:d.sheets.find(p=>p.role===role),op);
    for(const a of anchors)sideAxis(boards,cell,a.right,a.y,a.z,a.source);
  }
  const work=p=>[...p.holes,...p.autoHoles,...p.milling,...p.autoMilling,...p.axes];
- return {hinge,pattern,drawer,work};
+ return {hinge,flap,pattern,drawer,work};
 })();

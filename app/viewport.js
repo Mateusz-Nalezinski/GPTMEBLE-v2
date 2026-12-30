@@ -498,7 +498,60 @@ const Studio3D=(()=>{
         place(parent,[right?x-13:x+4,offset-7,z-7],[9,16,14],'#778991',data);
         return x+sign*11;
       };
-      if(cfg.type==='swing'&&plan?.axes){
+      if(plan?.vim){
+        // Keep both supplied poses rigid. Only the connecting links interpolate.
+        const endPoses=[[],[]],level=p.z+2;
+        for(const right of plan.qty===1?[false]:[false,true]){
+          const x=cell.x+(right?cell.w-11:11);
+          link(x,45,level+plan.vim.H+10,pts=>pts[4].clone().lerp(pts[5],(x-p.x)/p.w)
+            .lerp(pts[7].clone().lerp(pts[6],(x-p.x)/p.w),1-plan.vim.L/p.h),'#8f999f');
+        }
+        for(const phase of [0,1]){
+          const stayKey=plan.visuals[phase],hingeKey=plan.visuals[phase+2];
+          const stay=GtvCad.mesh(T,stayKey),hinge=GtvCad.mesh(T,hingeKey);
+          if(stay){
+            const [a,b,c]=stay.centre;
+            for(const right of plan.qty===1?[false]:[false,true]){
+              const x=cell.x+(right?cell.w-11-c:11+c);
+              const body=modelAt(parent,stay,stayKey,[x,45-a,level+plan.vim.H+10+b],data);
+              if(!right)body.scale.z=-1;
+              endPoses[phase].push(body);
+            }
+          }
+          if(hinge){
+            const [a,b,c]=hinge.centre;
+            for(const x of plan.vim.centres)
+              endPoses[phase].push(modelAt(parent,hinge,hingeKey,[p.x+x-a,8.5-c,level-b],data));
+          }
+        }
+        const arms=meshes.slice(first,first+links.length);
+        return (pts,u=0)=>{
+          links.forEach(move=>move(pts));
+          const phase=u===0?0:u===1?1:-1;
+          endPoses.forEach((items,i)=>items.forEach(m=>m.visible=i===phase));
+          for(const m of arms)m.visible=!endPoses[phase]?.some(a=>a.userData.part.cad.startsWith('PD-MDLIFT-'));
+        };
+      }else if(plan?.preview==='ZP-SKR-00-80'){
+        const lower=!!d.panel,wing=asset?.wings?.[lower?1:0];
+        const pinZ=lower?p.z+p.h+1:p.z-1;
+        const axis=new T.Vector3(1,0,0);
+        for(const x of plan.centres){
+          const pos=[p.x+x,p.y+p.d+8.5,pinZ];
+          const piece=wing?modelAt(parent,wing,key,pos,{...data,hingePart:lower?'lower':'upper'}):
+            place(parent,[pos[0]-22.5,pos[1]-8.5,pos[2]-(lower?30:0)],[45,3,30],'#aab4bb',data);
+          const initial=piece.quaternion.clone();
+          links.push(pts=>{
+            const edge=lower?4:7;
+            const down=pts[7].clone().sub(pts[4]).normalize();
+            const inside=pts[4].clone().sub(pts[0]).normalize();
+            const pin=pts[edge].clone().lerp(pts[lower?5:6],x/p.w).addScaledVector(down,lower?-1:1).addScaledVector(inside,8.5);
+            piece.position.copy(pin);
+            if(!wing)piece.position.addScaledVector(down,lower?15:-15).addScaledVector(inside,-7);
+            piece.quaternion.copy(initial).premultiply(new T.Quaternion().setFromAxisAngle(axis,Math.atan2(-down.z,-down.y)));
+          });
+        }
+        // SKR joins the two leaves only. Do not depict an unverified lifting kit.
+      }else if(cfg.type==='swing'&&plan?.axes){
         const right=d.row.side==='right',cup=p.autoHoles.find(o=>o.diameter===35);
         const u=cup?.u??(right?22:p.w-22);
         const y=plan.bore?.plate??(cfg.fit==='inset'?p.d+2:0)+37;
@@ -537,17 +590,29 @@ const Studio3D=(()=>{
           link(anchor,y,p.z+v,pts=>pts[4].clone().lerp(pts[5],1-u/p.w).lerp(
             pts[7].clone().lerp(pts[6],1-u/p.w),top/p.h),'#c9d1d4');
         }
-      }else if(plan?.code&&['lift','fold','over','parallel'].includes(cfg.type)&&!d.panel){
-        const gtv=cfg.type==='lift'&&d.row.brand==='GTV';
+      }else if(plan?.code&&['lift','drop','fold','over','parallel'].includes(cfg.type)&&!d.panel){
+        const drop=cfg.type==='drop',horizon=d.row.system==='horizon';
+        const gtv=d.row.brand==='GTV'&&!horizon;
         for(const right of gtv&&plan.qty===1?[false]:[false,true]){
           if(asset&&asset.size[0]<cell.w/2&&asset.size[1]<=cell.depth&&asset.size[2]<=p.h){
             const [w,depth,h]=asset.size;
-            if(asset.extended){
+            if(horizon){
+              // A single STEP assembly represents one side. Reflect only the handedness.
+              const body=modelAt(parent,asset,key,[cell.x+(right?cell.w-12:12),p.y+p.d+depth/2,p.z+p.h-(cell.y-d.y)-h/2],data);
+              if(right)body.scale.z=-1;
+              cad.push(body);
+            }else if(drop){
+              const body=modelAt(parent,asset,key,[cell.x+(right?cell.w-w/2:w/2),p.y+p.d+depth/2,p.z+d.y+d.h-cell.y-cell.h+h/2],data);
+              body.scale.y=-1;
+              if(right)body.scale.z=-1;
+              cad.push(body);
+            }else if(asset.extended){
               // GTV supplies this stay fully extended. Centre the end plate below the open flap.
               cad.push(modelAt(parent,asset,key,[cell.x+w/2,p.y-28,p.z+p.h-p.d-98],data,-Math.PI/4,new T.Vector3(1,0,0)));
-            }else cad.push(modelAt(parent,asset,key,[cell.x+(right?cell.w-w/2:w/2),p.y+p.d+depth/2,p.z+p.h-h/2],data,right?Math.PI:0));
+            }else cad.push(modelAt(parent,asset,key,[cell.x+(right?cell.w-w/2:w/2),p.y+p.d+depth/2,p.z+p.h-h/2],data));
+            if(!drop&&!horizon&&!asset.extended&&right)cad.at(-1).scale.z=-1;
           }
-          const x=cell.x+(right?cell.w-20:0),z=p.z+p.h-Math.min(108,p.h*.6);
+          const x=cell.x+(right?cell.w-20:0),z=drop?p.z+Math.min(108,p.h*.6)-77:p.z+p.h-Math.min(108,p.h*.6);
           place(parent,[x,p.d,z],[20,Math.min(149,cell.depth-p.d),77],'#98a5ac',data);
           place(parent,[x+2,p.d+8,z+7],[16,88,60],'#c4cbd0',data);
           link(x+10,p.d+70,z+36,pts=>pts[right?5:4].clone().lerp(pts[right?6:7],.55),'#70848d');
@@ -663,9 +728,33 @@ const Studio3D=(()=>{
       }
       for(const group of item.faces)for(const d of group.l.panels){
         const {n,cfg,l}=group;
-        const pick={...part('front',n.id),index:d.index,motion:cfg.type==='slide'?null:'front'};
+        const pick={...part('front',n.id),index:d.index,motion:cfg.type==='slide'&&!l.slide?null:'front'};
         const m=placePanel(parent,d.sheet,pick);
-        if(!m||locked||cfg.type==='slide')continue;
+        if(!m||locked)continue;
+        if(cfg.type==='slide'){
+          // Layout preview only. Do not publish provisional track positions as drilling.
+          const p=d.sheet,info={...pick,component:'frontHardware',fitting:'GTV PRO · szkic'};
+          if(!l.slide)continue;
+          if(!d.index)for(const y of [19,64])for(const z of [p.z-20,p.z+p.h+14])
+            place(parent,[group.cell.x,y-6,z],[group.cell.w,12,6],'#91a1ac',info);
+          const parts=[m];
+          if(p.w>=140&&p.h>=70)for(const x of [p.x+50,p.x+p.w-50]){
+            parts.push(place(parent,[x-18,p.y+p.d,p.z],[36,6,43],'#788791',info));
+            parts.push(place(parent,[x-12,p.y+p.d,p.z+p.h-18],[24,6,32],'#8a949e',info));
+            const wheel=place(parent,[x-14,p.y+5,p.z-14],[28,8,28],'#465762',info,null,rod);
+            wheel.rotation.x=Math.PI/2;wheel.scale.set(28,8,28);parts.push(wheel);
+          }
+          for(const x of [p.x-3.5,p.x+p.w])
+            parts.push(place(parent,[x,p.y-2,p.z],[3.5,p.d+4,p.h],'#b4bdc4',info));
+          if(c===C()&&!d.track&&d.index+1<l.rows.length){
+            const starts=parts.map(part=>part.position.x);
+            moving.push(()=>{
+              const a=PreviewMotion.at('front',n.id,d.index);
+              parts.forEach((part,i)=>part.position.x=starts[i]+d.step*a*a*(3-2*a));
+            });
+          }
+          continue;
+        }
         const links=faceHardware(parent,m,group,d,{...pick,component:'frontHardware'});
         const points=u=>movingFace(d,cfg,l,c,u).map(p=>vec(...p));
         links(points(0));

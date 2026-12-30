@@ -20,15 +20,21 @@ const GtvCad=(()=>{
    }
  }
  function frontKey(cfg,d,plan){
-   if(d.row.brand!=='GTV'||plan?.reason)return null;
+   if(d.row.brand!=='GTV')return null;
+   if(plan?.visuals)return plan.visuals[0];
+   if(plan?.preview)return plan.preview;
+   if(plan?.reason)return null;
    if(cfg.type==='swing'&&plan?.axes?.length)return plan.kit?.code;
-   if(cfg.type==='lift'&&plan?.qty)return plan.code;
+   if(['lift','drop'].includes(cfg.type)&&plan?.qty)return plan.code;
    return null;
  }
  function list(){
    const keys=new Set();
    for(const c of activeCabs()){
-     for(const {cfg,l} of frontGroups(c))for(const d of l.panels)keys.add(frontKey(cfg,d,l.plans[d.index]));
+     for(const {cfg,l} of frontGroups(c))for(const d of l.panels){
+       const plan=l.plans[d.index];
+       for(const key of plan?.visuals||[frontKey(cfg,d,plan)])keys.add(key);
+     }
      visitEquipment(c,n=>{
        if(!n.axis&&n.kind==='drawers')for(const d of drawerGeometry(c,n)?.rows||[])keys.add(drawerKey(d));
      });
@@ -43,8 +49,10 @@ const GtvCad=(()=>{
    if(key==='PK-0-H45-650'||key==='PK-L-P2O-H45-700')return 'PK-PRO-H45-'+key.slice(-3);
    const inh=/^ZM-INHC0([789])H04-BE-2BAG$/.exec(key);
    if(inh)return 'ZM-INHC0'+inh[1]+'BEO';
+   if(/^PD-H-(?:LIGHT|MEDIUM|STRONG|STRONG-PLUS)-10$/.test(key))return 'PD-H';
    if(/^PD-G0(050|060|080|100|120|150)-02-N02$/.test(key))return 'PD-G0_-N02_full_extension';
    return ({'ZM-HCKT165-3DBEO-S':'ZM-HCKT165BE-S','ZP-COCA450-BE-F':'ZP-COCA450-BE',
+     'ZP-COCA8450-BE-F':'ZM-INHC08BEO','ZP-COCAKT165H2-ZE':'ZM-HCKT165BE-S',
      'PD-PD000-001B':'PD-PD000-001'})[key]||key;
  }
  const fail=msg=>{throw Error(msg)};
@@ -236,6 +244,7 @@ const GtvCad=(()=>{
        if(ball)movement=gap<1?0:gap<4?1:2;
        else if(metal)movement=gap<1&&y<45?0:2;
        else if(wood)movement=gap<10?0:y<22&&z>75?1:2;
+       else if(axis&&z<35&&gap>30)movement=2; // floor/back screws follow the drawer
        else if(gap<2||q.hi[1]<20)movement=0;
        else if(y<30&&q.hi[1]<38&&z>60&&q.lo[1]<15)movement=1;
        else movement=2;
@@ -249,7 +258,10 @@ const GtvCad=(()=>{
      }
    }
    const ys=pieces.map(q=>q.lo[1]),zs=pieces.map(q=>q.hi[2]);
-   const floor=Math.min(...ys),front=axis?11.5:metal?10:Math.max(...zs);
+   // The kit may include a protruding release or screw. Use the front of
+   // the 16 mm sample floor as datum, never its width as a cutting rule.
+   const sample=pieces.find(q=>q.lo[0]<mid&&q.hi[0]>mid&&Math.abs(q.hi[1]-q.lo[1]-16)<.02&&q.hi[2]-q.lo[2]>150);
+   const floor=Math.min(...ys),front=sample?.hi[2]??(axis?11.5:metal?10:Math.max(...zs));
    for(const group of groups){
      group.offset[1]+=front;
      group.offset[2]-=floor;
@@ -282,6 +294,7 @@ const GtvCad=(()=>{
  }
  function remove(key){
    const m=models.get(key);m?.shape?.dispose();m?.cup?.shape?.dispose();
+   for(const a of m?.wings||[])a.shape?.dispose();
    for(const g of m?.groups||[])g.m.shape?.dispose();
    models.delete(key);
  }
@@ -301,6 +314,7 @@ const GtvCad=(()=>{
    if(!m)return;
    if(m.groups)return {size:m.size,shift:m.shift,groups:m.groups.map(g=>({...g,asset:shapeFor(T,g.m)}))};
    const asset=shapeFor(T,m);
+   if(m.wings)asset.wings=m.wings.map(w=>shapeFor(T,w));
    if(m.cup)asset.cup=shapeFor(T,m.cup);
    return asset;
  }
@@ -319,7 +333,7 @@ const GtvCad=(()=>{
      const [x,y,z]=m.axes.map(a=>Math.abs(a)===i?Math.sign(a):0);
      return new T.Vector3(x,z,-y);
    });
-   return {source:m.source,wallOffset:m.wallOffset,extended:m.extended,shape:m.shape,rotation:new T.Matrix4().makeBasis(...basis),shift:m.shift,size:dimensions(m)};
+   return {centre:m.lo.map((v,i)=>(v+m.hi[i])/2),source:m.source,wallOffset:m.wallOffset,extended:m.extended,shape:m.shape,rotation:new T.Matrix4().makeBasis(...basis),shift:m.shift,size:dimensions(m)};
  }
  async function load(files,keys,progress){
    let reader,loaded=0;
@@ -365,6 +379,24 @@ const GtvCad=(()=>{
          if(source==='ZM-HCKT165BE-S')m.axes=[2,3,1];
          if(m.axes?.[0]===2)m.wallOffset=(m.lo[1]+m.hi[1])/2+(source==='ZM-HCKT165BE-S'?13:0);
          if(m.builtin&&m.wallOffset!=null)splitHinge(m,chunks);
+         if(m.builtin&&source==='ZP-SKR-00-80'){
+           // The two wings share one axis 8.5 mm behind the face. Keep the
+           // original STEP origin along the joint, including the centre pin.
+           if(chunks.length!==6)fail('Nieznana wersja SKR.');
+           const wing=ids=>{
+             const part=prepare(ids.map(i=>chunks[i]));
+             for(let i=0;i<part.vertices.length;i++){
+               const a=i%3;
+               part.vertices[i]+=(part.lo[a]+part.hi[a])/2-(a===1?8.5:0);
+             }
+             part.axes=[3,2,-1];part.source=source;
+             return part;
+           };
+           m.wings=[wing([0,1,5]),wing([2,3,4])];
+         }
+         if(source.startsWith('PD-MDLIFT-'))m.axes=[-3,-1,2];
+         if(source.startsWith('PD-MD-ZB-'))m.axes=[-1,-3,-2];
+         if(source==='PD-H')m.axes=[-3,-1,2];
          if(source==='PD-PD000-001')m.axes=[-3,1,-2];
          if(source==='PD-G0_-N02_full_extension'){m.axes=[-3,2,1];m.extended=true}
          install(key,m);loaded++;
