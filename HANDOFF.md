@@ -1,7 +1,7 @@
-# Przekazanie · UI-33 · 30.12.2026
+# Przekazanie · UI-34 · 30.12.2026
 
-Kod [6dcf639](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/6dcf6395eda1ed24c3ff76fa83272ced7f97fb68), podstawa b6fe011. Wydanie na main obejmuje UI-31–33. Rezerwacja zwolniona. Dalsza praca na aktualnym main.
+Kod [e9ce5c3](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/e9ce5c34b902d771c5bebd5579b2951b712fcd6a), podstawa 33b0baf na main. Rezerwacja zwolniona.
 
-- app/app.js, app/fronts.js, app/index.html i tests/prototype.test.cjs. Osobny przykład klapy gazowej, poprawione porównania masy z tabelą, głębokość VIM i obsługa niedostępnego PUSH.
-- node scripts/check.cjs — 271/271 lokalnie. Sprawdzono także działanie dwóch przykładowych projektów i zgodność geometrii modeli Lite w Node. Odbiór wizualny WebGL oraz montaż próbny pozostają otwarte.
-- [PRODUCT.md](PRODUCT.md) zawiera zasady. Kolejność kontroli i konkretne braki w [TASKS.md](TASKS.md) pod UI-33. Przed kolejną zmianą sprawdzić [wydaną wersję](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/revision.txt) i [Actions](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/actions/workflows/pages.yml).
+- app/fronts.js, app/fitting-plan.js, app/gtv-cad.js, app/viewport.js, app/room-fit.js, app/app.js, app/index.html i tests/prototype.test.cjs. Dodano testy prześwitu osi w bryłach, ograniczenie wysuwu PD-G0, pokazowe okucia SKR, narożników i PRO oraz ostrzeżenia przy ruchu.
+- node scripts/check.cjs — 278/278 lokalnie, w tym testy modeli w Three.js bez przeglądarki. Użyto własnych brył i istniejących Lite. Dane źródłowe GTV pozostały poza Git.
+- Szczegóły w [PRODUCT.md](PRODUCT.md#ui-34--dopasowanie-i-otwieranie-frontów-gtv), odbiór i zaległości w [TASKS.md](TASKS.md). Przed kolejną zmianą porównać [wydaną wersję](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/revision.txt) z main i sprawdzić [Actions](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/actions/workflows/pages.yml). Przy przygotowaniu wydania UI-33 wciąż czekało w kolejce CI.
