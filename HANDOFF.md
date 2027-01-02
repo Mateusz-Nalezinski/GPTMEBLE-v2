@@ -1,7 +1,8 @@
-# Przekazanie · UI-34 · 30.12.2026
+# Przekazanie · QA36 · 02.01.2027
 
-Kod [e9ce5c3](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/e9ce5c34b902d771c5bebd5579b2951b712fcd6a), podstawa 33b0baf na main. Rezerwacja zwolniona.
+Rezerwacja zwolniona. Audyt main [ecd0c75](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/ecd0c75da7ad4ed898ae014b81055d77010e5e7f) obejmuje kod UI-34 [e9ce5c3](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/commit/e9ce5c34b902d771c5bebd5579b2951b712fcd6a). Zmieniono TASKS.md, STATUS.md, HANDOFF.md i dodano wybrane zrzuty z danych demonstracyjnych w docs/qa/2027-01-02. Bez zmian w app, modelach, testach i procesie publikacji.
 
-- app/fronts.js, app/fitting-plan.js, app/gtv-cad.js, app/viewport.js, app/room-fit.js, app/app.js, app/index.html i tests/prototype.test.cjs. Dodano testy prześwitu osi w bryłach, ograniczenie wysuwu PD-G0, pokazowe okucia SKR, narożników i PRO oraz ostrzeżenia przy ruchu.
-- node scripts/check.cjs — 278/278 lokalnie, w tym testy modeli w Three.js bez przeglądarki. Użyto własnych brył i istniejących Lite. Dane źródłowe GTV pozostały poza Git.
-- Szczegóły w [PRODUCT.md](PRODUCT.md#ui-34--dopasowanie-i-otwieranie-frontów-gtv), odbiór i zaległości w [TASKS.md](TASKS.md). Przed kolejną zmianą porównać [wydaną wersję](https://mateusz-nalezinski.github.io/GPTMEBLE-v2/revision.txt) z main i sprawdzić [Actions](https://github.com/Mateusz-Nalezinski/GPTMEBLE-v2/actions/workflows/pages.yml). Przy przygotowaniu wydania UI-33 wciąż czekało w kolejce CI.
+- Kontrole w Node przeszły 278/278. Dwa przykłady sprawdzono na Pages, pozostałe na lokalnej kopii tego samego drzewa przez HTTP. Chromium 158, Linux, WebGL2 SwiftShader, widoki 360–1440 px, również emulacja dotyku. Testy nie potwierdzają działania na fizycznym telefonie ani poprawności montażu.
+- Własne scenariusze obejmowały 375 sprawdzeń w przeglądarce oraz dwa pomiary na zapisanej geometrii. Pominięto przedwczesne zliczenie płyt przed potwierdzeniem dodania pleców. Powtórzenie po potwierdzeniu dało sześć elementów. Dla narożników porównano 101 pozycji na przebieg. Część prób korzystała z ograniczenia ruchu, stanów pośrednich z kontrolowanym czasem i obserwacji danych sceny.
+- Osobny tests/kitchen-browser.test.cjs uruchomiono na prośbę właściciela przez adapter Playwright dla zrzutu DOM. Oryginał zatrzymał się na QA36-13. W kopii diagnostycznej po wyszukaniu mebla po ID ujawnił się QA36-14. Pozostałe kroki po pominięciu starego licznika przeszły. Nie jest to zaliczenie oryginalnego testu.
+- Priorytety, reprodukcje, kryteria odbioru i zdjęcia są w [TASKS.md](TASKS.md). Przed poprawkami pobrać aktualny main. Po poprawkach powtórzyć wskazane scenariusze, porównać rzut i 3D oraz sprawdzić eksport.
