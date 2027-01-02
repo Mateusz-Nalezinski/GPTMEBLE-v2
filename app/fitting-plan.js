@@ -15,8 +15,13 @@ const FittingPlan=(()=>{
      return;
    }
    if(o.diameter){
-     for(const q of [...p.holes,...p.autoHoles]){
-       if(q.face!==o.face||Math.hypot(o.u-q.u,o.v-q.v)>=(o.diameter+q.diameter)/2)continue;
+     // Keep the automatic hole visible when repairing a conflicting imported edit.
+     if(p.holes.some(q=>PanelModel.boreConflict(o,q))){
+       p.issues.push(o.source+' · otwory na tej samej stronie nachodzą na siebie.');
+       p.boreError=true;p.cutReady=false;
+     }
+     for(const q of p.autoHoles){
+       if(!PanelModel.boreConflict(o,q))continue;
        if(q.u===o.u&&q.v===o.v&&q.depth===o.depth&&q.diameter===o.diameter)return;
        p.issues.push(o.source+' · otwory na tej samej stronie nachodzą na siebie.');return;
      }

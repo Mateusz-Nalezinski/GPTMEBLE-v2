@@ -2,7 +2,7 @@
 // Cabinet UI intent and shared, deliberately non-production envelope illustration.
 const CabinetUI=(()=>{
   const locations={counter:['Pod blatem',600,720,510],wall:['Na ścianie',600,720,320],floor:['Na podłodze',800,800,450],built:['Słupek / zabudowa',600,2100,580]};
-  const purposes={counter:[['general','Zwykła'],['sink','Pod zlew'],['hob','Pod płytę'],['oven','Pod piekarnik'],['cargo','Cargo'],['dishwasher','Zmywarka do zabudowy'],['corner','Narożna ślepa']],wall:[['general','Zwykła'],['hood','Pod okap'],['microwave','Pod mikrofalę']],floor:[['general','Zwykła'],['open','Otwarty regał']],built:[['general','Zwykła'],['fridge','Lodówka do zabudowy'],['stack','Piekarnik + mikrofala'],['oven','Pod piekarnik'],['microwave','Pod mikrofalę'],['cargo','Cargo']]};
+  const purposes={counter:[['general','Zwykła'],['sink','Pod zlew'],['hob','Pod płytę'],['oven','Pod piekarnik'],['cargo','Korpus pod cargo'],['dishwasher','Zmywarka do zabudowy'],['corner','Narożna ślepa']],wall:[['general','Zwykła'],['hood','Pod okap'],['microwave','Pod mikrofalę']],floor:[['general','Zwykła'],['open','Otwarty regał']],built:[['general','Zwykła'],['fridge','Lodówka do zabudowy'],['stack','Piekarnik + mikrofala'],['oven','Pod piekarnik'],['microwave','Pod mikrofalę'],['cargo','Cargo']]};
   for(const loc of ['counter','wall','built']){
     if(loc!=='counter')purposes[loc].push(['corner','Narożna ślepa']);
     purposes[loc].push(...Object.entries(CornerUI.names));

@@ -100,15 +100,29 @@ const CornerUI=(()=>{
     return out;
   }
   function pose(m,f,u){
-    const theta=u*u*(3-2*u)*Math.PI/2;
+    // Illustrate the wide HCKT hinge on independent leaves. At 90° the
+    // two leaves would form a second closed corner in front of the opening.
+    const limit=m.fold||m.diag?90:165;
+    const theta=u*u*(3-2*u)*Math.PI*limit/180;
     const pivot=m.fold?m.faces[m.k.hand==='left'?0:1]:f;
     const sign=Math.sin(pivot.angle)>.01?-1:1;
     const turn=sign*theta,dx=f.x-pivot.x,dy=f.y-pivot.y;
     let x=pivot.x+dx*Math.cos(turn)-dy*Math.sin(turn),y=pivot.y+dx*Math.sin(turn)+dy*Math.cos(turn);
     let angle=f.angle+turn;
     if(f!==pivot){
-      const endX=x+f.w*Math.cos(angle),endY=y+f.w*Math.sin(angle);
-      angle+=turn*.94;x=endX-f.w*Math.cos(angle);y=endY-f.w*Math.sin(angle);
+      // Share a pivot halfway between the two inner edge corners in plan.
+      // Rotate it with the primary leaf before folding the second leaf.
+      const offset=sign*f.d/2;
+      const tip=(q,k)=>[q.x+q.w*Math.cos(q.angle)-k*Math.sin(q.angle),
+                        q.y+q.w*Math.sin(q.angle)+k*Math.cos(q.angle)];
+      const a=tip(pivot,offset),b=tip(f,-offset);
+      const u=(a[0]+b[0])/2-pivot.x,v=(a[1]+b[1])/2-pivot.y;
+      const jx=pivot.x+u*Math.cos(turn)-v*Math.sin(turn);
+      const jy=pivot.y+u*Math.sin(turn)+v*Math.cos(turn);
+      const fold=turn*.94,rx=x-jx,ry=y-jy;
+      x=jx+rx*Math.cos(fold)-ry*Math.sin(fold);
+      y=jy+rx*Math.sin(fold)+ry*Math.cos(fold);
+      angle+=fold;
     }
     return {x:x+f.w*Math.cos(angle)/2,y:y+f.w*Math.sin(angle)/2,angle};
   }

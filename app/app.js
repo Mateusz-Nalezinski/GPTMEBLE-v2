@@ -750,8 +750,11 @@ function drawerContext(c,id,source,withClearance=true){
  const f=source?.f||project.furniture.find(f=>f.cabinets.includes(c)),peers=f?(source?.full||furnitureLayout(f)).items.filter(a=>a.row===cabRow(c)&&a.arm===(c.arm||0)):[],i=peers.findIndex(a=>a.c.id===c.id),a=peers[i],overlaps=n=>!!(a&&n&&!n.extra&&a.z<n.top&&n.z<a.top&&(Math.abs(a.x+a.c.w-n.x)<.01||Math.abs(n.x+n.c.w-a.x)<.01));const cell=DrawerUI.cell(c,id,cabBoard(c),project.gap,{left:overlaps(peers[i-1]),right:overlaps(peers[i+1])});
  if(!cell)return null;
  const rear=geometry.shell.find(p=>p.name?.startsWith('Plecy'));
- const behind=frontAncestors(c,id).some(n=>FrontUI.config(n)?.fit==='inset')?cell.board:0;
- return {...cell,depth:rear?.y??c.d,behind,env};
+ const path=frontAncestors(c,id),cover=path.find(n=>FrontUI.config(n)?.type==='slide');
+ const opening=cover&&DrawerUI.cell(c,cover.id,cell.board,project.gap);
+ const tracks=opening&&FrontUI.proRows(FrontUI.config(cover),opening);
+ const behind=tracks?FrontUI.pro.start+FrontUI.pro.depth:path.some(n=>FrontUI.config(n)?.fit==='inset')?cell.board:0;
+ return {...cell,depth:rear?.y??c.d,behind,tracks,env};
 }
 function drawerGeometry(c,n){const cell=drawerContext(c,n.id);return cell?DrawerUI.layout(DrawerUI.config(n),cell):null}
 function frontAncestors(c,id){
@@ -769,7 +772,10 @@ function frontContext(c,id,source){
 }
 function frontGroups(c,source){const out=[];function walk(n){const cfg=FrontUI.config(n);if(cfg){const cell=frontContext(c,n.id,source);if(cell)out.push({n,cfg,cell,l:FrontUI.layout(cfg,cell)});return}if(n.axis){walk(n.a);walk(n.b)}}if(BoardUI.has(c))c.fittings?.forEach(walk);else walk(c.tree);return out}
 function frontEditor(){const c=C(),path=frontAncestors(c,selected);if(!path.length)return;const existing=path.find(n=>FrontUI.config(n)),start=existing||path.at(-1),ordered=[start];if(!existing)for(const n of path.slice(0,-1).reverse())if(!ordered.includes(n))ordered.push(n);
-const scopes=ordered.map(n=>{let descendants=0,drawers=0;visit(n,x=>{if(x!==n&&FrontUI.config(x))descendants++;if(x.kind==='drawers'&&DrawerUI.config(x).fit!=='internal')drawers++});return {id:n.id,cell:frontContext(c,n.id),config:FrontUI.config(n),label:n===c.tree?'Cały korpus':n.axis?'Zespół pól':'Zaznaczone pole',warning:[descendants?'Zatwierdzenie zastąpi '+descendants+' istniejących grup frontów w tym zakresie.':'',drawers?'Szuflady zostaną umieszczone za drzwiami.':''].filter(Boolean).join(' ')}});
+const scopes=ordered.map(n=>{let descendants=0,drawers=0;const drawerCells=[];visit(n,x=>{if(x!==n&&FrontUI.config(x))descendants++;if(x.kind==='drawers'){
+  drawerCells.push(DrawerUI.cell(c,x.id,cabBoard(c),project.gap));
+  if(DrawerUI.config(x).fit!=='internal')drawers++;
+ }});return {id:n.id,cell:{...frontContext(c,n.id),drawerCells:drawerCells.filter(Boolean)},config:FrontUI.config(n),label:n===c.tree?'Cały korpus':n.axis?'Zespół pól':'Zaznaczone pole',warning:[descendants?'Zatwierdzenie zastąpi '+descendants+' istniejących grup frontów w tym zakresie.':'',drawers?'Szuflady zostaną umieszczone za drzwiami.':''].filter(Boolean).join(' ')}});
 modal(existing?'Edytuj front':'Dodaj front','',()=>false);$('#modal').classList.add('drawer-mode');FrontUI.mount($('#modalBody'),FrontUI.config(start)||FrontUI.initialFor(scopes[0].cell),scopes,{apply:(cfg,id)=>{commit(()=>{const n=getNode(id);visit(n,x=>{delete x.frontConfig;x.front=null;if(x.kind==='drawers'){const d=DrawerUI.config(x);x.drawerConfig=DrawerUI.config({...x,drawerConfig:{...d,fit:'internal'}});x.count=x.drawerConfig.rows.length}});n.frontConfig=cfg;
 const error=DrawerBuild.mountingError(c,n);
 if(error){notify(error);return false}
@@ -922,7 +928,7 @@ function editRoomUnit(key){
  if(!copy)releaseUnit(f,id,l);
  return putRoomFurniture(next,preferred);
 }
-function relocateWall(f,id,side){
+function relocateWall(f,id,side,onConflict){
  const l=furnitureLayout(f),a=l.items.find(x=>x.id===id),entry=slotEntries(f).find(x=>x.id===id);
  if(!a||!entry||!Object.hasOwn(wallRotation,side))return false;
  const box=roomBox(f,a),vertical=side==='left'||side==='right',center=vertical?(box[1]+box[3])/2:(box[0]+box[2])/2;
@@ -933,7 +939,9 @@ function relocateWall(f,id,side){
  if(project.furniture.some(g=>furnitureLayout(g).items.some(b=>{
   if(g===f&&b.id===id||b.top<=a.z||b.z>=a.top||b.c.type==='gap')return false;
   const [x,y,u,v]=roomBox(g,b),q=roomBox(next,na);
-  return x<q[2]&&q[0]<u&&y<q[3]&&q[1]<v;
+  if(!(x<q[2]&&q[0]<u&&y<q[3]&&q[1]<v))return false;
+  onConflict?.(b.extra?g.name:cabCode(b.c)+' · '+b.c.name);
+  return true;
  })))return false;
  releaseUnit(f,id,l);
  project.furniture.push(next);fi=project.furniture.length-1;ci=0;extraSelected=entry.extra?id:null;kitchenArm=0;selected=null;selectionType='cell';
@@ -1094,6 +1102,12 @@ function kitchenLDemo(){
  const [left,dish,right]=l.extras;left.arm=1;dish.arm=1;
  f.cabinets.unshift(corner);
  setLayout(f,{order:[corner.id,oven.id,tall.id,right.id,w.id,x.id,sink.id,dish.id,drawers.id,left.id,u.id,v.id],targetWidth:3300,targetWidthB:2800,upperOffset:0});
+ const layout=furnitureLayout(f);
+ const boxes=[...layout.items,...layout.worktops,...layout.plinths].map(a=>roomBox(f,a.c?a:{...a,c:a},layout));
+ for(const [i,key,limit] of [[0,'x',p.room.w],[1,'y',p.room.h]]){
+   const low=Math.min(...boxes.map(b=>b[i])),high=Math.max(...boxes.map(b=>b[i+2]));
+   f[key]+=clamp(0,-low,limit-high);
+ }
  p.name='Kuchnia L demonstracyjna';return p;
 }
 function rotatePlan(f,x,y,layout=furnitureLayout(f)){const {width:w,depth:d}=layout;switch((f.rotation%360+360)%360){case 90:return [d-y,x];case 180:return [w-x,d-y];case 270:return [y,w-x];default:return [x,y]}}
@@ -1180,7 +1194,10 @@ function act(a){
  }
  if(a.startsWith('place-')&&level==='room'&&F()&&selectedSlot()){
   const side=a.slice(6),before=capture(),f=F();
-  if(!relocateWall(f,selectedSlot(),side))return notify('Brak miejsca na wybranej ścianie.');
+  let message='Wymiary mebla przekraczają dostępną przestrzeń przy tej ścianie.';
+  if(!relocateWall(f,selectedSlot(),side,name=>{
+    message='To miejsce zajmuje '+name+'. Przesuń mebel w bok w rzucie z góry i spróbuj ponownie.';
+  }))return notify(message);
   record(before);if(roomSide)roomSide=side;render();saveDraft();return;
  }
  if(a.startsWith('layer-')){
@@ -1235,7 +1252,7 @@ function act(a){
  '<p class="subtle">Nowy projekt zastąpi autozapis. Zapisz plik, jeśli chcesz zachować obecną wersję.</p>',v=>{if(v==='custom'){BoardUI.setup(true);return false}if(v==='cabinet'||v==='kitchen'){cabinetEditor(null,v==='kitchen'?'kitchen':true);return false}if(v==='cancel')return;commit(()=>{const reference=v==='full'||v==='rails';resetWorkspace();BoardUI.view('front');kitchenArm=0;project=reference?referenceProject(v):v==='boardDemo'?BoardUI.example():v==='kitchenDemo'?kitchenDemo():v==='kitchenLDemo'?kitchenLDemo():sample();
  extraSelected=null;fi=0;ci=0;selected=null;selectionType='cell';level=v==='room'?'room':['kitchenDemo','kitchenLDemo'].includes(v)?'furniture':'cabinet';if(['kitchenDemo','kitchenLDemo'].includes(v))showFronts=true;if(v==='room'){project.name='Nowe pomieszczenie';project.furniture=[];project.room.openings=[]}view=reference?'assembly':'plan'})});if(a==='save'){let b=new Blob([JSON.stringify(project,null,2)],{type:'application/json'});let url=URL.createObjectURL(b);let link=document.createElement('a');link.href=url;link.download=project.name.replace(/[^\p{L}\p{N}-]+/gu,'-')+'.json';link.click();URL.revokeObjectURL(url);};if(a==='open')$('#file').click();if(a==='lang'){lang=lang==='pl'?'en':'pl';render()}if(a==='editCell'){let n=getNode(selected);if(!n)return;const model=n.axis?n:segments.find(x=>x.a===n.id||x.b===n.id)?.model;if(!model)return notify('Najpierw podziel przestrzeń.');const cell=drawerContext(C(),model.id),span=model.axis==='x'?cell?.w:cell?.h;if(!span)return notify('Brak wymiaru pola.');formModal('Położenie '+(model.axis==='y'?'półki':'przegrody'),input('v','Od '+(model.axis==='y'?'góry':'lewej')+' pola [mm]',Math.round(model.ratio*span),10,Math.max(10,span-10)),v=>commit(()=>model.ratio=clamp(v.v/span,.08,.92)))}}
 $('#file').onchange=async e=>{if(!e.target.files?.length)return;try{const raw=await e.target.files[0].text();let p=JSON.parse(raw);if(p&&Object.hasOwn(p,'format')){if(raw.length>1024*1024)throw Error();p=ExtensionUI.validate(p);}if(!validProject(p))throw Error();const previous=capture(),history=undoStack.slice(),future=redoStack,oldView=view;
- try{commit(()=>{resetWorkspace();BoardUI.view('front');project=p;kitchenArm=p.furniture[0]?.cabinets[0]?.arm||0;fi=0;ci=0;extraSelected=null;selected=null;selectionType='cell';level=p.furniture[0]?.cabinets.length?'cabinet':'room';view='plan';if(BoardUI.has(C()))showFronts=!!C().fittings?.some(n=>n.frontConfig);repairLegacyWallOffsets()})}
+ try{commit(()=>{resetWorkspace();BoardUI.view('front');project=p;kitchenArm=p.furniture[0]?.cabinets[0]?.arm||0;fi=0;ci=0;extraSelected=null;selected=null;selectionType='cell';level=p.furniture[0]?.cabinets.length?'cabinet':'room';view='plan';if(BoardUI.has(C()))showFronts=!!C().fittings?.some(n=>n.frontConfig);repairLegacyWallOffsets()});dismiss()}
  catch(error){undoStack=history;redoStack=future;view=oldView;restore(previous);throw error}
  }catch{notify('Nieprawidłowy plik projektu V2')}e.target.value=''};
 function closeMenus(except){
@@ -1603,7 +1620,7 @@ const PreviewMotion=(()=>{
     for(const s of rows){
       if(s.target===s.value)continue;
       if(s.target&&s.doors.some(f=>f.value<1))continue;
-      if(!s.target&&s.kind==='front'&&rows.some(d=>d.value>0&&d.doors.includes(s)))continue;
+      if(!s.target&&rows.some(d=>d.value>0&&d.doors.includes(s)))continue;
       const delta=ms/(s.kind==='drawer'?390:520);
       s.value+=Math.sign(s.target-s.value)*Math.min(delta,Math.abs(s.target-s.value));
     }
@@ -1655,7 +1672,7 @@ const PreviewMotion=(()=>{
     // Replay the actual dependency order on a copy. A drawer waits for
     // both doors, even if reduced motion skips all intermediate frames.
     const dt=520/48;
-    for(let k=0;k<88;k++){
+    for(let k=0;k<100;k++){
       const more=advance(dt,rows);
       const poses=paths.map(p=>room.body(p.pose(p.s?.value||0)));
       for(let i=0;i<paths.length;i++)if(paths[i].moves){
@@ -1680,12 +1697,28 @@ const PreviewMotion=(()=>{
     sync();
     picked={kind,id,index};
     const s=entry(kind,id,index);
-    if(kind==='front'&&!s.target&&FrontUI.config(getNode(id))?.type==='slide'){
+    if(kind==='kit'&&C().cabinetConfig?.purpose==='cornerL'&&!s.target){
+      const other=entry(kind,id,1-index);
+      if(s.value&&other.value&&!other.target){
+        // Reverse the same dependency chain, never let two partial arcs cross.
+        if(s.doors.includes(other))door(other,1);
+      }else if(other.target||other.value){
+        if(!other.target)return notify('Poczekaj na zamknięcie drugiego skrzydła.');
+        other.doors=[];s.doors=[other];
+      }else s.doors=[];
+    }
+    if(kind==='front'&&FrontUI.config(getNode(id))?.type==='slide'){
+      if([...states.values()].some(d=>d.kind==='drawer'&&(d.value||d.target)&&frontAncestors(C(),d.id).some(n=>n.id===id)))
+        return notify('Przed przesunięciem drzwi wsuń szuflady.');
       const l=frontGroups(C()).find(g=>g.n.id===id)?.l,d=l?.rows[index];
-      if(l?.slide&&d&&l.rows.some(other=>{
+      if(!s.target&&l?.slide&&d&&l.rows.some(other=>{
         if(other===d||other.track!==d.track)return false;
         const neighbor=states.get(key(kind,id,other.index));
-        return neighbor?.target&&Math.abs(d.x+d.step-other.x-other.step)<d.w+7;
+        const t=neighbor?.value||0;
+        const x=other.x+other.step*t*t*(3-2*t),end=other.x+other.step*(neighbor?.target||0);
+        const width=d.w+2*FrontUI.pro.edge;
+        return d.x<other.x?d.x+d.step+width>Math.min(x,end)+.0001:
+          d.x+d.step<Math.max(x,end)+width-.0001;
       }))return notify('Tor zajęty. Najpierw przesuń drugie skrzydło na miejsce.');
     }
     if(kind==='front'||kind==='kit')door(s,1-s.target);
@@ -1695,6 +1728,16 @@ const PreviewMotion=(()=>{
   function slide(s,target){
     s.target=target;
     if(!target)return;
+    const cover=frontAncestors(C(),s.id).find(n=>FrontUI.config(n)?.type==='slide');
+    if(cover){
+      const cell=drawerContext(C(),s.id),atLeaf=i=>at('front',cover.id,i);
+      if(cell?.tracks&&(!FrontUI.proClear(cell.tracks,cell,atLeaf)||
+        cell.tracks.some((_,i)=>atLeaf(i)!==(states.get(key('front',cover.id,i))?.target||0)))){
+        s.target=0;
+        return notify('Kolizja szuflada – drzwi przesuwne. '+(FrontUI.canExpose(cell.tracks,cell)?
+          'Najpierw odsłoń całe pole szuflady.':FrontUI.pro.warning));
+      }
+    }
     s.doors=[];
     if(!showFronts)return;
     for(const n of frontAncestors(C(),s.id)){
@@ -1711,10 +1754,31 @@ const PreviewMotion=(()=>{
   }
   function all(){
     sync();
-    if(opening())for(const s of states.values())s.target=0;
-    else{
+    if(opening()){
+      // With sliding doors, retract drawers before moving a leaf across their path.
+      const drawers=[...states.values()].filter(s=>s.kind==='drawer'&&s.value);
+      for(const s of states.values()){
+        if(s.kind==='front'&&FrontUI.config(getNode(s.id))?.type==='slide'){
+          for(const d of drawers){
+            if(frontAncestors(C(),d.id).some(n=>n.id===s.id)&&!d.doors.includes(s))d.doors.push(s);
+          }
+        }
+        s.target=0;
+      }
+    }else{
+      // A returning PRO leaf can still occupy the path of a different preset leaf.
+      if([...states.values()].some(s=>s.kind==='front'&&s.value&&FrontUI.config(getNode(s.id))?.type==='slide'))
+        return notify('Poczekaj, aż drzwi przesuwne wrócą na miejsce.');
       showFronts=true;showMounts=false;sync();
-      kitFaces(C()).forEach((f,i)=>{if(f.action!=='fixed')door(entry('kit',C().tree.id,f.index??i),1)});
+      // Preserve the original leading leaf if closing is interrupted.
+      const independent=C().cabinetConfig?.purpose==='cornerL';
+      const first=independent&&at('kit',C().tree.id,1)>at('kit',C().tree.id,0)?1:0;
+      kitFaces(C()).forEach((f,i)=>{
+        if(f.action==='fixed')return;
+        const s=entry('kit',C().tree.id,f.index??i);
+        if(independent)s.doors=i===first?[]:[entry('kit',C().tree.id,first)];
+        door(s,1);
+      });
       for(const {n,cfg,l} of frontGroups(C()))if(cfg.type!=='slide'||l.slide)
         cfg.rows.forEach((_,i)=>{if(!l.slide||i%2===0&&i+1<l.rows.length)door(entry('front',n.id,i),1)});
     }

@@ -52,6 +52,35 @@ const FrontUI=(()=>{
   }
   function config(n){if(n.frontConfig)return normalize(n.frontConfig);const f=n.front;if(!f)return null;return normalize({type:f==='Klapa górna'?'lift':f==='Łamany'?'fold':f==='Przesuwny'?'slide':'swing',fit:f==='Wpuszczany'?'inset':f==='Półnakładany'?'half':'overlay'})}
   const typeVim=cfg=>cfg.type==='drop'&&cfg.rows[0].system==='vim';
+  // The preview's upper rail runs from Y=2 to Y=92. This is a
+  // conservative envelope for layout, never a drilling dimension.
+  const pro={start:2,depth:90,edge:3.5,
+    warning:'Brak prześwitu na wysuw szuflady za drzwiami PRO. Zmień podział wnętrza lub typ drzwi.'};
+  function proRows(cfg,c){
+    if(cfg?.type!=='slide'||!Array.isArray(cfg.rows)||cfg.rows.length<2||c.board!==18||!cfg.rows.every(r=>r?.system==='pro18'))return null;
+    const pitch=(c.w-28)/cfg.rows.length,span=pitch+28;
+    return cfg.rows.map((_,i)=>{
+      const sign=i%2||i===cfg.rows.length-1?-1:1;
+      // The next leaf on this track is two pitches away. Include both profiles.
+      const travel=cfg.rows[i+2*sign]?Math.max(0,2*pitch-span):pitch;
+      return {x:c.x+pro.edge+i*pitch,w:span-2*pro.edge,track:i%2,step:sign*travel,depth:10+45*(i%2)};
+    });
+  }
+  function proClear(rows,cell,state){
+    return rows.every((d,i)=>{
+      const t=state(i),x=d.x+d.step*t*t*(3-2*t);
+      return x+d.w+pro.edge<=cell.x+.0001||x-pro.edge>=cell.x+cell.w-.0001;
+    });
+  }
+  function canExpose(rows,cell){
+    // At most four leaves. Reject impossible combinations on a shared track.
+    for(let mask=0;mask<2**rows.length;mask++){
+      const at=i=>(mask>>i)&1;
+      if(rows.some((d,i)=>i>=2&&at(i)&&at(i-2)&&d.step<0&&rows[i-2].step>0))continue;
+      if(proClear(rows,cell,at))return true;
+    }
+    return false;
+  }
   function layout(cfg,c){
     const ext=cfg.fit==='inset'?{l:0,r:0,t:0,b:0}:c.ext;
     const edge=cfg.fit==='inset'?{l:c.gap,r:c.gap,t:c.gap,b:c.gap}:c.edge;
@@ -62,18 +91,16 @@ const FrontUI=(()=>{
     if(typeVim(cfg)&&c.board===18)rows[0].h=c.y+c.h+2-rows[0].y;
     // GTV PRO with ERGO, 18 mm, no brush or upper/lower profiles.
     // Preserve unprofiled panels in archived sketches.
-    const slide=cfg.type==='slide'&&rows.every(d=>d.row.system==='pro18')&&rows.length>=2&&c.board===18;
-    if(slide){
-      const sd=(c.w+28*(rows.length-1))/rows.length;
-      for(const d of rows)Object.assign(d,{w:sd-7,h:c.h-40,x:c.x+3.5+d.index*(sd-28),y:c.y+20,
-        track:d.index%2,step:(d.index%2||d.index===rows.length-1?-1:1)*(sd-28),depth:10+45*(d.index%2)});
-    }
+    const tracks=proRows(cfg,c),slide=!!tracks;
+    if(slide)for(const d of rows)Object.assign(d,tracks[d.index],{h:c.h-40,y:c.y+20});
     const ok=rows.every(d=>d.w>=45&&d.h>=45&&(cfg.type!=='fold'||d.h>=93));
     // GTV SKR specifies a 2 mm joint. The cabinet reveal is unchanged.
     const joint=rows[0].row.system==='skr'?2:c.gap;
     const panels=cfg.type==='fold'?rows.flatMap(d=>[{...d,h:(d.h-joint)/2,panel:0},{...d,y:d.y+(d.h+joint)/2,h:(d.h-joint)/2,panel:1}]):rows;
     const problems=[];
     if(!ok)problems.push('Brak miejsca na poprawny podział.');
+    const blocked=slide&&c.drawerCells?.some(cell=>!canExpose(tracks,cell));
+    if(blocked)problems.push(pro.warning);
     // cell.ext already halves only the edges shared with another opening.
     if(cfg.fit==='half'&&rows.some(({row})=>c.ext[row.side==='left'?'l':'r']!==c.board/2))
       problems.push('Zawias bliźniaczy wymaga wspólnej przegrody po stronie zawiasu.');
@@ -95,7 +122,7 @@ const FrontUI=(()=>{
     }
     if(cfg.type==='swing'&&rows.length===2&&(rows[0].row.side!=='left'||rows[1].row.side!=='right'))
       problems.push('Ustaw zawiasy na zewnętrznych bokach pary drzwi.');
-    const l={envelope:e,rows,panels,space,ok,problems,slide};
+    const l={envelope:e,rows,panels,space,ok:ok&&!blocked,problems,slide};
     l.plans=rows.map(d=>frontPlan(cfg,c,l,d));
     return l;
   }
@@ -538,5 +565,5 @@ const FrontUI=(()=>{
     p.addEventListener('pointermove',e=>{if(drag){resize(draft,c(),drag.i,drag.w+(point(e).x-drag.x)/drag.s);render()}});p.addEventListener('pointerup',()=>drag=null);p.addEventListener('pointercancel',()=>drag=null);
     render();return {getDraft:()=>clone(draft)};
   }
-  return {types,fits,preset,initialFor,choices,normalize,config,layout,resize,hardwareRows,hingeKit,ejector,mount,art};
+  return {pro,proRows,proClear,canExpose,types,fits,preset,initialFor,choices,normalize,config,layout,resize,hardwareRows,hingeKit,ejector,mount,art};
 })();

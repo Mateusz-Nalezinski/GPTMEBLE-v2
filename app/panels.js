@@ -26,6 +26,22 @@ const PanelModel=(()=>{
  }
  // A hole uses the outside view of its named face, just like mountingPlan.
  // Diameter and depth are explicit. A mounting axis alone is never a hole.
+ // A stepped bore has one centre and a wider, shallower recess.
+ function boreConflict(a,b){
+   if(a.face!==b.face)return false;
+   const distance=Math.hypot(a.u-b.u,a.v-b.v);
+   if(distance>=(a.diameter+b.diameter)/2)return false;
+   return distance!==0||(a.diameter-b.diameter)*(a.depth-b.depth)>=0;
+ }
+ function boreProblem(holes,automatic=[]){
+   for(let i=0;i<holes.length;i++){
+     const a=holes[i];
+     if(automatic.some(b=>boreConflict(a,b)))return 'Otwór nachodzi na wiercenie okucia. Sprawdź stronę i współrzędne.';
+     for(let j=0;j<i;j++)if(boreConflict(a,holes[j]))
+       return 'Otwory na tej samej stronie nachodzą na siebie. Przy pogłębieniu zachowaj wspólną oś i mniejszą głębokość większego otworu.';
+   }
+   return '';
+ }
  function validOperations(p){
    const valid=(list,keys)=>list===undefined||Array.isArray(list)&&list.length<=1000&&list.every(o=>
      o&&faces.includes(o.face)&&Object.keys(o).every(k=>k==='face'||keys.includes(k))&&
@@ -104,6 +120,8 @@ const PanelModel=(()=>{
    if([...p.holes,...p.milling].some(o=>!fits(p,o)))p.issues.push('Sprawdź położenie lub głębokość obróbki.');
    p.cutReady=base.cutReady!==false;
    p.editable=!owner.reference&&p.cutReady;
+   const conflict=boreProblem(p.holes);
+   if(conflict){p.issues.push(conflict);p.boreError=true;p.cutReady=false}
    p.code=base.code||'';
    if(source.displayName)p.name=source.displayName;
    p.label=base.label||p.name;
@@ -120,7 +138,7 @@ const PanelModel=(()=>{
    const manualList=owner.panels||owner.freePanels;
    const old=manual?manualList.find(q=>q.id===p.id):owner.panelOptions?.find(o=>o.key===p.key);
    const next={...old,...change,key:p.key};
-   if(!validOperations(next)||change.edges&&(!Array.isArray(change.edges)||change.edges.length!==p.edges.length||
+   if(!validOperations(next)||boreProblem(next.holes||[],p.autoHoles)||change.edges&&(!Array.isArray(change.edges)||change.edges.length!==p.edges.length||
       !change.edges.every(v=>typeof v==='boolean')))return false;
    for(const k of ['holes','milling'])if(next[k]?.length===0)delete next[k];
    if(manual){
@@ -345,7 +363,7 @@ const PanelModel=(()=>{
        const a=layout.items.find(a=>a.c===c),g=CabinetUI.resolveConstruction(c,project.board);
        const result=item(f,layout,a||{c},g,scope!=='cabinet'&&a&&skipToe(a,layout));
        const name=cabCode(c)+' · ';
-       for(const [i,p] of result.panels.entries())if(p.cutReady)local.push(row(p,name,i+1));
+       for(const [i,p] of result.panels.entries())if(p.cutReady||p.boreError)local.push(row(p,name,i+1));
      }
      if(scope==='cabinet')continue;
      for(const run of [layout.worktops,layout.plinths])for(const [i,p] of run.entries())
@@ -358,6 +376,6 @@ const PanelModel=(()=>{
    }
    return {local,shared:sharedRows,all:[...local,...sharedRows]};
  }
- return {body,shell,cutKeys,cut,edgeFaces,faceNames,faces,finish,manualRole,validRole,validOperations,validOptions,fits,item,skipToe,
+ return {body,shell,cutKeys,cut,edgeFaces,faceNames,faces,finish,manualRole,validRole,boreProblem,boreConflict,validOperations,validOptions,fits,item,skipToe,
    extra,shared,list,set,toggle,resetEdges,allEdges};
 })();

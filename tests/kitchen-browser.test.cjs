@@ -114,7 +114,13 @@ test('UI-04/10/11/12/13/14 · WebGL2 · przeciąganie, wymiary, kolizje i zgodno
       const start=at(0),to=at(6000);
       const send=(type,p)=>el.dispatchEvent(new PointerEvent(type,{clientX:rect.left+p[0],clientY:rect.top+p[1],
         isPrimary:true,pointerId:66,button:0,bubbles:true}));
-      const box=i=>roomBox(F(),furnitureLayout(F()).items[i]);
+      const box=i=>{
+        const id=[left,right][i].id;
+        const owner=project.furniture.find(f=>f.cabinets.some(c=>c.id===id));
+        if(!owner)throw Error('missing cabinet '+id);
+        const layout=furnitureLayout(owner);
+        return roomBox(owner,layout.items.find(a=>a.id===id),layout);
+      };
       const first=box(0).join(),before=JSON.stringify(project);
       send('pointerdown',start);send('pointermove',to);send('pointerup',to);
       const [x0,y0,x1,y1]=box(1);
@@ -261,7 +267,12 @@ test('UI-04/10/11/12/13/14 · WebGL2 · przeciąganie, wymiary, kolizje i zgodno
       const panel=frontGroups(C())[0].l.panels[0];
       aligned(fronts[0].getWorldPosition(new ThreeView.Vector3()),
         [transform.x+(panel.x+panel.w/2)*transform.s,transform.y+(panel.y+panel.h/2)*transform.s],'manual door');
-      if(parts().length!==8+fronts.length+drawers.length)throw Error('manual parts');
+      const sheets=parts().map(p=>p.sheet);
+      const count=role=>sheets.filter(s=>s.role===role).length;
+      if(drawers.length!==2||count('front')!==1||sheets.length!==15)throw Error('manual parts');
+      for(const role of ['drawerFront','drawerBottom','drawerBack']){
+        if(count(role)!==drawers.length)throw Error('missing '+role);
+      }
       act('new');click('[data-choice="boardDemo"]');
       const picker=document.querySelector('#boardPick');
       picker.selectedIndex=6;picker.dispatchEvent(new Event('change',{bubbles:true}));

@@ -44,8 +44,10 @@ const BoardOpenings=(()=>{
      if(shared[k])ext[k]/=2;
      edge[k]=shared[k]?gap/2:gap;
    }
-   const behind=node(c,op.id)?.frontConfig?.fit==='inset'?board:0;
-   return {x,y:c.h-z-h,w,h,board,gap,depth,ext,edge,behind,partial:true,wall:false,cabHeight:c.h,
+   const cfg=node(c,op.id)?.frontConfig;
+   const tracks=FrontUI.proRows(cfg,{x,w,board});
+   const behind=tracks?FrontUI.pro.start+FrontUI.pro.depth:cfg?.fit==='inset'?board:0;
+   return {x,y:c.h-z-h,w,h,board,gap,depth,ext,edge,behind,tracks,partial:true,wall:false,cabHeight:c.h,
      panels:c.panels.filter(p=>p.axis!=='y'),sideTop:{l:c.h-top(l),r:c.h-top(r)}};
  }
  function compatible(c,settings=project,checkFit=false){
@@ -103,6 +105,7 @@ const BoardOpenings=(()=>{
      const cfg=FrontUI.config(n);
      const warning=n.kind==='drawers'&&n.drawerConfig.fit!=='internal'?'Szuflady zostaną umieszczone za drzwiami.':'';
      modal(cfg?'Edytuj front':'Dodaj front','',()=>false);$('#modal').classList.add('drawer-mode');
+     if(n.kind==='drawers')ctx.drawerCells=[{x:ctx.x,w:ctx.w}];
      FrontUI.mount($('#modalBody'),cfg||FrontUI.initialFor(ctx),[{id:n.id,cell:ctx,config:cfg,label:'Zaznaczone pole',warning}],{
        apply:config=>{
          n.frontConfig=config;

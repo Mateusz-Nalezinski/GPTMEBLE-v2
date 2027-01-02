@@ -228,6 +228,7 @@ const DrawerBuild=(()=>{
      const room=Math.max(0,depth-y);
      const options=p.lengths.filter(n=>n+p.spare<=room+eps);
      const nl=plan.nl=r.nl||options.at(-1)||p.lengths[0];
+     if(cell.tracks&&!FrontUI.canExpose(cell.tracks,cell))fail(FrontUI.pro.warning);
      if(front.w<=0)fail('brak miejsca na front.');
      if((p.fixing||p.brand==='GTV'&&['axis','modern','modernPro','square'].includes(p.system))&&!inner&&cell.board<=12)
        fail('otwór 12 mm wymaga grubszego frontu.');

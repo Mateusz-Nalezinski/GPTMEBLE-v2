@@ -29,8 +29,8 @@ function resolveViewport(motion){
       const geometry=geometryByCabinet?.get(c)||CabinetUI.resolveConstruction(c,project.board);
       geometryByCabinet?.set(c,geometry);
       const model=PanelModel.item(f,full,a,geometry,!single&&PanelModel.skipToe(a,layout));
-      // Interior view hides the flap but retains its gas spring and top hinges.
-      const insideHardware=!locked&&!showFronts?model.faces.filter(g=>g.l.plans.some(p=>p.gas||p.foldLift)):[];
+      // A hidden front is not pickable. Keep its hardware in the closed pose.
+      const insideHardware=!locked&&!showFronts?model.faces:[];
       return {a,c,part,pose,bounds,...model,insideHardware,faces:showFronts?model.faces:[]};
     });
     const shared=single?[]:[...layout.worktops,...layout.plinths].filter(visible).map(p=>{
@@ -242,7 +242,9 @@ const Studio3D=(()=>{
     function position(preset){
       const center=bounds.getCenter(new T.Vector3());
       const side=basis.reverse?-1:1;
-      const iso=basis.lateral?[side,.55,0]:basis.reverse||level==='room'?[0,1.15,1]:[.62,.45,1];
+      const corner=level==='cabinet'&&CornerUI.has(C());
+      const gas=level==='cabinet'&&gasDemo&&frontGroups(C()).some(g=>g.l.plans.some(p=>p.gas));
+      const iso=corner?[1,.48,side]:gas?[0,0,1]:basis.lateral?[side,.55,0]:basis.reverse||level==='room'?[0,1.15,1]:[.62,.45,1];
       const dir=({front:[0,0,1],side:[side,0,0],top:[0,1,.0001],iso})[preset];
       const forward=dir?new T.Vector3(...dir).normalize():camera.position.clone().sub(orbit.target).normalize();
       const right=new T.Vector3().crossVectors(camera.up,forward).normalize();
@@ -748,9 +750,11 @@ const Studio3D=(()=>{
             cad.push(modelAt(parent,asset,key,[x,p.y+p.d+depth/2-(asset.wallOffset==null?0:12),p.z+v],
               data,right?Math.PI:0,new T.Vector3(0,0,1)));
           }
-          onFace(mesh,p,'Y+',u,v,35,3,'#9babb4',true);
-          onFace(mesh,p,'Y+',u,v,21,6,'#697c86',true);
-          for(const dv of [-22.5,22.5])onFace(mesh,p,'Y+',u+(right?9.5:-9.5),v+dv,6,2,'#90a0a9',true);
+          if(mesh){
+            onFace(mesh,p,'Y+',u,v,35,3,'#9babb4',true);
+            onFace(mesh,p,'Y+',u,v,21,6,'#697c86',true);
+            for(const dv of [-22.5,22.5])onFace(mesh,p,'Y+',u+(right?9.5:-9.5),v+dv,6,2,'#90a0a9',true);
+          }
           link(anchor,y,p.z+v,pts=>pts[4].clone().lerp(pts[5],1-u/p.w).lerp(
             pts[7].clone().lerp(pts[6],1-u/p.w),top/p.h),'#c9d1d4');
         }
@@ -783,7 +787,7 @@ const Studio3D=(()=>{
         }
       }
       if(!cad.length)return pts=>{for(const move of links)move(pts)};
-      const schematic=[...meshes.slice(first).filter(m=>!m.userData.part.cad),...mesh.children.slice(child)];
+      const schematic=[...meshes.slice(first).filter(m=>!m.userData.part.cad),...(mesh?.children.slice(child)||[])];
       return (pts,u=0)=>{
         for(const move of links)move(pts);
         const shown=asset.extended?u===1:u===0;
@@ -890,26 +894,23 @@ const Studio3D=(()=>{
         m.matrix.makeBasis(axis(1),axis(3).negate(),axis(4).negate());
         m.matrix.setPosition(pts[0].clone().lerp(pts[6],.5));m.matrixWorldNeedsUpdate=true;
       }
-      for(const group of item.insideHardware||[])for(const d of group.l.panels){
-        if(!group.l.plans[d.index]?.gas&&!group.l.plans[d.index]?.foldLift)continue;
-        const update=faceHardware(parent,null,group,d,{...part('cell',group.n.id),component:'frontHardware'});
-        update(movingFace(d,group.cfg,group.l,c,0).map(p=>vec(...p)));
-      }
-      for(const group of item.faces)for(const d of group.l.panels){
+      for(const group of [...item.faces,...item.insideHardware])for(const d of group.l.panels){
         const {n,cfg,l}=group;
-        const pick={...part('front',n.id),index:d.index,motion:cfg.type==='slide'&&!l.slide?null:'front'};
-        const m=placePanel(parent,d.sheet,pick);
-        if(!m||locked)continue;
+        const pick=showFronts?{...part('front',n.id),index:d.index,motion:cfg.type==='slide'&&!l.slide?null:'front'}:
+          {...part('cell',n.id),index:d.index};
+        const m=showFronts?placePanel(parent,d.sheet,pick):null;
+        if(locked||showFronts&&!m)continue;
         if(cfg.type==='slide'){
           // Layout preview only. Do not publish provisional track positions as drilling.
           const p=d.sheet,info={...pick,component:'frontHardware',fitting:'GTV PRO · szkic'};
           if(!l.slide)continue;
           if(!d.index){
             const rail=(y,z,w,h)=>place(parent,[group.cell.x,y,z],[group.cell.w,w,h],'#91a1ac',{...info,slidePart:'track'});
-            rail(19,p.z-20,55,2);rail(2,p.z+p.h+18,90,2);
+            rail(19,p.z-20,55,2);rail(FrontUI.pro.start,p.z+p.h+18,FrontUI.pro.depth,2);
             for(const y of [2,46,90])rail(y,p.z+p.h,2,18);
             for(const y of [19,64])rail(y+3,p.z-18,4,5);
           }
+          if(!m)continue;
           const parts=[m];
           const add=(role,pos,size,color,shape)=>{
             const q=place(parent,pos,size,color,{...info,slidePart:role},null,shape);
@@ -928,8 +929,8 @@ const Studio3D=(()=>{
             add('carrier',[x-15,p.y-2,top+3],[30,28,3],'#b3bfc9');
             for(const sign of [-1,1])add('guide',[x+sign*8-7,p.y+5+sign*8,top+6],[14,14,9],'#53636e',rod);
           }
-          for(const x of [p.x-3.5,p.x+p.w])
-            parts.push(place(parent,[x,p.y-2,p.z],[3.5,p.d+4,p.h],'#b4bdc4',{...info,slidePart:'handle'}));
+          for(const x of [p.x-FrontUI.pro.edge,p.x+p.w])
+            parts.push(place(parent,[x,p.y-2,p.z],[FrontUI.pro.edge,p.d+4,p.h],'#b4bdc4',{...info,slidePart:'handle'}));
           if(c===C()){
             const starts=parts.map(part=>part.position.x);
             moving.push(()=>{
@@ -942,7 +943,7 @@ const Studio3D=(()=>{
         const links=faceHardware(parent,m,group,d,{...pick,component:'frontHardware'});
         const points=u=>movingFace(d,cfg,l,c,u).map(p=>vec(...p));
         links(points(0));
-        if(c!==C())continue;
+        if(!m||c!==C())continue;
         if(level==='cabinet')for(const t of [.5,1])extensions.push(...points(t));
         moving.push(()=>{
           const u=PreviewMotion.at('front',n.id,d.index),pts=points(u);

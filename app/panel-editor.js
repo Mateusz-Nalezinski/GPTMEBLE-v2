@@ -49,12 +49,19 @@ function panelEditor(sheet){
     '<p role="alert" id="sheetError" class="danger"></p><div class="actions">'+button('cancel','Anuluj')+button('ok','Zapisz','primary')+'</div>';
  modal(sheet.name,body,(action,v)=>{
    if(action==='cancel')return;
-   const error=message=>{$('#sheetError').textContent=message;return false};
+   const error=message=>{
+     const alert=$('#sheetError');
+     alert.textContent=message;
+     alert.scrollIntoView?.({block:'nearest'});
+     return false;
+   };
    $('#sheetError').textContent='';
    if(materials.includes(v.panelMaterial))draft.material=v.panelMaterial;
    if(action==='ok'){
      if([...draft.holes,...draft.milling].some(o=>!PanelModel.fits(draft,o)))
        return error('Usuń lub popraw obróbkę poza płytą.');
+     const conflict=PanelModel.boreProblem(draft.holes,draft.autoHoles);
+     if(conflict)return error(conflict);
      const edits={};
      for(const k of ['material','grain','edges','holes','milling'])
        if(JSON.stringify(sheet[k])!==JSON.stringify(draft[k]))edits[k]=draft[k];
@@ -76,6 +83,10 @@ function panelEditor(sheet){
      const o={face:v.face,...Object.fromEntries(keys.map(k=>[k,v[k]]))};
      if(!PanelModel.validOperations({[key]:[o]})||!PanelModel.fits(draft,o))return error('Sprawdź wymiary, głębokość i położenie względem krawędzi.');
      if(draft[key].some(a=>Object.keys(o).every(k=>o[k]===a[k])))return error('Ta obróbka jest już na liście.');
+     if(key==='holes'){
+       const conflict=PanelModel.boreProblem([...draft.holes,o],draft.autoHoles);
+       if(conflict)return error(conflict);
+     }
      draft[key].push(o);
    }else if(/^remove-(holes|milling)-\d+$/.test(action)){
      const [,key,i]=action.split('-');draft[key].splice(Number(i),1);

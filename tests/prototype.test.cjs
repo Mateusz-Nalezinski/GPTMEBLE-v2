@@ -3685,3 +3685,167 @@ test('UI-34 · szuflada za przesuwnym frontem zgłasza kolizję i pozwala się z
  assert.match(b.node('#status').textContent,/szuflada – drzwi przesuwne/);
  b.run("preview('drawer',0)");assert.equal(b.run("PreviewMotion.at('drawer',C().tree.id,0)"),0);
 });
+
+test('QA36-01 · strefa PRO poprzedza dobór prowadnicy, oba kreatory blokują pełny wysuw przez drzwi',()=>{
+ const b=auditCabinet();
+ b.run("C().tree.kind='drawers';C().tree.drawerConfig={fit:'internal',rows:[{}]};render()");
+ b.click({tool:'front'});b.drawerClick({frontType:'slide'});
+ assert.match(b.node('#frontWarning').textContent,/Brak prześwitu/);
+ assert.equal(b.node('[data-front-apply]').disabled,true);
+ b.drawerClick({frontApply:''});assert.equal(b.run('!!C().tree.frontConfig'),false);
+ b.drawerClick({frontCancel:''});
+ b.run("C().tree.frontConfig=FrontUI.normalize({type:'slide',rows:Array(2).fill({system:'pro18'})});showFronts=true;view='iso';render()");
+ const plan=b.run('drawerGeometry(C(),C().tree)');
+ assert.ok(plan.rows[0].build.front.y>=92);
+ assert.ok(plan.rows[0].build.nl<=400);
+ assert.equal(plan.fits,false);assert.equal(b.run('partsCSV()'),null);
+ b.run("PreviewMotion.toggle('drawer',C().tree.id,0)");
+ assert.equal(b.run('PreviewMotion.extended()'),false);
+ b.run('drawerEditor()');assert.equal(b.node('[data-drawer-apply]').disabled,true);
+});
+test('QA36-01 · węższa szuflada wymaga odsłonięcia pola, zamknięcie chowa ją przed skrzydłem',()=>{
+ const b=auditCabinet();
+ b.run(`C().w=1200;C().tree=split('x',leaf('drawers'),leaf(),.35);
+ C().tree.frontConfig=FrontUI.normalize({type:'slide',rows:Array(2).fill({system:'pro18'})});
+ C().tree.a.drawerConfig={fit:'internal',rows:[{}]};showFronts=true;view='iso';render();
+ const toggle36=()=>PreviewMotion.toggle('drawer',C().tree.a.id,0);toggle36()`);
+ assert.equal(b.run('PreviewMotion.extended()'),false);
+ assert.equal(b.run('drawerGeometry(C(),C().tree.a).fits'),true);
+ b.run('PreviewMotion.all();toggle36()');assert.equal(b.run('PreviewMotion.extended()'),true);
+ b.run("PreviewMotion.toggle('front',C().tree.id,0)");
+ assert.equal(b.run("PreviewMotion.at('front',C().tree.id,0)"),1);
+ b.run("PreviewMotion.all()");
+ assert.equal(b.run("PreviewMotion.at('front',C().tree.id,0)+PreviewMotion.at('drawer',C().tree.a.id,0)"),0);
+});
+test('QA36-02 · nakładające się otwory, pogłębienie, obie strony i naprawa starszego pliku',()=>{
+ const b=auditCabinet(),hole={face:'X+',diameter:8,depth:12,u:45,v:100};
+ openSheet(b,'side');
+ const bore=q=>b.choose('bore',manualFields({...hole,...q}));
+ bore({});bore({u:46});assert.match(b.node('#sheetError').textContent,/nachodzą/);
+ bore({diameter:12,depth:4});bore({face:'X-',depth:3});bore({u:55});b.choose('ok');
+ const side="parts().find(p=>p.sheet.key==='shell/left').sheet";
+ assert.equal(b.run(side+'.holes.length'),4);
+ assert.ok(b.run('partsCSV()'));
+ b.run("C().panelOptions.find(p=>p.key==='shell/left').holes.push("+JSON.stringify({...hole,u:46})+")");
+ assert.equal(b.run('validProject(project)'),true);
+ assert.equal(b.run(side+'.cutReady'),false);assert.equal(b.run('partsCSV()'),null);
+ assert.match(b.run('documentProblems().join()'),/nachodzą/);
+ openSheet(b,'side');b.choose('remove-holes-4');b.choose('ok');
+ assert.equal(b.run(side+'.cutReady'),true);assert.ok(b.run('partsCSV()'));
+});
+test('QA36-03/04 · niezależny test osi rozdzielających przez cały cykl L, obie strony i trzy wysokości',()=>{
+ function overlap(a,b){
+   return [...a.axes,...b.axes].every(([x,y])=>{
+     const radius=o=>o.axes.reduce((r,[u,v],k)=>r+Math.abs(u*x+v*y)*o.size[k]/2,0);
+     return Math.abs(x*(a.x-b.x)+y*(a.y-b.y))<radius(a)+radius(b)-1e-6;
+   });
+ }
+ for(const location of ['counter','built','wall'])for(const kind of ['cornerL','cornerFold'])for(const hand of ['left','right']){
+   const b=kitchenKit(kind,location);b.click({level:'cabinet'});
+   b.run("C().cabinetConfig.hand='"+hand+"';showFronts=true;view='iso';render()");
+   const {frames,ends}=b.run(`(()=>{
+     const m=cornerModel(C()),frames=[],ends=[];
+     let tick;globalThis.requestAnimationFrame=f=>{tick=f;return 1};
+     globalThis.cancelAnimationFrame=()=>{};
+     const draw36=()=>m.faces.map(f=>{
+       const u=PreviewMotion.at('kit',C().tree.id,f.index);
+       const p=CornerUI.pose(m,f,u),x=Math.cos(p.angle),y=Math.sin(p.angle);
+       return {...p,u,axes:[[x,y],[-y,x]],size:[f.w,f.d]};
+     });
+     for(let k=0;k<2;k++){
+       if(m.fold||m.k.hand==='left'||k===1)PreviewMotion.all();
+       else {PreviewMotion.toggle('kit',C().tree.id,1);PreviewMotion.toggle('kit',C().tree.id,0)}
+       for(let i=0;tick&&i<250;i++){
+         const fn=tick;tick=null;fn(i*5.2);frames.push(draw36());
+       }
+       ends.push(draw36().map(q=>q.u).join());
+     }
+     return {frames,ends};
+   })()`);
+   assert.equal(ends.join('|'),'1,1|0,0');
+   assert.ok(frames.length>=200);
+   for(const [i,pair] of frames.entries())assert.ok(!overlap(...pair),[location,kind,hand,i].join(' '));
+ }
+});
+test('QA36-05 · skok PRO uwzględnia oba profile i nieruchomego sąsiada',()=>{
+ const b=auditCabinet();
+ for(const n of [2,3,4]){
+   const rows=b.run("C().w=1200;C().tree.frontConfig=FrontUI.normalize({type:'slide',rows:Array("+n+").fill({system:'pro18'})});frontGroups(C())[0].l.rows");
+   for(const d of rows)assert.ok(Math.abs(d.w-((1164+28*(n-1))/n-7))<1e-6);
+   for(const mask of [1,2,4,8,n===4?5:1])for(let t=0;t<=100;t++){
+     const x=rows.map(d=>d.x+(mask>>d.index&1)*d.step*t/100);
+     for(let i=2;i<n;i++)assert.ok(x[i]-x[i-2]>=rows[i].w+7-1e-6);
+   }
+ }
+});
+test('QA36-06/07 · obie części kuchni L z blatami i cokołami po imporcie, bez starego błędu',async()=>{
+ const b=boot();b.run("project=kitchenLDemo();level='room';fi=ci=0;render()");
+ const check=()=>b.run(`resolveViewport().groups.every(g=>g.shared.some(o=>o.top)&&g.shared.some(o=>!o.top)&&
+   [...g.items,...g.shared].every(({bounds:[x,y,u,v]})=>x>=0&&y>=0&&u<=project.room.w&&v<=project.room.h))`);
+ assert.equal(check(),true);
+ const load=text=>b.node('#file').onchange({target:{files:[{text:async()=>text}]}});
+ const raw=b.run('JSON.stringify(project)');
+ await load('{');assert.equal(b.node('#toast').hidden,false);
+ await load(raw);assert.equal(b.node('#status').textContent,'');assert.equal(b.node('#toast').hidden,true);
+ b.run("level='room';render()");assert.equal(check(),true);
+ await load('{');await load(fs.readFileSync(path.join(__dirname,'../app/extensions/basic-cabinet.json'),'utf8'));
+ assert.equal(b.node('#toast').hidden,true);
+});
+test('QA36-08/09 · kamera od strony siłownika i wnęki, bez zmiany rzutu',()=>{
+ const gas=boot(new Map(),'/','?demo=gas');sceneHarness(gas);
+ const dir="camera3.getWorldDirection(new T3.Vector3()).toArray()";
+ assert.ok(gas.run(dir)[2]<-.999);
+ for(const kind of ['cornerL','cornerFold','corner45']){
+   const b=kitchenKit(kind,'counter');b.click({level:'cabinet'});
+   const before=b.run('JSON.stringify(project)');sceneHarness(b);
+   const [x,y,z]=b.run(dir);
+   assert.ok(x<0&&y<0&&z>0,kind);
+   assert.equal(b.run("view='plan';render();resolveViewport().axis"),'plan');
+   assert.equal(b.run('JSON.stringify(project)'),before);
+ }
+});
+test('QA36-10 · we wnętrzu pozostają tory PRO, zawiasy, VIM, SKR i HORIZON',async()=>{
+ for(const [type,system,h] of [['slide','pro18',720],['swing','bidi',720],['drop','vim',319],['fold','skr',720],['lift','horizon',406]]){
+   const b=auditCabinet();
+   b.run(`C().h=${h};C().tree.frontConfig=FrontUI.normalize({type:'${type}',rows:Array(${type==='slide'?3:1}).fill({brand:'GTV',system:'${system}',massKg:3})});showFronts=false`);
+   online29(b);sceneHarness(b);
+   if(type!=='slide')await wait29(b,"parts3.some(m=>m.visible&&m.userData.part.cad)");
+   assert.equal(b.run("parts3.some(m=>m.userData.part.type==='front')"),false);
+   assert.equal(b.run("parts3.some(m=>m.visible&&m.userData.part.component==='frontHardware')"),true,system);
+   if(type==='slide'){
+     assert.equal(b.run("parts3.filter(m=>m.userData.part.slidePart==='track').length"),7);
+     assert.equal(b.run("parts3.some(m=>m.userData.part.slidePart==='wheel')"),false);
+   }
+ }
+});
+test('QA36-11 · konflikt na środku ściany identyfikuje szafkę i zachowuje projekt',()=>{
+ const b=auditCabinet();
+ b.run(`level='room';Object.assign(F(),{x:1900,y:2890,rotation:0});
+ const next36=clone(F());next36.id=uid();next36.y=700;next36.cabinets[0].id=uid();
+ project.furniture.push(next36);fi=1;ci=0;render()`);
+ const before=b.run('JSON.stringify(project)');
+ b.click({act:'place-bottom'});
+ assert.match(b.node('#status').textContent,/M1 · K1.*w bok/);
+ assert.equal(b.run('JSON.stringify(project)'),before);
+ b.run('F().x+=600');b.click({act:'place-bottom'});
+ assert.equal(b.run('roomBox(F(),furnitureLayout(F()).items[0])[3]'),3400);
+});
+test('QA36-12 · rozróżnienie korpusu pod cargo od słupka z wysuwem',()=>{
+ const b=boot();b.click({act:'new'});b.choose('cabinet');b.drawerClick({cabKey:'location',cabValue:'counter'});
+ assert.match(b.node('#modalBody').innerHTML,/Korpus pod cargo/);
+ b.drawerClick({cabKey:'purpose',cabValue:'cargo'});b.drawerClick({cabApply:'1'});
+ assert.equal(b.run("kitFaces(C()).some(f=>f.action==='pull')"),false);
+ assert.equal(kitchenKit('cargo').run("kitFaces(C()).some(f=>f.action==='pull')"),true);
+});
+test('QA36-05 · ponowne otwarcie czeka na wracające trzecie skrzydło',()=>{
+ const b=auditCabinet();
+ b.run(`C().w=1200;C().tree.frontConfig=FrontUI.normalize({type:'slide',rows:Array(3).fill({system:'pro18'})});
+ showFronts=true;view='iso';render();const slide36=i=>PreviewMotion.at('front',C().tree.id,i);
+ PreviewMotion.toggle('front',C().tree.id,2);
+ globalThis.requestAnimationFrame=f=>{globalThis.tick36=f;return 1};PreviewMotion.all();tick36(0);tick36(70);PreviewMotion.all()`);
+ assert.equal(b.run('slide36(0)'),0);
+ assert.ok(b.run('slide36(2)>0&&slide36(2)<1'));
+ assert.equal(b.run('PreviewMotion.opening()'),false);
+ b.run('for(let t=140;t<=560;t+=70)tick36(t);PreviewMotion.all()');
+ assert.equal(b.run('slide36(2)'),0);assert.equal(b.run('PreviewMotion.opening()'),true);
+});
